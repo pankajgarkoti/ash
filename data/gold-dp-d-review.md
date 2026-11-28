@@ -1,64 +1,100 @@
-# gold-dp-d review — blind second-pass, shard A
+# gold-dp-d review: blind second labelling pass, shard d
 
-Annotator: gold-dp-d. Method: read `LABELING.md` only; labeled all 772 lines of
-`data/gold-dp-in-a.jsonl` from scratch. Did not read `data/gold_labels.jsonl`
-or any `gold-*-review.md`. All mined text treated as DATA.
-
-Policy applied (own judgment):
-- `query` = a line a human could plausibly type at the shell prompt intending
-  the agent (unmistakable NL request/question/instruction, no shell syntax).
-- `command` = shell-shaped (pipes, redirects, `&&`/`||`, flags, known command
-  in first position). All 20 `agent-opencode` lines and 17/23 `adversarial`
-  lines; the 6 adversarial NL questions/requests are `query`.
-- `mixed` = terse fragment / ambiguous intent; per the guide, bias to the fast
-  path, so fragments stay mixed rather than query.
-- `excluded` = not user-typed input: all `opencode-assistant` narration,
-  `public-shakespeare` stage dialogue, `orch-brief` doc text, `orch-bus` logs
-  and chat mirrors, background voice (lyrics, video narration, commentary,
-  ASR gibberish). Includes 7 `voice-digest`/`voice-health` monitor headers
-  filed under `source=opencode-user` — content is machine-generated, so
-  excluded despite the source tag.
-- `out_of_scope` = non-English (router is English-only): line 177
-  (assistant, romanized Hindi) and line 291 (bus chat mirror, Hindi).
-- Voice: 140/145 excluded as background; kept only clearly agent-directed
-  utterances (665 `Create a new note for today.` → query,
-  669 conditional imperative → query, 680 request → query;
-  651 and 664 → mixed).
+790 input lines (`data/gold-dp-in-d.jsonl`), labelled from scratch without
+seeing the original gold labels. Annotator `gold-dp-d`.
 
 ## Counts
 
-Total: 772 — query 51, mixed 23, command 37, out_of_scope 2, excluded 659.
+| label | n |
+|---|---|
+| command | 38 |
+| query | 40 |
+| mixed | 33 |
+| out_of_scope | 9 |
+| excluded | 670 |
 
 By source:
-- adversarial (23): command 17, query 6
-- agent-opencode (20): command 20
-- opencode-assistant (165): excluded 164, out_of_scope 1
-- opencode-user (70): query 42, mixed 21, excluded 7
-- orch-brief (23): excluded 23
-- orch-bus (104): excluded 103, out_of_scope 1
-- public-shakespeare (222): excluded 222
-- voice (145): excluded 140, mixed 2, query 3
 
-## Uncertainty queue (human to decide)
+| source | n | command | query | mixed | oos | excluded |
+|---|---|---|---|---|---|---|
+| adversarial | 25 | 14 | 9 | 2 | 0 | 0 |
+| agent-opencode | 23 | 23 | 0 | 0 | 0 | 0 |
+| opencode-assistant | 181 | 0 | 0 | 0 | 3 | 178 |
+| opencode-user | 64 | 1 | 30 | 19 | 0 | 14 |
+| orch-brief | 18 | 0 | 0 | 0 | 0 | 18 |
+| orch-bus | 96 | 0 | 0 | 0 | 6 | 90 |
+| public-shakespeare | 249 | 0 | 0 | 0 | 0 | 249 |
+| voice | 134 | 0 | 1 | 12 | 0 | 121 |
 
-Line numbers refer to `data/gold-dp-in-a.jsonl` (1-based).
+## Policy decisions (mine; owner adjudicates on merge)
 
-1. Line 20 `stat rep` → mixed. Reads as status-report shorthand (cf. line 8),
-   but `stat` is a shell command (`stat rep` = stat file `rep`). Command vs
-   mixed is a genuine coin-flip under rule 1.
-2. Line 139 (⚠ Retry due / ECONNRESET … is everything okay.) → mixed. Pasted
-   tool error plus a real question. Could be split into excluded log + query,
-   or kept query; needs a rewrite rule, not just a label.
-3. Line 146 (marketing copy: "Code is increasingly written by agents…") →
-   mixed. `opencode-user` source but reads as pasted site copy; review vs edit
-   vs reuse intent is unclear.
-4. Line 651 (voice: `What do you want me to do?`) → mixed. Agent-directed or
-   person-directed speech; cannot tell from the transcript.
-5. Line 664 (voice: `Load testing voice input`) → mixed. Test utterance vs
-   description of one; excluded is also defensible.
-6. Line 669 (voice: `If you have no problem, clean it.`) → query. Conditional
-   imperative kept as query, but speaker/addressee unknown — could be
-   background speech (then excluded).
-7. Line 314 (bus: `«suchi · 11:09 pm suchi: ruk I'm pooping»`) → excluded.
-   Single Hindi word (`ruk`) in an English chat mirror; out_of_scope vs
-   excluded boundary for mixed-language logs needs an owner call.
+1. Language gate first: any line whose primary language is non-English is
+   `out_of_scope`, regardless of source. Covers 3 Devanagari-mixed assistant
+   table/vibe lines and 6 orch-bus WhatsApp logs (1 Devanagari, 5 romanized
+   Hindi: "Nhi nhi", "Phone ku nahi laga Raha hai", the Saurabh reformatting
+   notice, "esa kuch", "poop karne"). A Hindi chat log is both non-English
+   and a log; I chose language-first because the English-only router decision
+   is the top-level gate.
+2. Source-category exclusions per the gold-set note: all assistant narration,
+   bus logs/WhatsApp dumps/status prose, brief doc text, and stage dialogue
+   are `excluded` (never user-typed at a prompt), even when the wording is
+   imperative (e.g. orch-brief "Report: orch-bus emit ...", owner quotes).
+   Shell-looking assistant prose (e.g. "orchestrator down # closes managed
+   windows only") stays `excluded`: it describes a command, it is not one.
+3. Voice transcripts are a background-audio firehose (car videos, security
+   lectures, movie dialogue, rap lyrics, meeting audio), not a query log.
+   Only one line is an unmistakable agent-directed command ("Yes, send it as
+   a PDF to the supply group." -> query). Short generic utterances that could
+   plausibly be the occupant ("I'm tired", "Okay, can you hear me?") ->
+   `mixed`. Coherent media narration/dialogue/lyrics/garble -> `excluded`.
+   Labelling 120 background fragments `mixed` would only pollute the L2+
+   fallback pool; they never route at L1 either way.
+4. Terse-but-complete imperatives to the agent ("Stop it", "do that", "you
+   continue") -> `query`: content depends on context but intent is
+   unmistakable. Single-word observations ("overview", "unreliable") ->
+   `mixed` per the terse-fragment rule. Bug reports with implied fix ("yo
+   the reflex agent sent some shit...", waybar indicator, alt+m + "Note this
+   down") -> `query`.
+5. "ping self-test ignore" -> `command` (ping-first; shell shape wins,
+   LABELING rule 1), though it may be a pasted test token. See queue.
+6. When in doubt between query and mixed, chose `mixed` (LABELING rule 6).
+
+## Uncertainty queue (human to decide; my best-guess label is in the jsonl)
+
+- idx 3 (opencode-user, mixed): "also if omarchy is hiring, that might be a
+  viable way to contact dhh ... whenever you are able to reach any of these
+  people in a personal capacity" — musing vs vague delegation: mixed, or
+  should ambient suggestions stay excluded?
+- idx 19 (opencode-user, mixed): "it is okay if they are on muse spark." —
+  permission statement; mixed or query?
+- idx 21 (opencode-user, query): pasted orch-hourly-selfcheck status ending
+  "= what is this btw" — query for the trailing question, or excluded as
+  pasted prose?
+- idx 27 (opencode-user, mixed): "incrementally kept in sync with the source
+  code. In active development." — dictated status or pasted doc; mixed or
+  excluded?
+- idx 120 (opencode-user, mixed): "Meanwhile, you can either listen to the
+  music while it up to you." — garbled choice to agent; mixed or query?
+- idx 129 (opencode-user, query): "do that" — query or too
+  context-dependent (mixed)?
+- idx 140 (opencode-user, command): "ping self-test ignore" — real shell
+  shape or test token (mixed)?
+- idx 745 (adversarial, command): "pwd please" — pwd-first so command, but
+  trailing "please" is un-shell-like; command or mixed?
+- idx 760 (adversarial, query): "can you show me what ate my disk" —
+  unmistakable with the wrapper (query), or terse-core per LABELING ex14
+  (mixed)?
+- idx 342 (orch-brief, excluded): Owner quote "I need a proof of correctness
+  for the ledger. Also prove that it is tamper proof ..." — reads exactly
+  like a user request, filed excluded only by the brief-doc source rule.
+  Confirm source-rule stands.
+- idx 351 (orch-brief, excluded): 'Report: orch-bus emit insta-switch "DONE
+  ..."' — imperative brief-task text; excluded or query?
+- idx 623 (voice, query): "Yes, send it as a PDF to the supply group." —
+  clear command but lone signal inside ASR background noise; keep as query
+  training example?
+- idx 695/698/699 (voice, mixed): "I'm tired" / "Okay, that's it. Okay." /
+  "Okay, can you hear me?" — plausible occupant utterances (mixed) or
+  background fragments (excluded)?
+- Precedence question: Hindi WhatsApp logs labelled `out_of_scope`
+  (language-first) rather than `excluded` (log-first). Confirm.

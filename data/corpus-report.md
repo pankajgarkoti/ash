@@ -240,3 +240,23 @@ labels were retired:
   from PLAN 1–2: a human double-pass over the uncertain slice (~2–5k lines).
   Only re-claim gates on those clean labels.
 - No paid GPU/cloud spend was needed or used. Nothing is owed to any vendor.
+
+## Eval-v2: balanced query-rich re-gating (29 Nov 2026) — SUPERSEDES the absolute numbers above, keeps the reading
+
+`src/eval_v2.py` + `data/eval-v2-report.md` (+ `tests/test_eval_v2.py`):
+train-first stratified 80/20 session split of the 128,008-line gold+clean
+pool (train 102,209: 670 honest queries preserved), eval 4,567
+(2,000 query / 2,567 command) + 2,264-line disjoint command probe.
+Query side: 69 held-out honest queries (adversarial/orch-brief/
+opencode-user/voice, gold-vetoed) + 1,931 SQuAD fill (disclosed 96.5%;
+`opencode_queries` adds 0 — mechanical labels not resurrected). The v1
+absolute FP zeros do not survive contact with a real query side:
+char-CNN collapses to always-command (FP 0.0 / FN 100%, vacuous);
+standalone TF-IDF SVC is the only head clearing FP on both eval (0.16%)
+and probe (0.13%); bert-tiny leads accuracy (99.63%) but misses FP
+(0.51% eval / 0.75% probe); hybrid holds FP structurally (0.08% / probe
+0.22%) with FN 97.6% (60.9% honest slice). All p99 < 5.5 ms. The
+label-quality verdict above stands and hardens: with ~740 honest queries
+in existence, the binding constraint is human query labels (PLAN 1–2),
+not capacity — the hybrid's query recall, not its FP, is now the
+load-bearing failure.

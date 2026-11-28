@@ -287,16 +287,40 @@ def main() -> int:
     ap.add_argument("--out", default="data/bakeoff-report.md")
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--only", default="")
+    ap.add_argument("--eval-file", default=None,
+                    help="score on this JSONL instead of the split eval; "
+                    "train side is scrubbed of its sessions/texts")
+    ap.add_argument("--probe-file", default=None,
+                    help="use this JSONL as the command FP probe")
+    ap.add_argument("--train-file", action="append", default=[],
+                    help="override POOL_FILES as the train pool (repeatable)")
     args = ap.parse_args()
 
-    pool = load_english_binary(POOL_FILES)
-    tr, ev = deterministic_split(pool, eval_frac=0.2, seed=args.seed)
+    if args.train_file:
+        pool = load_english_binary(args.train_file)
+    else:
+        pool = load_english_binary(POOL_FILES)
+    if args.eval_file:
+        from schema import read_jsonl as _rq
+        ev = [r for r in _rq(args.eval_file) if r["label"] in BINARY]
+        ev_keys = {(str(r.get("source")), str(r.get("session") or r["text"]))
+                   for r in ev}
+        ev_texts = {r["text"] for r in ev}
+        tr = [r for r in pool
+              if (str(r.get("source")), str(r.get("session") or r["text"]))
+              not in ev_keys and r["text"] not in ev_texts]
+    else:
+        tr, ev = deterministic_split(pool, eval_frac=0.2, seed=args.seed)
     classical_tr = tr
     from baseline import train_router
     classical = train_router(classical_tr)
     low_ev = [r for r in ev
               if classical.route(r["text"])["confidence"] < LOW_THRESH]
-    probe = fp_probe_sample(ev, seed=args.seed)
+    if args.probe_file:
+        from schema import read_jsonl as _rp
+        probe = [r for r in _rp(args.probe_file) if r["label"] in BINARY]
+    else:
+        probe = fp_probe_sample(ev, seed=args.seed)
     print(f"pool={len(pool)} train={len(tr)} eval={len(ev)} "
           f"lowband={len(low_ev)} probe={len(probe)}", flush=True)
     print(f"classical: {json.dumps(evaluate(classical.route, ev))}",

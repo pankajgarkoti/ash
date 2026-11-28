@@ -232,14 +232,30 @@ def bench_latency(route_fn, texts, n=2000):
             "max_ms": round(ds[-1], 3)}
 
 
-def run_benchmark(seed=7):
+def run_benchmark(seed=7, train_files=None, eval_override=None):
     """Expanded protocol (28 Nov): classical AND tiny train on the train side
     of the session-disjoint split over the full pooled corpus; eval is the
     disjoint 20% (whole sessions/sources held out). Low-band comparison uses
     classical confidence < LOW_THRESH on the held-out set. The FP gate is a
-    deterministic 2000-line sample of held-out command sessions."""
-    pool = load_english_binary(POOL_FILES)
-    tiny_tr, tiny_ev = deterministic_split(pool, eval_frac=0.2, seed=seed)
+    deterministic 2000-line sample of held-out command sessions.
+
+    Optional v2 shape: train_files overrides POOL_FILES; eval_override (a
+    record list, e.g. data/eval-v2.jsonl) replaces the split eval, with the
+    train side scrubbed of every eval session and text so disjointness holds.
+    Defaults preserve the original protocol exactly.
+    """
+    pool = load_english_binary(train_files or POOL_FILES)
+    if eval_override is not None:
+        tiny_ev = [r for r in eval_override if r["label"] in BINARY]
+        ev_keys = {(str(r.get("source")), str(r.get("session") or r["text"]))
+                   for r in tiny_ev}
+        ev_texts = {r["text"] for r in tiny_ev}
+        tiny_tr = [r for r in pool
+                   if (str(r.get("source")),
+                       str(r.get("session") or r["text"])) not in ev_keys
+                   and r["text"] not in ev_texts]
+    else:
+        tiny_tr, tiny_ev = deterministic_split(pool, eval_frac=0.2, seed=seed)
     classical = train_router(tiny_tr)
     # Adaptive SGD budget: keep total updates ~600k regardless of pool size.
     epochs = max(2, 600000 // max(1, len(tiny_tr)))
@@ -292,10 +308,21 @@ def main() -> int:
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--lr", type=float, default=0.2)
     ap.add_argument("--hsize", type=int, default=8192)
+    ap.add_argument("--train-pool", action="append", default=[],
+                    help="override POOL_FILES for --benchmark (repeatable)")
+    ap.add_argument("--eval-file", default=None,
+                    help="score --benchmark on this JSONL instead of the "
+                    "split-eval side (train side is scrubbed of its sessions)")
     args = ap.parse_args()
 
     if args.benchmark:
-        rep, _, tiny = run_benchmark(seed=args.seed)
+        ev_override = None
+        if args.eval_file:
+            ev_override = [r for r in read_jsonl(args.eval_file)
+                           if r["label"] in BINARY]
+        rep, _, tiny = run_benchmark(
+            seed=args.seed, train_files=args.train_pool or None,
+            eval_override=ev_override)
         os.makedirs(os.path.dirname(args.model_out) or ".", exist_ok=True)
         with open(args.model_out, "w", encoding="utf-8") as f:
             json.dump(tiny.to_dict(), f)

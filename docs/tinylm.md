@@ -272,3 +272,49 @@ python3 src/stress.py --report data/stress-report.md
 python3 src/bakeoff.py --out data/bakeoff-report.md
 python3 -m unittest discover -s tests -v
 ```
+
+## 11. Balanced query-rich eval (eval-v2, 29 Nov — this brief)
+
+The v1 gates were measured against ~46 held-out queries vs ~25.5k commands:
+a mostly-command head cleared FP almost by construction (char-CNN 99.84% /
+FP 0.0 with FN 89%). `src/eval_v2.py` (tests in `tests/test_eval_v2.py`)
+builds the eval the gold-merge review and this doc demanded:
+
+- Train-first, stratified 80/20 session split of the 128,008-line pool
+  (train 102,209: 101,539 cmd / 670 query), eval carved from the held-out
+  side plus SQuAD fill: **eval 4,567 (2,000 query / 2,567 command)**,
+  **probe 2,264 held-out commands** (sessions disjoint from train AND eval).
+  No session or text on both sides; verified in-test.
+- Query provenance: 69 held-out honest queries (39 adversarial, 16
+  orch-brief, 10 opencode-user, 7 voice; gold-vetoed texts excluded,
+  `opencode_queries` contributes 0 new lines — mechanical labels not
+  resurrected) + 1,931 SQuAD questions (30/30 spot-check end with `?`).
+  With only ~740 honest queries in existence, any 2,000-query eval is
+  necessarily SQuAD-dominated (96.5%) — disclosed, with a separate honest
+  (non-SQuAD, n=2,636) slice as the load-bearing query metric.
+- Full report: `data/eval-v2-report.md`. No tuning; honest regressed numbers.
+
+| head | eval acc | eval FP | eval FN | probe FP | p99 ms |
+|---|---|---|---|---|---|
+| classical (rules+NB) | 0.570 | 0.0023 | 0.978 | 0.0053 (MISS by 1 line) | 0.06 |
+| tiny raw (hashLR) | 0.953 | 0.0074 | 0.0975 | 0.0155 (MISS) | 5.5 |
+| hybrid | 0.572 | 0.0008 | 0.976 | 0.0022 (PASS) | 0.07 |
+| honest slice: hybrid | 0.983 | 0.0008 | 0.609 | — | — |
+| honest slice: tiny | 0.990 | 0.0074 | 0.116 | — | — |
+
+Bake-off on the same split (seed 7): TF-IDF LR 94.9%/FP 0.0035/probe
+0.0062; **TF-IDF SVC 92.5%/FP 0.0016/probe 0.0013 — the only standalone
+head clearing FP < 0.5% on both eval and probe**; char-CNN collapses to
+always-command (56.2%/FP 0.0/FN 100% — the v1 "zero FP" survives only as
+total query blindness, i.e. vacuously); bert-tiny 99.63%/FP 0.0051/FN
+0.002 (misses FP by 1 line in 2,000), ONNX INT8 99.61%/0.0055. All p99 <
+5.5 ms. Low-band (n=56): hybrid 100%, tiny 92.9%, classical 85.7%.
+Stress stream (120k): hybrid FP 0.08% PASS, FN 97.6%.
+
+Verdict: the FP budget still holds structurally (hybrid 0.08% / probe
+0.22%), but **query recall is now the binding failure** (hybrid FN 97.6%
+overall, 60.9% on the honest slice). The SQuAD fill flatters query-side
+numbers for every head; the honest 69-query slice has wide CIs. Next step
+is unchanged from PLAN 1–2: human double-pass + more real query labels —
+not a bigger model. No paid spend, no GPU, one cross-session dual gold
+label found and kept visible in the report.

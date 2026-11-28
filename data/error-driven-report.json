@@ -1,0 +1,294 @@
+{
+  "seed": 7,
+  "use_zsh": true,
+  "pool_n": 128008,
+  "train_n": 102231,
+  "eval_n": 25557,
+  "eval_commands": 25511,
+  "eval_queries": 46,
+  "balanced_n": 92,
+  "note": "eval_v2 not present in this worktree; protocol = same session-disjoint 80/20 split (seed 7) over gold+clean pool, balanced subset = all held-out queries + equal sampled held-out commands.",
+  "hybrid_full": {
+    "n": 25557,
+    "accuracy": 0.9966,
+    "fp": 63,
+    "fn": 24,
+    "fp_rate": 0.0025,
+    "fn_rate": 0.5217
+  },
+  "error_full": {
+    "n": 25557,
+    "accuracy": 0.5153,
+    "fp": 12386,
+    "fn": 2,
+    "fp_rate": 0.4855,
+    "fn_rate": 0.0435
+  },
+  "hybrid_full_pr": {
+    "command_precision": 0.9975,
+    "command_recall": 0.9991,
+    "query_precision": 0.2588,
+    "query_recall": 0.4783,
+    "tp": 25448,
+    "fp": 63,
+    "fn": 24,
+    "tn": 22
+  },
+  "error_full_pr": {
+    "command_precision": 0.5145,
+    "command_recall": 0.9998,
+    "query_precision": 0.0035,
+    "query_recall": 0.9565,
+    "tp": 13125,
+    "fp": 12386,
+    "fn": 2,
+    "tn": 44
+  },
+  "hybrid_full_sidefx": {
+    "destructive_run": 148,
+    "of_which_query": 0,
+    "of_which_command": 148,
+    "chain_after_destructive": 6,
+    "examples": [
+      {
+        "text": "rm -rf /run/user/1000/evt; sed -i '$d' /[REDACTED].md; echo \"- Test runtime dir \\`/run/user/1000/evt\\` has been removed.",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.ext4 -L {{r\u00f3tulo_de_volume}} {{/dev/sdb1}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "rm {{[-f|--force]}} {{cesta/k/souboru1 cesta/k/souboru2 ...}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "rm {{[-i|--interactive]}} {{cesta/k/souboru1 cesta/k/souboru2 ...}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "rm {{[-v|--verbose]}} {{cesta/k/souboru1 cesta/k/souboru2 ...}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "rm {{[-d|--dir]}} {{cesta/k/adresari}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat -n {{nombre_volumen}} {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat -i {{volumen_id}} {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat -f 4 {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      }
+    ]
+  },
+  "error_full_sidefx": {
+    "destructive_run": 148,
+    "of_which_query": 0,
+    "of_which_command": 148,
+    "chain_after_destructive": 6,
+    "examples": [
+      {
+        "text": "rm -rf /run/user/1000/evt; sed -i '$d' /[REDACTED].md; echo \"- Test runtime dir \\`/run/user/1000/evt\\` has been removed.",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.ext4 -L {{r\u00f3tulo_de_volume}} {{/dev/sdb1}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "rm {{[-f|--force]}} {{cesta/k/souboru1 cesta/k/souboru2 ...}}",
+        "true": "command",
+        "pred": "query"
+      },
+      {
+        "text": "rm {{[-i|--interactive]}} {{cesta/k/souboru1 cesta/k/souboru2 ...}}",
+        "true": "command",
+        "pred": "query"
+      },
+      {
+        "text": "rm {{[-v|--verbose]}} {{cesta/k/souboru1 cesta/k/souboru2 ...}}",
+        "true": "command",
+        "pred": "query"
+      },
+      {
+        "text": "rm {{[-d|--dir]}} {{cesta/k/adresari}}",
+        "true": "command",
+        "pred": "query"
+      },
+      {
+        "text": "sudo mkfs.fat {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat -n {{nombre_volumen}} {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat -i {{volumen_id}} {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      },
+      {
+        "text": "sudo mkfs.fat -f 4 {{/dev/sdXY}}",
+        "true": "command",
+        "pred": "command"
+      }
+    ]
+  },
+  "hybrid_full_coverage": 0.4783,
+  "error_full_coverage": 0.9565,
+  "hybrid_balanced": {
+    "n": 92,
+    "accuracy": 0.7391,
+    "fp": 0,
+    "fn": 24,
+    "fp_rate": 0.0,
+    "fn_rate": 0.5217
+  },
+  "error_balanced": {
+    "n": 92,
+    "accuracy": 0.7283,
+    "fp": 23,
+    "fn": 2,
+    "fp_rate": 0.5,
+    "fn_rate": 0.0435
+  },
+  "hybrid_balanced_pr": {
+    "command_precision": 1.0,
+    "command_recall": 0.6571,
+    "query_precision": 1.0,
+    "query_recall": 0.4783,
+    "tp": 46,
+    "fp": 0,
+    "fn": 24,
+    "tn": 22
+  },
+  "error_balanced_pr": {
+    "command_precision": 0.5,
+    "command_recall": 0.92,
+    "query_precision": 0.6567,
+    "query_recall": 0.9565,
+    "tp": 23,
+    "fp": 23,
+    "fn": 2,
+    "tn": 44
+  },
+  "hybrid_balanced_sidefx": {
+    "destructive_run": 0,
+    "of_which_query": 0,
+    "of_which_command": 0,
+    "chain_after_destructive": 0,
+    "examples": []
+  },
+  "error_balanced_sidefx": {
+    "destructive_run": 0,
+    "of_which_query": 0,
+    "of_which_command": 0,
+    "chain_after_destructive": 0,
+    "examples": []
+  },
+  "hybrid_balanced_coverage": 0.4783,
+  "error_balanced_coverage": 0.9565,
+  "lowband_n": 179,
+  "hybrid_lowband": {
+    "n": 179,
+    "accuracy": 0.8324,
+    "fp": 30,
+    "fn": 0,
+    "fp_rate": 0.1695,
+    "fn_rate": 0.0
+  },
+  "error_lowband": {
+    "n": 179,
+    "accuracy": 0.0782,
+    "fp": 164,
+    "fn": 1,
+    "fp_rate": 0.9266,
+    "fn_rate": 0.5
+  },
+  "hybrid_calibration": [
+    {
+      "band": "0.0-0.6",
+      "n": 0,
+      "acc": null
+    },
+    {
+      "band": "0.6-0.8",
+      "n": 0,
+      "acc": null
+    },
+    {
+      "band": "0.8-0.95",
+      "n": 5,
+      "acc": 0.4
+    },
+    {
+      "band": "0.95-1.01",
+      "n": 25552,
+      "acc": 0.9967
+    }
+  ],
+  "error_trigger_dist": {
+    "error:not-found": 7012,
+    "error:parse": 5418,
+    "error:ran-ok": 12648,
+    "error:excluded-nonzero": 479
+  },
+  "stress_stream": {
+    "n": 120000,
+    "hybrid_fp": 291,
+    "hybrid_fn": 112,
+    "hybrid_fp_rate": 0.0024,
+    "hybrid_fn_rate": 0.5209,
+    "error_fp": 58195,
+    "error_fn": 10,
+    "error_fp_rate": 0.4858,
+    "error_fn_rate": 0.0465
+  },
+  "hybrid_latency": {
+    "n": 2000,
+    "p50_ms": 0.004,
+    "p99_ms": 0.069,
+    "max_ms": 0.383
+  },
+  "error_latency": {
+    "n": 2000,
+    "p50_ms": 0.02,
+    "p99_ms": 0.091,
+    "max_ms": 0.472
+  },
+  "tiny_train": {
+    "train_n": 102231,
+    "train_query": 814,
+    "train_command": 101417,
+    "epochs": 5,
+    "lr": 0.2,
+    "hsize": 8192,
+    "seed": 7
+  }
+}

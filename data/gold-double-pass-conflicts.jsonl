@@ -1,0 +1,363 @@
+{"text": "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting lists, following each list's rules exactly.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "(d) People: 10-20 personal notes to developers who post about agent workflows.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "A 4-wheeler going 40, 40 times.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "A second, detailed three-dimensional model of features.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "A/B metrics: keep tip retries countable (retry count, tip amount, filled after tip).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "AGENTS.md rewritten as workspace guide.", "first": "query", "blind": "excluded", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "AHHH! AHHH! AHHH! AHHH!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "ASK (PRODTEST blocked): I need a logged-in prod ops session to run the 8766335252 test and take screenshots. The Chrome extension is disconnected and I won't forge a session from JWT_SECRET or enter an OTP myself. Options: (a) reconnect Claude in Chrome with app.switchlocally.com logged in as OPS/AD", "first": "query", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "Alright, every now and then we jump", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Also please confirm Hari Bhumi's pending applicants Jitendra kumar 9891739285 and Anil 9899731531. Post here as soon as anyone says yes.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "And maybe there is true...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Arm yourself with the possibility.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Assistant, you work around cool.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "B) EVERY CALL CARRIES THE PERSON'S FULL PROFILE.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "BRANCH:feat/magi-reflex", "first": "mixed", "blind": "excluded", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "BUS:", "first": "excluded", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Because in the women come with options Can the officials remove the toxins?", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Because that equals my thing is for that group.", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Because to us, we can do this again.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Being there when I don't know what to do because you're capable.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Block re-calls by job + requirement, not by shift id (same person shouldn't be re-dialled for the same job via a new shift row).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "But wait, all the parties guess if they be putting...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "But we'll prepare this for now.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Can't cut off that emitter scan.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Chain tech_usage too (same scheme), or make the ledger's usage entries carry a hash of the exact usage rows they summarise, so raw usage can't be edited unnoticed.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Change is hard to change.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Come on Blackout!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Come on, so I'm gonna get it out of here.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Come this way, come on.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Content: one strong piece per feature, each with a concrete demo (screenshot/terminal recording/diagram) and a plain explanation of the problem it solves:", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Cool. I'm going to have a smoke.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Create the repo as a Switchlocally org owner:", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Developer tools for", "first": "excluded", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Do I have to go? He's not there, he's...", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Do as a THIRD PR, after the tips PR:", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Do it as a SECOND PR after the bug-fix PR (same rules: local verification with fake data, after-screens incl. the tip prompt and the worker offer with tip, local checks + green Vercel preview, merge, confirm prod Ready). Report: orch-bus emit cod-fixes \"TIPS DONE PR #…\".", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Don't get over here!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Don't you mother's name.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Don't you waste the heat!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Entertainments. He was managed to make through lockdown.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Eyeball your worker app on prod — the 46 posts should render the honest पक्की नौकरी card now.", "first": "out_of_scope", "blind": "excluded", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Fresh the water, bro!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "From the prod database — two different timestamps matter here:", "first": "out_of_scope", "blind": "excluded", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Get all the hope, they never sting those head up on a car before But we mad at me, dog, with all that nothing I've got to face the pain, I've got to face the pain I don't show this stuff, I don't show this stuff", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Get out of here!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Go ahead and do it.", "first": "mixed", "blind": "query", "first_source": "voice", "blind_source": "voice"}
+{"text": "He takes effort so he did something easier.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "He unlocked your memories, yes.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Hello Hello Testing Voice Import, Testing Voice Import", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Here's a small ruff, see you again.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Hey, oh, yes, you're precious little paladin.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Hit me some harder!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Ho gaya:", "first": "excluded", "blind": "out_of_scope", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Hold it so bad.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "How come I... vision's on its way to...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "How do you say we eat?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "How's the root bigger capital?", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "However, you need to believe.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Hypnotized baby, what I say is...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I believe you, too, if you remember, and I believe that you need me.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I can listen to all of this.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I can turn 5 through the lock", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I did 15 to kill one of them!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I don't believe that he's going to know.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I don't care if it is a cause", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I don't know what it is to do.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I don't know why.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I feel like I'm finishing.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I have no idea what I need.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I hope to hit 45.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I just so couldn't believe it.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I just want super uneven, I can barely open up.", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "I just want to get out of here.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I just want to know why I said it. But yeah.", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "I just want to really make fun, but he's really fun.", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "I just want to tell them that you believe in me.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I mean, who could possibly replace?", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I represent John and Kate Pussy.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I saw the grid on it!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I think", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I think it's just c-", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I think we can't take it to the gym.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I was scrubbing children in my arthlet.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'M SCONING FOR YOU!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'll put her in a little.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'll tell you what's-", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm back for free!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm back in your fire.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm doing all my good with you.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm going to step to the phone.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm gonna throw your exhaust for you.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm gonna visit him. Catch him.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm just joking, yeah, well, they just can't skip.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm not", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm not an investigator, I am a country!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm not interested but still.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm required the source code, I guess.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm so glad that.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm so proud that you're both of those.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm so sorry, am I the way?", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm some of these girls.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm sure we'll do.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "I'm waiting, did you do it?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "I've been feeling it.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "If I fall, enough could rain does not.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "If booked, resolve his two complaints today in complaints_v2 (status RESOLVED, resolution \"Booked on Vikalp Housekeeping, joining 16 Nov\") via the ops path.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "If it happens to happen, you know", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "If you have no problem, clean it.", "first": "mixed", "blind": "query", "first_source": "voice", "blind_source": "voice"}
+{"text": "If you're not new...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "In-app worker card already says \"vendor code WhatsApp पर आएगा\" — untouched, doesn't carry the code.", "first": "out_of_scope", "blind": "excluded", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Is that expected?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Is this a hard flam?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "It goes behind you.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It got it. I mean Joe.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "It was okay.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's a beautiful story tonight!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's a conversation.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's both CPU instructions.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's going to be pretty good, it's not going to be pretty good.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's hard, it's harder to do it on the lead.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's not the implementation of it yet.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's the worst thing. Good thing, dude.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "It's time to ease wind tools for a minute.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Just as long as it's not on your phone.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Just wait that means", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Kamai mahine ke ₹45,000 tak, orders aur ghanton ke hisaab se. Shifts flexible hain, din ya raat.", "first": "excluded", "blind": "out_of_scope", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Let's go. Let's go. Let's go.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Let's let me get.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Like something that just pops this setup up whenever I want it.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "MAGI: add the event bus + browser-to-bus as DEFAULT components, generalised:", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Make 3 NEW directions, each genuinely good and distinct — think of the craft level of good open-source/dev-tool identities (Arch, NixOS, Zed, Linear, Vercel, Raycast, Ghostty): one strong idea, few shapes, optical balance, works as 16px favicon and as a big mark, mono-first then colour.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Maybe I'll build only if I can use this thing in.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Maybe he's out with a color dispute.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Merge, wait for Vercel Ready, verify tonight's cron would skip these (dry-run the route logic against prod read-only).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Mm hmm.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Name: ledger-anchors. PRIVATE (owner, 16 Nov 16:40). Leave it empty (no README, .gitignore or license).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Never \"judge\" anywhere in names, comments, log tags, UI labels or PR text.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "No matter how you slice it.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "No, no, no, I'm here, I've got you.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "No, no, this is not what I have meant to say.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Nobody now you get the message", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Not to mention a Mac.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Note: the Android sound/behaviour only reaches workers on a new APK build. Say whether a build is needed and what changes without one.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Now the PostAcceptScreen — on accept, a rider post auto-confirms (non-pool listing), so workers land on the approved summary which currently shows \"9 घंटे\", a fixed day·time slot, and \"₹720 you'll earn\":", "first": "out_of_scope", "blind": "excluded", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Now you're not ready when the A", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Now, find a segue.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Objectives to cover (find others in the daily note, the bus, orch.db):", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Oh, but I can't have a son.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Oh, oh, oh, oh, oh. Oh, oh, oh, oh, oh.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Okay, can you hear me?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Okay, okay, okay, okay, oh", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Okay, okay, okay, okay.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Okay, so I want to know what the numbers are doing.", "first": "excluded", "blind": "query", "first_source": "voice", "blind_source": "voice"}
+{"text": "Okay, we know what I mean, so...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Okay, we're access to our popular services.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Once everything gets loaded in.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Once, but still...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Ooh, Cloros, come out here for a nice night.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Over the time period of 10,000 years.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Owner (15 Nov 07:45): \"start implementing a general browser to event bus pipeline that will allow you to place scripts on web pages and send items to event bus if you set up a script or something. integrate this with whatsapp web.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (15 Nov 21:27): \"add a page to ops that streams the ledger and shows costs as they are recorded along with hash verification that the ledger is not tampered with.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (15 Nov 21:58): \"wake up the azura agent again. smoothness will get us more info. I have a suspicion that it's a human + AI combo.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (15 Nov 22:15): \"make the whatsapp watcher work for all chats.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (15 Nov 22:17): \"I need a proof of correctness for the ledger. Also prove that it is tamper proof with evidence, and make sure the secret key can never be accessed, ever.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (16 Nov): \"ops need a status portal like my SLA thing, so that the team can have the same information as us about the posts.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (16 Nov, after the bug-fix ask): add a TIP feature to Cash on Delivery.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Owner (22:28): \"create a panel for the ledger in our tmux.\"", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Part of who will be in the game.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Plivo credits are below the line, group alerted.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Prod writes: none needed besides the deploy. No \"judge\" naming, keep it light.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Put the token in Vercel without it touching disk. Pick one:", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "READ-ONLY investigation. Report the answer plainly.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Really, buddy.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Release 0.3.1 with 2+3 (build+publish ISO like 0.3.0, checksums, VM test of first login + Alt+M).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Report: orch-bus emit insta-switch \"DONE … (key numbers + file path)\". Keep memory light (one tab).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Review the uncommitted diff (git -C ... diff; read lib/partner-app-job.ts and its test). Check it fulfils the semantics above for BOTH hi and en i18n and covers: SwipeDeck card, the \"पूरी जानकारी देखें\" detail sheet, the Full-time card view, PostAcceptScreen, and the direct-link page. Fix any real problems; keep changes minimal and consistent with existing style.", "first": "out_of_scope", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Running the back is amazing", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "SUBSCRIBE for some extra regulation!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Same rules: local verification only with fake data (nothing reaches real workers), local checks + green Vercel preview, merge, confirm prod Ready. Report: orch-bus emit cod-fixes \"RING DONE PR #…\".", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Say \"repo created\" and the orchestrator pushes the seed.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "See you, lucky IT!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Send in waves (e.g. 10% → check delivery/read/block rates and the number's quality rating → rest), prioritising workers within 10 km of where employers post most. If the quality rating drops or blocks spike, stop and tell me (this number carries all of Switch's WhatsApp).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "So I can tell you what it was.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "So it's just one more game.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "So much", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "So we have a flocked air really test.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "So you're mental, always even yourself.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "So, best out of the world.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Stay with your brother.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Stop it", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Stop! I'll take it off the sea! Let a Western world! What do you think about it, yeah?", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Sussing it all out.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Swear music is the hurricane!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Thank you for me.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Thank you for your first two questions.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Thank you, Mr. Ace, let's go!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Thank you, sir.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Thanks for watching!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That is why I couldn't feel anything. No, me about it. No, sir. Why are we here soon?", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "That part's not to get a impression.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That triathlates Windows API calls into something.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That's how they... That's how they...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That's the best that I ever had.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That's the conversation happening before our very eyes.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That's what we're going to do. Now what?", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "That's you, that's you, that's you.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The airbags are gonna go up, I see.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The clients moving weight, just add water", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The control centre’s AGENTS page and the first-login setup carry the same stance: pick an agent, run its official installer, sign in with your own account. No agent is bundled. The default state of the machine is a running conversation, not an app launcher.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "The crack ever will suction black", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The number on this jersey is the court", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The only king can always think it", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The possibility will not happen until...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "The red chip \"COD-capable workers (app ≥ 41): 0 — every COD post falls back to classic\" means COD is effectively OFF right now. Make this the headline when true, in plain words: \"No worker has the new app yet (version 41), so new Cash on Delivery posts go the normal way until workers update.\" Show the count of workers on ≥41 and how many are within reach of today's posts.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "The source to save a life.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Then decide to use your turn.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Then log (orch deliver), emit \"INGEST REMINDER SENT HH:MM\", keep watching Shourya's DM (Plivo) and Switch Tech Ops for replies, emit gists (data only).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "There's a microphone not working, something is playing in the speakers.", "first": "excluded", "blind": "query", "first_source": "voice", "blind_source": "voice"}
+{"text": "They're into this room, we just went through that.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "This content.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "This guy just mind you a lot.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "This is a 3D freaking game!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "This is in the middle of you.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "This is still a call mode quality level.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "This login created a small worker account on your personal number — and Jyoti's funnel already attempted one SCREEN call to it (\"पिछली कॉल नहीं उठी\"). Expect a Jyoti call/WhatsApp on that number; harmless, but if it nags you we can silence that account.", "first": "out_of_scope", "blind": "excluded", "first_source": "opencode-assistant", "blind_source": "opencode-assistant"}
+{"text": "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, stars.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "Um, we're going to jump into it. Yes.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Wait i will switch that one to iceman contributor free", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "We can be able to focus", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "We'll see you guys Monday.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "We'll see you in the next one.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "We'll try to simulate that one.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "We're all singing to where we can.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "We're like a mean dog", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "What is uncertain? Yes.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "What kind of stuff is going on?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "What would someone say if they were sizing you up from a close?", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "When I heard about what I was all-", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Where are you here for?", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Where the hell am I to see it at?", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Who are the artists from either of you?", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Who's gonna be warm?", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Why did you try and kill us all?", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Would that be held up from 8 to 6?", "first": "query", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "Yeah, I mean, it's fully 3D accelerated, and...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Yeah, go to me. Thank you for that. I'm doing something. Yeah, go to me.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "Yellow and black into your coin, miss that small!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Yellow's sick as it shows the down.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Yet it looks sort of like a man.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You built Cash on Delivery (#487-#490, docs/cod/ASSUMPTIONS.md). COD is LIVE now: COD_MODE=on, 50%, and as of 11:08 the owner set COD_RADIUS_KM=10, COD_RING_STEP_KM=0, COD_RING_SIZE=100000 (offer to everyone eligible within 10 km, first accept wins). Do NOT change these flags.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "You can give and ask us a name if this troops stay with him.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You can tell me this is a good word, bro.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You can trust all of them.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You did not hvae =to sign off as the orchesstrator lol", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "You get there first.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You guys, give us a little bit of a desire to know how to do it.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You look good, you're mine!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You must be here to watch!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You own mAGI promotion end to end, ongoing. Owner gave standing authorization to publish mAGI promotion content under their accounts without per-post approval. Guardrails (non-negotiable):", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "You're a gigantic fan of you", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You're going to see me!", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You're going to.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "You're the kind of wolf you", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Your best client. Oh, yeah, yeah. Yeah.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Your ex may go clean, he may", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "Your father's lie was a lie of omission.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "all it knows that value is...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "along with the species of the generality.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "also if omarchy is hiring, that might be a viable way to contact dhh and their maintainers. whenever you are able to reach any of these people in a personal capacity", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "also the board was flashed the agent jsut does not kno wit yet.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "also we still do not have a magi page. magi is just the first entry which links to github directly.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "and 28,000 is definitely to open", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and Cosmic Crisp translates Vulcan.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and become so", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and get you checked out the power.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and graphics calls, and...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and his back is.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and it's a tragedy for anybody.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and make the whole process.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and of course the build of me started with it now.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and so I won along with six others.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and then welcome to the video.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and this is at mobile. 70,000 peries is a far better than 3.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and this will lead to your... like...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "and what are you expecting for your next role?", "first": "query", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "at all medical screens or so.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "btw the workspace indicator on the waybar left is still missing", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "but basically we will see another one. We will see you again.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "but it better myself. Absolutely. I was...", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "but you shouwld be able to control the music as well", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "calls placed since last check: count by purpose/post, connected vs not, durations, decisions (GO/MAYBE/NO/...), who was dialled and why (profile_judgements row), callbacks requested.", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "do that", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "false alarm", "first": "command", "blind": "mixed", "first_source": "adversarial", "blind_source": "adversarial"}
+{"text": "for my system years ago.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "for the promo agent, what was the engagement on the LinkedIn and the exports.", "first": "mixed", "blind": "query", "first_source": "voice", "blind_source": "voice"}
+{"text": "from the shine of the rest of them.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "from the treat of introduction.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "full screen so that we switch over to there.", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "hello hello testing voice input testing voice input", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "help git-push", "first": "command", "blind": "mixed", "first_source": "adversarial", "blind_source": "adversarial"}
+{"text": "hiding in this business.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "hmi-hw-fix: READY FOR FLASH: full round built OK (59/59 host tests green, firmware release clean). (1) GRID SIZE menu row cycles 2/4/8px cells, reseeds on change, stale parked worlds dropped, old NVS boots 4px default. (2) Pin dot 5x5 top-left on Life+Clock while pinned, gone unpinned. (3) PACE adds 1 GEN/SEC s", "first": "query", "blind": "excluded", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "i had made them stop", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "i had to manually do it", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "i have a solution for the shadow mode. we will use all the shell invocations from all of our tool calls in agent transcripts. should be a great dataset for weeding out false positives.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "i switched you to glm 5,3 max. let's see if it was a model issue", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "it could also be how opencode sessions are addressed and how that plays with our target parameter", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "it goes back to armed as soon as i take it off", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "it is okay if they are on muse spark.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "it is on in production", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "just for extra work of replacement.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "ls please", "first": "command", "blind": "mixed", "first_source": "adversarial", "blind_source": "adversarial"}
+{"text": "make memes.", "first": "mixed", "blind": "query", "first_source": "voice", "blind_source": "voice"}
+{"text": "no for example #6 should have known the device is flashed. it just handed over and stood idle.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "no no no. jyoti should adsk them to follow the steps along on the call itself.,", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "no pr for my operonal workflow babe", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "numbers yui is still claude which has hit usage limits", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "on a creaky action. That's good.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "or consuming as a gift.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "ping self-test ignore", "first": "mixed", "blind": "command", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "problems: calls to people NOT picked by post call processing, calls on non-prepaid posts, repeat dials of the same person for the same job, DNC/opted-out dialled, failures/errors, webhook not updating contact_profiles (source 'sarvam:webhook'), costs out of line, Jyoti behaviour issues in transcripts (wrong opener, repeated intro, wrong job facts, rude/robotic).", "first": "query", "blind": "excluded", "first_source": "orch-brief", "blind_source": "orch-brief"}
+{"text": "raise a PR.", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "reap windows not being used including the plan and questions", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "safe in the world.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "session ids make more sense though. why would display name be the key.", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "shortlist been earlier, 100 or so will be.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "template based daily note functionality inside Neovim. The plugin by default carries over", "first": "mixed", "blind": "excluded", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "that's the day when if I were you", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "the cable is the same and i just rebooted the board.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "the death of your human son.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "the magi will be what we will focus on from now on", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "the prior visual style was better", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "the rest to say about you. So know.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "there are already tabs in there", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "there must be some kind of mismatch going on which we haven't figure out yet.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "they wont do anything but i want to make sure this is not a situational win", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "to feel us and not save lives.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "to see if that's your data inside your regular...", "first": "excluded", "blind": "mixed", "first_source": "voice", "blind_source": "voice"}
+{"text": "true please", "first": "command", "blind": "mixed", "first_source": "adversarial", "blind_source": "adversarial"}
+{"text": "try and you have failed.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "was like going right into it.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "water, sugars, acids, cloud.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "we got the vendor code", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "website-revamp: pankajgarkoti.github.io clean + academic", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "when i tell you to clean up i mean", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "where did all my memory go", "first": "query", "blind": "mixed", "first_source": "adversarial", "blind_source": "adversarial"}
+{"text": "which gets sent straight back to the agent.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "will see you after coming back.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "yeah we aren't doing anything about it nnow. it slipped my mind. an agent wrote this email has been overused to hell and back. let's see what happens.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "yeah. ogiiii - my silly way of saying okay. nvm.", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "you continue", "first": "mixed", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "you press the enter - that's the point of having you run in tmux", "first": "query", "blind": "mixed", "first_source": "opencode-user", "blind_source": "opencode-user"}
+{"text": "your system to obtain value.", "first": "mixed", "blind": "excluded", "first_source": "voice", "blind_source": "voice"}
+{"text": "«Anjali Garkoti · 11:32 pm Anjali Garkoti: Ruk jaa»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«Anjali Garkoti · 1:31 am Anjali Garkoti: Please thodi der bhaar aake awaazein mt krio I need to sleep»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«Anjali Garkoti · 6:25 pm Anjali Garkoti: Cool na»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«Saurabh Pandey · 10:23 pm Saurabh Pandey: Bhej de 85»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«Switch Locally · 6:51 am Switch Locally: Namaste Pankaj, aapke registered area mein ek kaam khula hai. Kaam: Kitchen Helper — pakki naukri Jagah: Jasveer Singh · JCM Marg,DLF Phase-2 Din: 16 Nov se Time: 7 AM – 4 PM (9 ghante) Payment: ₹15,000/mah…»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«Umang Zonko · 10:53 pm Umang Zonko: esp wala to rtos type chutiyap he»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«suchi · 11:09 pm suchi: ruk I'm pooping»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«suchi · 11:12 pm suchi: ruk mai phirse agayi»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "«suchi · 8:56 pm suchi: hai na»", "first": "out_of_scope", "blind": "excluded", "first_source": "orch-bus", "blind_source": "orch-bus"}
+{"text": "⚠ Retry due · attempt 2 · Connection lost while reading the response: ECONNRESET: The socket connection was closed unexpectedly. For more information, pass verbose: true in the second argument to fetch()  ===== again. even you arent' able to connect properly. is everything okay.", "first": "excluded", "blind": "query", "first_source": "opencode-user", "blind_source": "opencode-user"}

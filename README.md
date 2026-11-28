@@ -25,15 +25,19 @@ The router is **English-only**. Non-English lines are labelled `out_of_scope`: k
 
 ## Where it is right now
 
-This is early. There is no shell patch yet and no agent execution yet. What exists is the router pipeline and the evidence that it can work:
+Still early: no shell patch, no agent execution. The router pipeline is now much stronger, and the history of that strength matters.
 
-- 42,247 redacted commands extracted from real agent tool calls, and 604 real English voice utterances as the query class.
-- A rules + Naive-Bayes baseline: false positives **5/105,428 (0.005%)**, far inside the <0.5% budget.
-- A small hashed logistic-regression fallback for low-confidence English lines (`src/tinylm.py`, 166 KB, stdlib-only): 58.1% → 98.4% on the low band, p99 under 1 ms.
-- A local stress harness that simulates 24 hours of typing in a few seconds with zero model calls per line.
-- 21 tests passing.
+First I widened the corpus far beyond voice: agent tool calls, opencode user/assistant/tool text, bus traffic, briefs, man pages, public English prose and command datasets. That produced ~344k lines, but it also exposed the real problem — most of it was not user-typed input. Six parallel labellers then went through 3,300 lines and kept only 260 real queries and 172 real commands; 2,482 lines were excluded as assistant prose, logs, stage dialogue and generated text.
 
-These are small-numbers results; the eval set is small. They are enough to justify the next step, not to declare victory. `PLAN.md` has the honest chronology, `docs/tinylm.md` has the model comparison, and `LABELING.md` has the rules for turning lines into training data.
+Retrained on the 3,300-line gold set plus clean corpora (128k lines, disjoint seed 7):
+
+- Hybrid held-out accuracy **99.66%**.
+- False positives: held-out **0.25%**, 2,000-line command probe **0.30%**, 24h simulated stress **0.36%** — all under the 0.5% budget.
+- Latency p99: **0.04 ms** classical, about **5 ms** with the tiny head — nowhere near the 50 ms ceiling.
+- All six model families clear latency. On this command-heavy eval, char-CNN and TF-IDF SVC also clear standalone FP, but with 89% and 41% false negatives; a mostly-command classifier looks good by construction. The hybrid remains the right choice.
+- 46 tests before the merge; the merge commit re-ran the gates and the ONNX artifacts are committed.
+
+The honest caveats are in `data/gold-merge-review.md` and `docs/tinylm.md`: these labels are agent-curated, not human ground truth; the uncertainty queue is unresolved; and the eval query side is thin (46 held-out queries, 217 in the stress stream). The next step is my double-pass and more query labels — not a bigger model. `PLAN.md` has the chronology, `LABELING.md` has the rules, and `docs/tinylm.md` has the full model comparison.
 
 ## Try it
 

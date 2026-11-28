@@ -49,6 +49,19 @@ On the balanced eval, the picture changed:
 
 So I am **not calling the router finished**. The FP budget is satisfied structurally, but the thing the router is supposed to do — find natural-language queries — is not. The binding failure is now query recall, and the cause is the same as before: not enough honest query labels. The next step is my double-pass over the uncertainty queue and many more real query lines, not a bigger model. All numbers and provenance are in `data/eval-v2-report.md`; `docs/tinylm.md` has the full comparison.
 
+I then benchmarked router + fallback on false negatives, which is the architecture I actually want. Branch `bench/router-fallback` has five variants across four routers (`63f1b41`, no merge to master).
+
+**Result: ship no fallback yet.** The only passing high-recall combination is **TF-IDF SVC router-only**: FP 0.16% / probe 0.13%, recall 0.831 full / 0.609 honest, p99 1.2 ms. Hybrid router-only still passes on FP but its recall is 0.024 — a shell with a `?` escape hatch, not a router.
+
+Every fallback variant misses the FP gate on the measured corpus:
+
+- narrow rescue: about 1.2–2.0% FP — it converts rare/unknown command failures into agent turns;
+- any non-zero exit: about 34% FP — 32% of the eval commands are tldr `{{ }}` templates that fail literally;
+- any-error with hard guard: about 20% FP;
+- any-error with the agent judging side effects: same firing rate as any-error, but with full context (command, exit code, stdout/stderr, cwd, transcript). The judgment load is real but bounded.
+
+The benchmark can't distinguish "tool missing on this machine" from "user meant something else," so I am not relaxing the FP budget on corpus data. Full numbers: `data/router-fallback-report.md` and `docs/router-fallback.md` on the branch. Next move stays the same: better real typing data and my double-pass, not another architecture tweak.
+
 ## Try it
 
 ```sh

@@ -1,0 +1,850 @@
+{"text": "CONTEXT (already established today — trust it):", "source": "opencode-user", "session": "ses_e52031029ffeV1NHunbWjIXU1f"}
+{"text": "No, no, this is not what I have meant to say.", "source": "opencode-user", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "THE JOB:", "source": "opencode-user", "session": "ses_e51e2b288ffe5goa51YT8gdI9K"}
+{"text": "Plivo credits are below the line, group alerted.", "source": "opencode-user", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "It should just alert any running agent to open whatsapp web and do the thing.", "source": "opencode-user", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "it is on in production", "source": "opencode-user", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "the magi will be what we will focus on from now on", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "in the same notes repo", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "send it. make sure to format properly.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "yeah we aren't doing anything about it nnow. it slipped my mind. an agent wrote this email has been overused to hell and back. let's see what happens.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "yeah. ogiiii - my silly way of saying okay. nvm.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Wait i will switch that one to iceman contributor free", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "did it. the password wasn't needed fingerprint did it. what's the shortcut to log out", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "whats in the shell", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "ng lol", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "cool. what were we discussing", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "the prior visual style was better", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "they wont do anything but i want to make sure this is not a situational win", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "it could also be how opencode sessions are addressed and how that plays with our target parameter", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "will see you after coming back.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 777 min after a restart: listener is broken;", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "orch-doctor: PROBLEMS: voice: no transcript for 14 h while hud-listen is running", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 915 min after a restart: listener is broken;", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 44 min after a restart: listener is broken;", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "\"say pong\"", "source": "opencode-user", "session": "ses_de6eecc0cffewNG6kvxNrToNyO"}
+{"text": "the cable is the same and i just rebooted the board.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "you press the enter - that's the point of having you run in tmux", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "you dont need to debug. i'll make the orchestrator do it. just bring it back on #2.", "source": "opencode-user", "session": "ses_de602ce69ffeSiCGvmpBULPtk0"}
+{"text": "why was it reaped then and why did i have to remind you of it.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "hmi-display", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "interact with the browser-agent bus. also when i said tabs i meant browser tabs rather than tmux panes.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "also the hmi-display is sitting idle waiting for orchestrator or mine intervention. since you are the orchestrator, you gotta resolve it.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "there must be some kind of mismatch going on which we haven't figure out yet.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "a simpler thing will be to necessarily add any asks from me in today's daily note. voice has been down deliberately.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "no for example #6 should have known the device is flashed. it just handed over and stood idle.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "take another look at what i asked for in the retro. i want the best possible solution for these problems that covers everything and is good enough to put on magi and distribute to people. do at-least 10 review and implementation proposal iterations. tearing down everything and finding anything that could fo wrong.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "i did it", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "we need something that never lets the orchestrator die and always brings it up.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "i have a solution for the shadow mode. we will use all the shell invocations from all of our tool calls in agent transcripts. should be a great dataset for weeding out false positives.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Spawned two worktree agents from origin/main (neither pushes/merges):", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Let me check which files the root typecheck covers, then add a route-level test for the payload leak:", "source": "opencode-assistant", "session": "ses_e5247e6b9ffeNX8ikj4f9y925F"}
+{"text": "Worth flagging to you already: the dry run implies the real prod correction would touch 46 posts with the exact field changes above — approval for that apply remains yours, and I'll bring you the full dry-run verdict once the zepto-feed session finishes. Nothing needs your input yet.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Let me read the full current file to assess its state and methodology.", "source": "opencode-assistant", "session": "ses_e52348f92ffeElIUSbNhXdTQ4k"}
+{"text": "newest_zepto_post = 15:01Z for posts we know were created at 2:00am IST (20:30Z) → stored timestamps carry a −5h30 skew from real UTC. Rather than guess the mechanism, checking yesterday's RCA work which already decoded this exact DB's timestamp convention:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Ho gaya:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Stale claude killed (PID 3132722) and its dead numbers-ui tmux window (8) removed — ab numbers ka task sirf OpenCode ke paas hai.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Panel rewrite is done and verified (50/50 identical counts, all queries untouched, colors TTY-only). Executing the final step — switching the numbers-live window to the new renderer:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Good call — I'm holding both merges (CI isn't fully green anyway). Here are the concrete worker-facing examples, from the actual shipped strings and tests, plus live preview links:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "The swipe-deck card (Hindi)", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Your own eyes", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Two failures surfaced: the watcher respawn killed the window (its respawned command exited at once, closing the window), and a stale watcher holds the lock so new ones exit silently. Rebuilding stepwise with remain-on-exit for survivable panes:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "\"Me\"-contact send executes when the link is live", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "PR #353 MERGED ✅ — merge commit cc02d89f. Now watching the production deployment:", "source": "opencode-assistant", "session": "ses_e5203102cffe9miIUPhiUke2cF"}
+{"text": "Eyeball your worker app on prod — the 46 posts should render the honest पक्की नौकरी card now.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Everything works. Now update the runbook — section 5 only, in this worktree.", "source": "opencode-assistant", "session": "ses_e51e2b286ffe16XoCtGqQbKIrQ"}
+{"text": "Done. The tool is committed on fix/zepto-rider-feed as 8910de8f, dry-run proven 46/46 against the snapshot DB.", "source": "opencode-assistant", "session": "ses_e51e2b286ffe16XoCtGqQbKIrQ"}
+{"text": "Injection pipeline is ready while you're away — no noise unless codes land:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Waiting for poll #6.", "source": "opencode-assistant", "session": "ses_e51c421aeffeQdlTXJK9dK96PN"}
+{"text": "Poll #6: No change — newest is still the 6:02 AM orchestrator Sarvam alert. Continuing to poll #7:", "source": "opencode-assistant", "session": "ses_e51c421aeffeQdlTXJK9dK96PN"}
+{"text": "Caught it, but it arrived as a repeated fragment — no code or command I can act on yet. If it helps, we currently have three alerts-armed systems and nothing pending on you except: recharge Sarvam/Plivo credits when ready, and vendor codes landing in SwitchTech trigger the injection. Anything else — say it once more exactly as you meant it.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Waiting for poll #10.", "source": "opencode-assistant", "session": "ses_e51c421aeffeQdlTXJK9dK96PN"}
+{"text": "Say the tail once more with a bit more context and I'll route it — or if it was a stray half-thought, ignore as noise.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Two edits failed mid-flight due to a dropped connection. Let me check the current state of main() to see what still needs applying.", "source": "opencode-assistant", "session": "ses_e51a2670fffehjiXNljPJZ3wfi"}
+{"text": "calls placed, all systems       6   y   8      ▼ -2   30m    0", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Now the latest.txt side — ASCII boxes per block:", "source": "opencode-assistant", "session": "ses_e51a18be4ffe1QAMkAy4aPNaPs"}
+{"text": "Until then, my watchers will keep the calendar clean (the 07:30 Jyoti-morning check-in is otherwise ready to fire). Once it's flipped, say the word — I'll spot-verify: SARVAM health green + a zepto post's first call lands cleanly with a transcript in recruiter_calls.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Testing header escape bytes with a fake pty (to force the colored path offline):", "source": "opencode-assistant", "session": "ses_e51a18be4ffe1QAMkAy4aPNaPs"}
+{"text": "Round-box pass (v3.1) is done, verified, and live — numbers pane restarted on it.", "source": "opencode-assistant", "session": "ses_e51a18be4ffe1QAMkAy4aPNaPs"}
+{"text": "numbers-live (code-0:3) is back up on v3.1 — query 32.9s completed, card rendered, countdown ticking.", "source": "opencode-assistant", "session": "ses_e51a18be4ffe1QAMkAy4aPNaPs"}
+{"text": "Vendor Code: 77792", "source": "opencode-assistant", "session": "ses_e51c421aeffeQdlTXJK9dK96PN"}
+{"text": "Her call flow now reads (verbatim from prod):", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Code bhar kar submit karwao, and ask if the code accepted.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "She's hooked and typing. I kept it flirty and non-committal:", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Riya's typing a reply. Let me grab it.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Weaving in the \"why keep pitching OnlyFans if I'm so fun\" line naturally.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Timer round 9 running. I'll report the moment either replies or the call lands.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "I message her on WhatsApp from your account — fastest verification, but she sees your number.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Riya's warming up. Her latest:", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "\"That I need to know 1st\"", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "I message/call her from your WhatsApp (exposes your number to her)", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Her terms:", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Timer round 15 is running. Nothing else moves until you say.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Let me look at the current state of the setup — the agent config, the magi-agent tooling, and what's actually running.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "pong", "source": "opencode-assistant", "session": "ses_df6d23296ffeW64insax7szLso"}
+{"text": "Now the magi-status orchestrator/agents section:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Now the reaper-log parsing in orch sync:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Now verify the mAGI adapter changes against the real running opencode before committing:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "The list shows all recent followers already followed back (some, like @umgbhalla and @eigenknight, were followed before this campaign). Let me scroll to load the full list and check for anyone pending a follow-back.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "@chopcoding is building something squarely in mAGI's space (attaching to Claude Code sessions through tmux, reading files Claude Code writes). Let me find his root post to read the thread properly.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "Syntax slip — wrapping it in a function this time:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "One more good target: @luciococoru asked (Nov 21) whether Claude tokens survive reboots when running coding agents — exactly mAGI's persistence territory. Let me like and reply with a genuine first-person data point.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "I liked the parent post by mistake — the main tweet here is lucio's reply. Let me fix: like lucio's post specifically, confirm the composer targets it.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "A live tmux server exists, but the test harness pattern (own TMUX_TMPDIR, unset TMUX) keeps everything isolated. Now let me make the fix. First, the gate in magi_agents.py:", "source": "opencode-assistant", "session": "ses_0FJaEun382KAobBMxqB15ZZk"}
+{"text": "Deliberately left alone: good-first-issues #2 (GitHub-notifications probe) and #3 (Gemini adapter) stay open as community on-ramps — they're advertised, not blockers.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "The Connect action should be under the profile's \"More\" button (uid 13_50). Opening it.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "Still open as drafts, waiting on your calls: PR #4 (magi-vote), PR #5 (branding v2). And the magi-issue6 agent is still in its worktree on the suspended-pane fix — when it reports done, its branch goes through the same PR path.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Two critical findings: SIGSTOP on the agent gives state T (good), but my current leader-only gate check returns False — confirming the gate must check the group's members. And the group-STOP didn't seem to take effect — let me check the kill syntax:", "source": "opencode-assistant", "session": "ses_0FJaEun382KAobBMxqB15ZZk"}
+{"text": "The repo is omacom/omarchy (47.4k stars), and I notice the sibling omarchy-site repo is described as \"Beautiful, Fun & Agentic Linux by DHH\" — that's potentially a major fact for the category scan, so I'll verify it carefully. Let me pull repo details, the README, and author info.", "source": "opencode-assistant", "session": "ses_9bD0Ev1wWJ6ZGrEEftLGI1rK"}
+{"text": "Now the LinkedIn outlines (D13 story, D19 desktop) in bank.md:", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "4.5 release notes and Doctrine captured — including \"Welcome the agents\" as an explicit principle. Now let me check r/omarchy (read-only, old.reddit) and the 0xcc.io security post in my tab.", "source": "opencode-assistant", "session": "ses_9bD0Ev1wWJ6ZGrEEftLGI1rK"}
+{"text": "Gmail is signed in (garkotipankaj@gmail.com) — the earlier timeouts were just Gmail being heavy. Now finding their genuine contact addresses — reading only, no repos touched:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "All three sent from your gmail, confirmed in Sent, one link each, zero repo pollution. One public touch exists: the genuine reply on DHH's pinned keynote from @feexiks — say the word if you want it deleted.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Still on (no model usage): doctor, snapshot/restore, reaper, savenotes, goal-watch/stars, browser-bus, voice listener, chrome-guard.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Three passes, then done.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Still running: only this window and the no-model housekeeping. Draft stays unsent, awaiting your word.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Over the 280-char limit by 29. Let me shorten the reply.", "source": "opencode-assistant", "session": "ses_oUgZroP80R9NNxuaC3q6mn5j"}
+{"text": "No new LinkedIn comments to answer. Checking followers for follow-backs.", "source": "opencode-assistant", "session": "ses_oUgZroP80R9NNxuaC3q6mn5j"}
+{"text": "Outreach (main effort) — personal notes now 11/10–20: genuine no-link replies to @codeaholicguy (lead/worker agents in tmux) and @tonanywhere (agent hibernator — shared suspend-safety checks), liked + followed both. tmux discussions reviewed — all answered by the maintainer, nothing to add without noise.", "source": "opencode-assistant", "session": "ses_oUgZroP80R9NNxuaC3q6mn5j"}
+{"text": "Done, and properly this time: both PDFs are in your self-chat, delivered and already read —", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "console-x-vision.pdf (2 pages) — the vision note, your Console X story, the honest ladder, the three blockers", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Blessed and rolling. Slice A's implementer confirmed working — it starts with the dogma filter (measuring steady-state detectors on real pages before committing to a design), then builds the runner and hand-authors wa-send-docs as the acceptance.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Two good rails. Locking both in — the hard rule lands in the running agent's queue right now, and the extra use cases go into the campaign as their own slice drawn from tonight's actual context burners:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "The date rolled past midnight — continuing the build. Let me finish the scratch test: type a caption, then cancel the staging without sending:", "source": "opencode-assistant", "session": "ses_6LuwiC4KvsaU1L907Efn1szl"}
+{"text": "HN validates the pipeline. Now the full dogma filter — 3 pages × 3 trials, raw data saved as evidence:", "source": "opencode-assistant", "session": "ses_dvecU1TNg1iZVEVdnhSavp7W"}
+{"text": "Emitted two orch-bus lines (the collision report + the stand-down report, per your reporting instruction)", "source": "opencode-assistant", "session": "ses_6LuwiC4KvsaU1L907Efn1szl"}
+{"text": "The only consistent difference across all attempts: the run that worked called Page.getFrameTree first. That apparently initializes the page agent's frame state. Confirming, then baking the fix into the runner (it also gives the real main-frame id instead of the targetId shortcut).", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "All 22 pass. Committing my core now (my files only — leaving the sibling's bin shim and package untouched):", "source": "opencode-assistant", "session": "ses_dvecU1TNg1iZVEVdnhSavp7W"}
+{"text": "My earlier patch half-updated the file — let me read the current P5 block and rewrite it wholesale.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "Harness fully green. Install and run.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "All surfaces confirmed. Now I'll implement. First: fix the syntax error in runner.py, then add the incident-rule structure (entry-domain lock + pre-action target assertions).", "source": "opencode-assistant", "session": "ses_20j5cV2TsCFIZsu87tvD3CBP"}
+{"text": "local-fill-form: active, successes 2 (after tamper drill restore+confirm run passed).", "source": "opencode-assistant", "session": "ses_agkDwzpdxDH5BBPx7pKZLDTK"}
+{"text": "theinternet-login: active, successes 2.", "source": "opencode-assistant", "session": "ses_agkDwzpdxDH5BBPx7pKZLDTK"}
+{"text": "Say these, one at a time, with a short pause:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Speak a short phrase (e.g. “Hello, this is a voice test”).", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Touch enrolled finger again — toggles to off, sensor released.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Emergency: Super+Ctrl+M anytime.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Voice pipeline while this is active", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "What it is: “Living Display — RLCD fork” for Waveshare ESP32-S3-RLCD-4.2. Landscape 400x300 display, 200x124-cell field, 16 selectable cellular automata, mic-driven perturbations, SD-backed worlds, clock glance. Default world is Conway (B3/S23) at 4 gen/s.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Teach Time: in Settings, hold/release then say “time” once. It stores only a small acoustic fingerprint in NVS — no speech-to-text, no neural speech model, no cloud audio.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "I can either:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Closing espup-install: I can close it, but I won’t get an automatic “done” signal from that tmux window. I can poll it, or you can ping me when it’s finished. If you want, I’ll check it now.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Added README.md files recursively for directories missing them (168 created), skipping .git, node_modules, __pycache__, and venv.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Journal month (Journal/2026/11/README.md):", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Lid sensor diagnosis", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "If LidSensor is enabled and no events appear during a physical close test, this is very likely a physical issue: Hall/reed sensor, lid magnet alignment, display-cable/sensor harness, or EC/hardware fault. This is common on refurbished units and matches “never worked”.", "source": "opencode-assistant", "session": "ses_deb626922ffeEWPH9pF56mkmSH"}
+{"text": "None applied. There was no safe, evidence-justified config/module/service change to make. I avoided BIOS writes because I cannot read current LidSensor state unauthenticated and changing firmware settings without confirmation is risky.", "source": "opencode-assistant", "session": "ses_deb626922ffeEWPH9pF56mkmSH"}
+{"text": "Stale windows cleaned: killed code:espup-install, code:calibre-install, code:esp-toolchain (all EXIT:0/done).", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "If it never enumerates, it’s a physical USB/data-path issue on the board/cable/port, not something I can fix from here. Good night — rest well.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Qualitative changes:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "can you make the num ber implementation pretty and olcolorful and well orginized", "source": "opencode-user", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "because in call mode the music sounds horrrile", "source": "opencode-user", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "open threads", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "you submit. take everything off my plate that litereally does not need me.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "and merge it as a pr no direct commits to main", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Positioning is now yours: read omarchy-comparison.md + the new POSITIONING section in outreach.md - apply the category line (vs Omarchy) to every draft and piece. A support agent (magi-competitor-scan) is dropping verified facts + community targets into the folder for your next rounds.", "source": "opencode-user", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "respawn it and fix it", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "done! take a look at my flowpilot project again. i want you to incorporate reflexes more thoroughly into the system.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "BRANCH:feat/magi-reflex", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "lets review the reflex work. what was shipped in total.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Get a new note for today.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "So it's just one more game.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "restart that onre and close this", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "good work. now lets just add that voice status.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "what can you tell me about the firmware currently on it", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "and tell me what pending PRs have we got in there", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "instead of using sub-agents, i'd prefer if you used tmux windows and let the orchestrator flow do its thing. only use sub-agents for things you are supposed to personally oversee yourself. the readme one was okay. otherwise never block.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "orch-doctor: PROBLEMS: voice: no transcript for 13 h while hud-listen is running", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "yes. i want any agents to have their own session and all communication to flow upwards using the bus.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Policy update (owner order): you are fully browser-autonomous. OTPs, email verifications, logins — do them yourself in the logged-in debug Chrome (including Gmail for codes). Stop for the owner ONLY when literally BLOCKED: no path forward exists without the owner. If just hard/unclear, figure it out and note what you did. This overrides the STOP-on-password line in your brief.", "source": "opencode-user", "session": "ses_3WcQOh5HLxbHOatmS1GlVdOR"}
+{"text": "Status check: reply with one bus line stating what you are working on right now and what finishes next. If idle with nothing queued, say so plainly.", "source": "opencode-user", "session": "ses_pQgCYEWKxNdVHSx7QWuDwhFM"}
+{"text": "do this one yourself since it is critical and orchestratiorn related.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Tests are green 19/19 — run orch done hmi-tests with the one-line result so the row closes.", "source": "opencode-user", "session": "ses_10cxDmbnmD3vjrgRI8dnLMg7"}
+{"text": "Cool. Also it wrote an article about how all my projects cam together in magi - showing a nice convergence of sorts. Also make it post that article on each of the socials. Maybe put it on additional places as well.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Standing update: push your work as you go — matrix updates, clips, any branch commits land on the remote as they happen (per owner order).", "source": "opencode-user", "session": "ses_4UohhpgpPUOLVU1nSgPqHiXB"}
+{"text": "Developer tools for", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "github", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "He takes effort, he did something easier.", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "can you revert the scrolling direction it feels weird on the mouse", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "get the dates from my linkedin", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "• trie", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "template based daily note functionality inside Neovim. The plugin by default carries over", "source": "opencode-user", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Bring back the orchestrator in the second tmux window.", "source": "opencode-user", "session": "ses_de0a69c16ffeoZ22BGu5TUQP4y"}
+{"text": "Where each thread was cut off (rate limit hit 21:50–21:52, all three sessions):", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Safety backup created: numbers.py.bak-20261105-220139 (byte-identical 26,595 bytes).", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Now the headline TOTALS block in build() (computed by summing the existing labels — no query changes):", "source": "opencode-assistant", "session": "ses_e5247e6b3ffetwzZAaY1GVoNuG"}
+{"text": "Establish the evidence boundary:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Paid models are live now (opencode-go/glm-5.3-flash). Relaunching both with prior state baked in:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "The zepto-publish directory posted those 46 jobs to production — its scripts carry the real DB access method:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Run the counts for the Nov 5 IST window: full-time placements via hire_placements + auto-marker, gig bookings ops-free with Jyoti linkage — one grouped query each once the window is locked. Then you get gig vs full-time numbers.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Script is triple-gated and takes DATABASE_URL — owned. Running the real-prod dry-run first (read-only by design):", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Cleared for focus: the three rate-limited claude remnant windows (switch-, zepto-card, zepto-feed) — their work is already committed/pushed, transcripts remain on disk.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Routing audio to the headset + final listener fix now:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Verified — the direct-link API response carries zero leak keys. Now that leftover trial-promise string, then delivery of the walkthrough summary:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Nice — Chrome DevTools is running WhatsApp Web in the OpenCode-driven browser.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Typecheck and prettier both clean. Cross-checking the resolved file against the demo branch's earlier card+feed merge of the same file for sanity:", "source": "opencode-assistant", "session": "ses_e5203102cffe9miIUPhiUke2cF"}
+{"text": "请将 6 位 OTP 输入到这里。", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Two housekeeping notes:", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Gates work. Now the 46-line codes-file mapping and the apply SQL validated in a rolled-back transaction.", "source": "opencode-assistant", "session": "ses_e51e2b286ffe16XoCtGqQbKIrQ"}
+{"text": "Verified on snapshot: all 46 posts have settings rows holding exactly the shipped texts (1 distinct value each) — so a substring replace keyed on scripts/zepto/texts.ts lines hits every post.", "source": "opencode-assistant", "session": "ses_e51e2b286ffe16XoCtGqQbKIrQ"}
+{"text": "Poll #3: No change — still ends at 1:48 AM baseline message. Next check in 4 minutes:", "source": "opencode-assistant", "session": "ses_e51c421aeffeQdlTXJK9dK96PN"}
+{"text": "The pty capture proves the full cycle works: headline → d → full detail table in place (bold ▌ headers, dim how-lines, \"29 all-zero rows hidden\", ticker alive) → d → back to headline. One polish issue: at pane width 174 the inline definitions clip mid-word. Since definitions must relocate (not reword), I'll only inline them when the pane is wide enough to show them whole:", "source": "opencode-assistant", "session": "ses_e51a2670fffehjiXNljPJZ3wfi"}
+{"text": "v3 is live in tmux (code-0:3.1 numbers-live) — headline card by default, full wall on d, verified 39/39 value-identical against v2 in parallel prod runs.", "source": "opencode-assistant", "session": "ses_e51a2670fffehjiXNljPJZ3wfi"}
+{"text": "The one thing sitting at DOWN_BILLING is the in-app provider-health record (8 failures from the credit-out window). Under isUp(), DOWN_BILLING allows one probe call through every 30 min — the first real dialer claims the probe (that's why last_probe_at has been stale since 01:53: no candidates attempted yet since the recharge) and the successful call itself flips Sarvam back to UP.", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Calls placed (all systems): 371 (▼−259 vs 630) · answered 48 (▼−10)", "source": "opencode-assistant", "session": "ses_e524b8f8effeujcyxF7QqMo49R"}
+{"text": "Now interview-scoring.ts (3 call sites):", "source": "opencode-assistant", "session": "ses_e2062cbd5ffeNrCUqE1d0wg2Nv"}
+{"text": "I made an error on the last edit — I accidentally removed a .filter line instead of inserting logUsage. Let me fix that:", "source": "opencode-assistant", "session": "ses_e2062cbd5ffeNrCUqE1d0wg2Nv"}
+{"text": "Now: the orchestrator is actively running greps/audio checks, and the cod-fixes agent it spawned (session b50d883d) is mid-task with fast API turns.", "source": "opencode-assistant", "session": "ses_e1cb80da0ffe9b7fWV2Lyl0y0R"}
+{"text": "Let me respond professionally and hold the 9k line.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "\"u brought pants into the convo, not me 😏 but 'depends on the day' is doing a lot of heavy lifting there. so which kind of day is it today, azura\"", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Waiting on her reply. Riya still silent on the 15k details. I'll report as soon as either moves.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "\"u keep answering with a link like that counts as an answer. babe, im not here to fund ur page, im here for u. but u keep hiding behind it and it's making me wonder if theres even a real girl behind the screen. i like talking to u, i do. but i wont be someone's atm. 2 mins on a call, or i gotta count this as wasted time\"", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Breakthrough with Azura — she agreed to a call.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Now a warm note to Azura while she works up the nerve.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Azura replied at 04:10 AM. Let me see the context.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "\"u made me drop my number and now ur quiet\"", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "\"this better be worth the nerves lol\" (04:26 AM)", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "I will not touch WhatsApp without your explicit OK, because it's your account — messaging/calling from it shows her your number.", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "C) Keep her warm on Telegram only", "source": "opencode-assistant", "session": "ses_e1b67526bffewxUYczbB5slZAm"}
+{"text": "Now the start-check markers for the opencode TUI:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "One crash to fix in the reaper — the mid-turn session can be missing from the active list momentarily:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "X8.1 confirmed for tonight 11:30 PM IST. Now X9.1 for tomorrow (Tue Nov 24, 6:30 PM).", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "The draft got lost on that click. Restarting the composer flow with snapshots this time.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "The invite dialog didn't appear in that snapshot. Checking whether it opened.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "The LinkedIn invite flow won't open (likely LinkedIn's synthetic-click guard or a pending-invite limit — 52 already pending). I'll record the drafted note in outreach.md for a later round instead of burning more time. Closing the LinkedIn tab and reading the updated outreach.md + the entry file before the GitHub work.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "The GitHub follow work is done. For the social preview, let me see which branding option is current and check the preview image dimensions.", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "Now adding Day 21 — with X21.1 stating the category line — after Day 20:", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "Bank updated. Now the Show HN draft — first comment and the likely-questions list:", "source": "opencode-assistant", "session": "ses_uTiMHsa5rvyAVanPRqWEfaAc"}
+{"text": "DHH's email is confirmed sent. Now Prime and Dax, with genuine questions rather than a pitch:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Everything is paused now. State of the machine:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Threads: 17 open, all mAGI — issue-6's is closeable (fix committed in the worktree, PR pending), the rest are promo cadence, outreach follow-ups, content queue, and the owner-only asks.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Everything else on the 17 threads is mine or the promo agent's: issue-6's PR flow, the awesome-claude-code retry, outreach follow-ups, cadence, first-issue triage. And if any of DHH/Prime/Dax replies, the response draft comes to you for a read before it goes.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "LinkedIn Connect is blocked account-wide (no Connect button on any profile — invite flow limit). I'll note that for the owner and move on to scheduling tomorrow's D6 AM post. Drafting full text now.", "source": "opencode-assistant", "session": "ses_oUgZroP80R9NNxuaC3q6mn5j"}
+{"text": "All research verified. Now writing the deliverable file.", "source": "opencode-assistant", "session": "ses_InFcQJL6IKUCE8xSnpJAyonx"}
+{"text": "One judgment call worth your eyes: I put the bus→voice bridge ahead of v2 in the queue — knowing what happened while you weren't looking beats reflexes firing silently. When you've read the plan, say which slice to build first and I'll spawn it.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Full campaign it is. Setting up the coordination layer first — the campaign brief, the \"Just Landed\" pipeline the promo agent will read, then the first implementer:", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "The campaign itself is still staged and waiting on your word: plan and slice briefs in the notes, worktree feat/magi-reflex ready, nothing running. Say go — or tell me what else to adjust first.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "The investigation notes confirm the steady-state question is the crux. Let me check repo conventions before writing code.", "source": "opencode-assistant", "session": "ses_dvecU1TNg1iZVEVdnhSavp7W"}
+{"text": "The fumbles are exactly what the brief enumerates. Now let me read the FlowPilot investigation (design lineage), the orch-bus CLI, and chrome-debug to understand the live browser setup.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "A native file-chooser dialog must never appear on the owner's screen. Let me verify none opened, then check the interception state:", "source": "opencode-assistant", "session": "ses_6LuwiC4KvsaU1L907Efn1szl"}
+{"text": "PDFs ready. Now a scratch pass to pin the staged-docs DOM (will cancel before sending anything):", "source": "opencode-assistant", "session": "ses_6LuwiC4KvsaU1L907Efn1szl"}
+{"text": "The core plumbing is sound. Applying the fixes I identified — args plumbing, steady-net tracking, per-phase error handling, dispatch offset, save parsing:", "source": "opencode-assistant", "session": "ses_6LuwiC4KvsaU1L907Efn1szl"}
+{"text": "The owner's tab is actively re-claiming (they're at the machine) — this validates the per-phase claim design. Re-claiming and moving fast:", "source": "opencode-assistant", "session": "ses_6LuwiC4KvsaU1L907Efn1szl"}
+{"text": "Now the dogma collection logic to use the retry-based act:", "source": "opencode-assistant", "session": "ses_dvecU1TNg1iZVEVdnhSavp7W"}
+{"text": "Now the phase loop: catch the navigation-kill as \"action happened, page changed\" instead of a failure.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "Candidate installed. Now the acceptance run — fully autonomous replay, real send to the self-chat with the two test PDFs. This is the moment of truth for the whole slice.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "The chooser DID fire and files WERE set — the flake is purely in the composer render after the menu path. But there's an unexplored primary path: once one Attach click mounts the file inputs, I can set files directly on them (sel-mode) without ever touching the flaky menu. Testing that path in a probe now.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "The sibling just got through open-self-chat and is now failing at attach — rediscovering the same wall I already solved. No runner executing right now. I'll keep yielding and check again in a few minutes:", "source": "opencode-assistant", "session": "ses_dvecU1TNg1iZVEVdnhSavp7W"}
+{"text": "While run 4 goes, let me check the bus state — has my double-spawn line reached the orchestrator:", "source": "opencode-assistant", "session": "ses_dvecU1TNg1iZVEVdnhSavp7W"}
+{"text": "The page's script kept spinning long after the runner timed out — and the header evals returned empty (another stuck-boot shell state). Let me count what the script actually did across the whole trace to see where it looped.", "source": "opencode-assistant", "session": "ses_JchFn4dlmbUMmdvLsplUIBoo"}
+{"text": "Let me understand the history of the two implementations and the old file's diff before deciding what to keep.", "source": "opencode-assistant", "session": "ses_20j5cV2TsCFIZsu87tvD3CBP"}
+{"text": "Uncommitted (in worktree, not shipped)", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Agent focus next (once a free/Go model is available)", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Reporting", "source": "opencode-assistant", "session": "ses_agkDwzpdxDH5BBPx7pKZLDTK"}
+{"text": "Mostly situational, partly a gap.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Understood. No changes now — we can clean it up later.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Still ahead (per campaign plan)", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "C: drift/net-signature + STALE + one-phase re-learn.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "If you want injection back, it needs HUD_TYPE_TO_ORCH=1 and an exact HUD_TARGET like =code:=orchestrator (and we should be mindful it injects via tmux send-keys into the TUI).", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "“Hello, testing voice input.”", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Super+Shift+M — hud-voice toggle (arm/disarm voice PTT)", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Tap fingerprint = enter listening", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Switched back to toggle mode (HUD_PTT_MODE=toggle), restarted hud-listen and fprint-ptt.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "listening: holds claim continuously until you tap back to armed or disarm.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "I pulled it from NetworkManager for Airtel_Vinod (confirmed retrieved, not printed).", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "The 7-day +0 stars goal miss needs a strategy decision, per ORCHESTRATOR.md line 343 — not something to auto-fix.", "source": "opencode-assistant", "session": "ses_deb99a448ffe7QaGZqUiGrb0Q9"}
+{"text": "Journal entries for 2026.", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "data/README.md — replaced thin placeholder with purpose, contents table (schema/consumers), and conventions.", "source": "opencode-assistant", "session": "ses_deb5c40f0ffeitqL04CSjd6rIL"}
+{"text": "10 days ago (0f5e5b3, 2026-11-16):", "source": "opencode-assistant", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "Not dead — still here. My connection was getting reset too, which fits what I found.", "source": "opencode-assistant", "session": "ses_de6a9039bffeo976pUwZbMaDJF"}
+{"text": "Needs owner: Sarvam STT is blocked. SARVAM_API_KEY in switch/.env.all is rejected (403), and SARVAM_DEMAND_API_KEY (same workspace) has 'No credits available' (402). Continuing with local faster-whisper. Top up Sarvam if you want the cloud option compared.", "source": "orch-bus", "session": "bus:voice-transcribe"}
+{"text": "PROFILE 4/5 …6624 · 1 conv · demand · business=true · quality 1 · last declined TEXT: This number belongs to someone looking to hire housekeeping staff for their own home, not a job seeker. On 11 Nov Jyoti called about staff demand. The person asked for housekeeping and enquired about a monthly serv", "source": "orch-bus", "session": "bus:profile-backfill"}
+{"text": "CATCH-UP #440 breaks: Yatin 9217465825 redialled 12:27, 1 min after his 12:26 CALLBACK on Housekeeping cmwhfbsfd (retry after an answered call). Puneet 8860441429 OUTREACH 14:35 while a callback was scheduled for 15:21 (Utility). INTAKE retries after the person had already spoken to Jyoti: Biswajit", "source": "orch-bus", "session": "bus:call-watch"}
+{"text": "#450 merged and deployed (172d4874). TEST CALL ringing the owner's 8766335252 now (recruiter v14, test mode, Chef job): owner, please pick up and talk for about a minute so I can check in the Sarvam log that contact_profile arrived and Jyoti used it.", "source": "orch-bus", "session": "bus:cold-flows"}
+{"text": "calls 15:35-15:50: 48 (44 OUTREACH on paid posts), 12 answered. RISKY, chase: Poonam 8987835797 (General Helper ₹17k, agreed, call cut before location) and Vivek Kumar 9310843667 (General Helper, yes, commute unclear). ACTION NEEDED: Harveer Singh Yadav 9149006574 has died (family answered at", "source": "orch-bus", "session": "bus:call-watch"}
+{"text": "Business 9535381268 · other · Reached on a Jyoti COLD_INTAKE call 2026-11-15: a business, not a worker. This is a manpower supply business reached by mistake on a cold intake call on 15 Nov, when Jyoti was looking for a chef to create a worker profile. The person who answered said they run", "source": "orch-bus", "session": "bus:business-lead"}
+{"text": "LIVE #475 (+#476 fix): BUSINESS_PROFILES=on in prod (read back). Kinds for 2,841 numbers: 2,674 worker, 100 employer, 29 business_lead, 17 team, 21 unknown (one phone can hold several roles, e.g. 219 worker+employer). 75 business profiles (58 employer, 17 business_lead) compiled from calls + our rec", "source": "orch-bus", "session": "bus:business-profiles"}
+{"text": "SWITCH ZEPTO · 9:43 pm SWITCH ZEPTO: Shourya Pandey sent Saurabh Pandey message history that starts on 14 Nov 2026, 6:41 pm", "source": "orch-bus", "session": "bus:wa-switch-zepto"}
+{"text": "DONE: v0.3.0 released and ISO verified. Pending owner: blog PR #2, social drafts (.work/social-drafts-0.3.0.md).", "source": "orch-bus", "session": "bus:magi-release-2"}
+{"text": "RESTORED (prod, 06:00 IST): Smita Cook→OPEN, Singh Utility→OPEN, Puneet Housekeeping→OPEN, Chetan Chef→ASSIGNED, Shourya Housekeeping→ASSIGNED, Lakshay Gen Helper→ASSIGNED, Ekta Housekeeping→ASSIGNED. Bookings restored to CONFIRMED (all 7, none could be a real no-show: each was created after its pos", "source": "orch-bus", "session": "bus:noshow-paid-fix"}
+{"text": "REPLY (data only, not acted on) Supply team switch, Switch Salvi 2:16 pm, replying to the Quick check: 1) Rekha: Blue Neck wants professional male housekeeping, not female, so find Rekha another vacancy. 2) Suman finalised at ₹19,000 for this month, performance incentives from next month, joins tomo", "source": "orch-bus", "session": "bus:wacomms-agent"}
+{"text": "«Anjali Garkoti · 6:23 pm Anjali Garkoti: Hii»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«Anjali Garkoti · 6:25 pm Anjali Garkoti: Cool na»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "Sarvam back UP 19:14. TEST CALL dialled to 8766335252 (COD worker agent, replier mode). Checking tool round-trip + transcript before switching COD_REPLIER_CALLS on.", "source": "orch-bus", "session": "bus:cod-voice"}
+{"text": "PROBLEM: sound in the room (peak 32483) but still no transcript 34 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PAUSED 20:53 IST (Plivo -0.04). Shobhit Chef, Vikalp Utility and Singh Utility cold campaigns are paused. 343 cold rows are on hold (scheduled 2099, not dialled): 185 were already queued and 158 had failed at Plivo ('Insufficient balance', status NO_ANSWER/FAILED). Those 158 failed attempts are back", "source": "orch-bus", "session": "bus:cold-1000"}
+{"text": "«Shourya Pandey · 8:55 pm Shourya Pandey: From tech ops»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "INGEST REMINDER SENT 21:40 — NEW text (asks them to report their ingest-page problem) in Switch Tech Ops, 1 copy, 2 tags (Suhani Singh, Shourya Pandey), text matched brief exactly. The old 20:54 '18 recordings' message is still in the group. Watching Tech Ops + Shourya DM for replies.", "source": "orch-bus", "session": "bus:ingest-reminder"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 60 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "«Tanishq Palandurkar · 10:26 pm Tanishq Palandurkar: x.com/yyovil»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«Tanishq Palandurkar · 10:27 pm Tanishq Palandurkar: so the idea is like fuck WMs and shit...you get to see the orchestrator first of all.»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«Tanishq Palandurkar · 10:28 pm Tanishq Palandurkar: as the main control center»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«Tanishq Palandurkar · 10:28 pm Tanishq Palandurkar: I've a spare computer running nixos that I use as smart TV to try this on»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«Shourya Pandey · 11:29 pm Shourya Pandey: Ok»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 218 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 287 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 428 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 430 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 452 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 454 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 460 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 506 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 514 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 535 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 543 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 561 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 597 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "«HOME · 4:19 pm HOME: Voice call»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 635 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 643 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 649 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 675 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 679 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32767) but still no transcript 65 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 71 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 94 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 112 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 132 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 155 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 161 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "summarizing voice transcripts 2026-11-17T21:00+05:30–2026-11-18T00:00+05:30 (239 utterances) automatically", "source": "orch-bus", "session": "bus:voice-digest"}
+{"text": "am 2026-11-17-digest.pdf • 5 pages", "source": "orch-bus", "session": "bus:wa-self"}
+{"text": "orch up (boot): started ops-live, started ledger-live, started magi-status, pinned ops-live to 3, pinned cold-live to 4, pinned contrib to 5, pinned ledger-live to 6, restarted chrome-debug in chrome, restarted ops-live in ops-live, restarted cold-live in cold-live, restarted contrib in contrib, res", "source": "orch-bus", "session": "bus:orch"}
+{"text": "COD job posted: Waiter · Saurabh · 21 Nov 16:00 · ₹600 · Analog Coffee, Cross Point Mall, Abha Road, Sector 28, Gurgaon, Haryana 122009 · 47 workers offered within 10 km", "source": "orch-bus", "session": "bus:cod-watch"}
+{"text": "COD job posted: Housekeeping · Cherry · 21 Nov 09:00 · ₹560 · Tropical Palms, Sector 59, Gurgaon · 409 workers offered within 10 km", "source": "orch-bus", "session": "bus:cod-watch"}
+{"text": "COD job posted: Housekeeping · Cherry · 21 Nov 07:00 · ₹640 · Tropical Palms, Sector 59, Gurgaon · 409 workers offered within 10 km", "source": "orch-bus", "session": "bus:cod-watch"}
+{"text": "COD job posted: Housekeeping · Cherry · 21 Nov 16:35 · ₹850 · Tropical Palms, Sector 59, Gurgaon · 408 workers offered within 10 km", "source": "orch-bus", "session": "bus:cod-watch"}
+{"text": "COD job posted: Housekeeping · Hotel GE & GM · 22 Nov 18:00 · ₹750 · 18 Arjun Marg, DLF Phase 1, Gurgaon, Haryana · 669 workers offered within 10 km", "source": "orch-bus", "session": "bus:cod-watch"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 2800 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 2804 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 539 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 546 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 550 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 574 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 588 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 642 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 660 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 672 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 680 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 725 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 97 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 39 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "«Anjali Garkoti · 7:26 pm Anjali Garkoti: Voice call • Ringing»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«suchi · 8:55 pm suchi: some of them»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«suchi · 8:58 pm suchi: but i really likey the saree colour»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«suchi · 9:32 pm suchi: what about the wine color»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "«suchi · 9:32 pm suchi: 🐽»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "note: found 5 leaked WhatsApp tabs from my authoring runs poisoning the WA session (runner finally-bug, fixed: tab now always closes). Closed all 5, opened one fresh standing WA tab for the orchestrator + browser-bus probes. Re-running the acceptance now.", "source": "orch-bus", "session": "bus:magi-reflex"}
+{"text": "magi-reflex httpbin-submit ok 2635ms", "source": "orch-bus", "session": "bus:magi-reflex"}
+{"text": "HW: Lenovo ThinkPad T490 (20N3, Fedora 44 WS, kernel 7.2.14-200.fc44.x86_64). Fingerprint: Synaptics Prometheus MIS Touch Fingerprint Reader USB 06cb:00bd (serial af07894eb495, fw 10.01.4234207, cfg 0028) detected by fwupd and fprintd as \"Synaptics Sensors\" (press, 9 enroll stages). Stack: supported", "source": "orch-bus", "session": "bus:fingerprint"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 618 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 704 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 737 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 743 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 173 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 175 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 280 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 298 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 335 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 345 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "opencode bus delivery test 00:56:19", "source": "orch-bus", "session": "bus:test"}
+{"text": "magi-reflex local-fill-form ok 9340ms", "source": "orch-bus", "session": "bus:magi-reflex"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 481 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 787 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "summarizing voice transcripts 2026-11-25T15:00+05:30–2026-11-26T15:00+05:30 (673 utterances) automatically", "source": "orch-bus", "session": "bus:voice-digest"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 797 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 863 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 919 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 925 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "PROBLEM: sound in the room (peak 32768) but still no transcript 940 min after a restart: listener is broken;", "source": "orch-bus", "session": "bus:voice-health"}
+{"text": "«suchi · 12:37 am suchi: ay»", "source": "orch-bus", "session": "bus:wa-dm"}
+{"text": "DONE: 3 v2 drafts in magi-promo/articles-v2 (2242/1827/2360w) — H1-first, no preface, no Omarchy, inline PR/commit links, no footers", "source": "orch-bus", "session": "bus:articles-v2"}
+{"text": "clear articles-c: FAILED to empty input box after 5x C-c (pane %64)", "source": "orch-bus", "session": "bus:orch"}
+{"text": "1 unfinished: chromium-image-fix (open, 0 wakes) · details: orch unfinished", "source": "orch-bus", "session": "bus:agent-finish"}
+{"text": "DONE: Chromium HTTP fixed (--password-store=basic in chrome-debug) and verified in rebuilt image 127.0.0.1:5000/magi:chromium-fix: test-bus.sh PASS 25/25, loopback + external load.", "source": "orch-bus", "session": "bus:chromium-image-fix"}
+{"text": "DONE: CV reconciled from live PDF, three additions published, hosted URL verified byte-for-byte.", "source": "orch-bus", "session": "bus:resume-reconcile"}
+{"text": "DONE: mAGI 0.3.1 published: archive.org ISO live, GitHub release public, README on main, blog merged+live, X/LinkedIn posted, threads ticked.", "source": "orch-bus", "session": "bus:magi-release-031"}
+{"text": "clear ash-tinylm: FAILED to empty input box after 5x C-c (pane %85)", "source": "orch-bus", "session": "bus:orch"}
+{"text": "Owner (15 Nov 07:45): \"start implementing a general browser to event bus pipeline that will allow you to place scripts on web pages and send items to event bus if you set up a script or something. integrate this with whatsapp web.\"", "source": "orch-brief", "session": "brief:2026-11-15/browser-bus.md"}
+{"text": "Block re-calls by job + requirement, not by shift id (same person shouldn't be re-dialled for the same job via a new shift row).", "source": "orch-brief", "session": "brief:2026-11-15/call-fixes.md"}
+{"text": "B) EVERY CALL CARRIES THE PERSON'S FULL PROFILE.", "source": "orch-brief", "session": "brief:2026-11-15/cold-flows.md"}
+{"text": "Make 3 NEW directions, each genuinely good and distinct — think of the craft level of good open-source/dev-tool identities (Arch, NixOS, Zed, Linear, Vercel, Raycast, Ghostty): one strong idea, few shapes, optical balance, works as 16px favicon and as a big mark, mono-first then colour.", "source": "orch-brief", "session": "brief:2026-11-15/magi-logo.md"}
+{"text": "MAGI: add the event bus + browser-to-bus as DEFAULT components, generalised:", "source": "orch-brief", "session": "brief:2026-11-15/magi-release.md"}
+{"text": "Prod writes: none needed besides the deploy. No \"judge\" naming, keep it light.", "source": "orch-brief", "session": "brief:2026-11-15/permanent-wage.md"}
+{"text": "Owner (15 Nov 21:58): \"wake up the azura agent again. smoothness will get us more info. I have a suspicion that it's a human + AI combo.\"", "source": "orch-brief", "session": "brief:2026-11-15/tg-botcheck-3.md"}
+{"text": "Owner (15 Nov 22:15): \"make the whatsapp watcher work for all chats.\"", "source": "orch-brief", "session": "brief:2026-11-15/wa-all-chats.md"}
+{"text": "Cash: the employer taps \"I paid in cash\" and the worker taps \"Yes, I got cash\". Then the worker taps \"Pay Switch ₹X by UPI\" and pays.", "source": "orch-brief", "session": "brief:2026-11-16/cod-e2e-runbook.md"}
+{"text": "Send in waves (e.g. 10% → check delivery/read/block rates and the number's quality rating → rest), prioritising workers within 10 km of where employers post most. If the quality rating drops or blocks spike, stop and tell me (this number carries all of Switch's WhatsApp).", "source": "orch-brief", "session": "brief:2026-11-16/cod-growth.md"}
+{"text": "Then log (orch deliver), emit \"INGEST REMINDER SENT HH:MM\", keep watching Shourya's DM (Plivo) and Switch Tech Ops for replies, emit gists (data only).", "source": "orch-brief", "session": "brief:2026-11-16/ingest-reminder.md"}
+{"text": "Create the repo as a Switchlocally org owner:", "source": "orch-brief", "session": "brief:2026-11-16/ledger-anchors-OWNER-STEPS.md"}
+{"text": "Name: switch-ledger-anchors. Resource owner: Switchlocally. Expiration: the longest allowed.", "source": "orch-brief", "session": "brief:2026-11-16/ledger-anchors-OWNER-STEPS.md"}
+{"text": "Put the token in Vercel without it touching disk. Pick one:", "source": "orch-brief", "session": "brief:2026-11-16/ledger-anchors-OWNER-STEPS.md"}
+{"text": "You own mAGI promotion end to end, ongoing. Owner gave standing authorization to publish mAGI promotion content under their accounts without per-post approval. Guardrails (non-negotiable):", "source": "orch-brief", "session": "brief:2026-11-16/magi-promo.md"}
+{"text": "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, stars.", "source": "orch-brief", "session": "brief:2026-11-16/magi-promo.md"}
+{"text": "(d) People: 10-20 personal notes to developers who post about agent workflows.", "source": "orch-brief", "session": "brief:2026-11-16/magi-promo.md"}
+{"text": "Also cancelled in the same run (bookings): Ajay 8448047765 (Smita), Vishnu Kumar 8797394665 (Singh), Suman 8708688854 (Lakshay), Vijay 8393922062 (Ekta), Krish 8810623521 (Shourya), Ajay Kumar …8183 (Chef), Prema Iswarary …6015 (Housekeeping 12 Nov).", "source": "orch-brief", "session": "brief:2026-11-16/noshow-paid-fix.md"}
+{"text": "Merge, wait for Vercel Ready, verify tonight's cron would skip these (dry-run the route logic against prod read-only).", "source": "orch-brief", "session": "brief:2026-11-16/noshow-paid-fix.md"}
+{"text": "How to tag SAFELY (a garbled mention went out this morning when the picker was mishandled):", "source": "orch-brief", "session": "brief:2026-11-16/supply-ask-calls.md"}
+{"text": "Sudhir Kumar 9798616034 (Sector 86)", "source": "orch-brief", "session": "brief:2026-11-16/supply-warm-cooks-v2.md"}
+{"text": "Jitendra Kumar 8859714575 (Sector 104)", "source": "orch-brief", "session": "brief:2026-11-16/supply-warm-cooks-v2.md"}
+{"text": "First Citizen: You are all resolved rather to die than to famish?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: What work's, my countrymen, in hand? where go you With bats and clubs?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "They ne'er cared for us yet: suffer us to famish, and their store-houses crammed with grain; make edicts for usury, to support usurers; repeal daily any wholesome act established against the rich, and provide more piercing statutes daily, to chain up and restrain the poor.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Hail, noble Marcius!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: Nay. but his taunts.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "What ever have been thought on in this state, That could be brought to bodily act ere Rome Had circumvention?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Senator: Noble Aufidius, Take your commission; hie you to your bands: Let us alone to guard Corioli: If they set down before 's, for the remove Bring your army; but, I think, you'll find They've not prepared for us.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Gentlewoman: Madam, the Lady Valeria is come to visit you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VIRGILIA: A crack, madam.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Tutus Aufidius, is he within your walls?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Messenger: Above an hour, my lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MARCIUS: May these same instruments, which you profane, Never sound more! when drums and trumpets shall I' the field prove flatterers, let courts and cities be Made all of false-faced soothing!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "For that I have not wash'd My nose that bled, or foil'd some debile wretch.-- Which, without note, here's many else have done,-- You shout me forth In acclamations hyperbolical; As if I loved my little should be dieted In praises sauced with lies.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: And topping all others in boasting.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "You are ambitious for poor knaves' caps and legs: you wear out a good wholesome forenoon in hearing a cause between an orange wife and a fosset-seller; and then rejourn the controversy of three pence to a second day of audience.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VOLUMNIA: O, he is wounded; I thank the gods for't.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Marcius is coming home: he has more cause to be proud.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Senator: Sit, Coriolanus; never shame to hear What you have nobly done.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: To brag unto them, thus I did, and thus; Show them the unaching scars which I should hide, As if I had received them for the hire Of their breath only!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Third Citizen: To lose itself in a fog, where being three parts melted away with rotten dews, the fourth would return for conscience sake, to help to get thee a wife.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "'I Pray, sir'--Plague upon't!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Therefore, beseech you, I may be consul.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: With a proud heart he wore his humble weeds. will you dismiss the people?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Citizen: And will deny him: I'll have five hundred voices of that sound.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: Lay A fault on us, your tribunes; that we laboured, No impediment between, but that you must Cast your election on him.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: Say, you ne'er had done't-- Harp on that still--but by our putting on; And presently, when you have drawn your number, Repair to the Capitol.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: It will be dangerous to go on: no further.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: It is a purposed thing, and grows by plot, To curb the will of the nobility: Suffer't, and live with such as cannot rule Nor ever will be ruled.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: You are like to do such business.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: What, what? his choler?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "They know the corn Was not our recompense, resting well assured That ne'er did service for't: being press'd to the war, Even when the navel of the state was touch'd, They would not thread the gates.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Let him be apprehended.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Tribunes, withdraw awhile.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: Lay hands upon him.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: Be gone; Put not your worthy rage into your tongue; One time will owe another.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: On fair ground I could beat forty of them.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: Noble Menenius, Be you then as the people's officer.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I cannot do it to the gods; Must I then do't to them?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: Noble lady!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VOLUMNIA: Prithee now, Go, and be ruled: although I know thou hadst rather Follow thine enemy in a fiery gulf Than flatter him in a bower.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: Ay, as an ostler, that for the poorest piece Will bear the knave by the volume.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Within thine eyes sat twenty thousand deaths, In thy hand clutch'd as many millions, in Thy lying tongue both numbers, I would say 'Thou liest' unto thee with a voice as free As I do pray the gods.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Citizens: It shall be so, it shall be so.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Hadst thou foxship To banish him that struck more blows for Rome Than thou hast spoken words?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "So, sir, heartily well met, and most glad of your company.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Servingman: What would you have, friend? whence are you?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: True, so I am.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Thou pratest, and pratest; serve with thy trencher, hence!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: Prepare thy brow to frown: know'st thou me yet?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Servingman: And he's as like to do't as any man I can imagine.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Citizen: Ourselves, our wives, and children, on our knees, Are bound to pray for you both.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: Come, what talk you Of Marcius?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "It cannot be The Volsces dare break with us.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "You have made fair work, I fear me.--Pray, your news?-- If Marcius should be join'd with Volscians,--", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: Here come the clusters.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: Let's to the Capitol.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "COMINIUS: Yet one time he did call me by my name: I urged our old acquaintance, and the drops That we have bled together.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I am one of those; his mother, wife, his child, And this brave fellow too, we are the grains: You are the musty chaff; and you are smelt Above the moon: we must be burnt for you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: Only make trial what your love can do For Rome, towards Marcius.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Senator: You are a Roman, are you?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: Wife, mother, child, I know not.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Their latest refuge Was to send him; for whose old love I have, Though I show'd sourly to him, once more offer'd The first conditions, which they did refuse And cannot now accept; to grace him only That thought he could do more, a very little I have yielded to: fresh embassies and suits, Nor from the state nor private friends, hereafter Will I lend ear to.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "My wife comes foremost; then the honour'd mould Wherein this trunk was framed, and in her hand The grandchild to her blood.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "My mother bows; As if Olympus to a molehill should In supplication nod: and my young boy Hath an aspect of intercession, which Great nature cries 'Deny not.' let the Volsces Plough Rome and harrow Italy: I'll never Be such a gosling to obey instinct, but stand, As if a man were author of himself And knew no other kin.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: That's my brave boy!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Young MARCIUS: A' shall not tread on me; I'll run away till I am bigger, but then I'll fight.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: The gods be good unto us!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Stand, Aufidius, And trouble not the peace.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "AUFIDIUS: My noble masters, hear me speak.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: Well, your imprisonment shall not be long; Meantime, have patience.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Cursed be the heart that had the heart to do it!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "If ever he have child, abortive be it, Prodigious, and untimely brought to light, Whose ugly and unnatural aspect May fright the hopeful mother at the view; And that be heir to his unhappiness!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Come, now towards Chertsey with your holy load, Taken from Paul's to be interred there; And still, as you are weary of the weight, Rest you, whiles I lament King Henry's corse.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Thou hadst but power over his mortal body, His soul thou canst not have; therefore be gone.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Vouchsafe, divine perfection of a woman, Of these supposed-evils, to give me leave, By circumstance, but to acquit myself.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: I grant ye.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "O, he was gentle, mild, and virtuous!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "LADY ANNE: With all my heart; and much it joys me too, To see you are become so penitent.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "My dukedom to a beggarly denier, I do mistake my person all this while: Upon my life, she finds, although I cannot, Myself to be a marvellous proper man.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: If he were dead, what would betide of me?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: Brother of Gloucester, you mistake the matter.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: Which God revenge!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: A little joy enjoys the queen thereof; For I am she, and altogether joyless.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Which of you trembles not that looks on me?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Edward thy son, which now is Prince of Wales, For Edward my son, which was Prince of Wales, Die in his youth by like untimely violence!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: I cry thee mercy then, for I had thought That thou hadst call'd me all these bitter names.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Why strew'st thou sugar on that bottled spider, Whose deadly web ensnareth thee about?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: Urge neither charity nor shame to me: Uncharitably with me have you dealt, And shamefully by you my hopes are butcher'd.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Murderer: The urging of that word 'judgment' hath bred a kind of remorse in me.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Murderer: Not to kill him, having a warrant for it; but to be damned for killing him, from which no warrant can defend us.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Murderer: And, like a traitor to the name of God, Didst break that vow; and with thy treacherous blade Unrip'dst the bowels of thy sovereign's son.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CLARENCE: Relent, and save your souls.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Who sued to me for him? who, in my rage, Kneel'd at my feet, and bade me be advised Who spake of brotherhood? who spake of love?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Mark'd you not How that the guilty kindred of the queen Look'd pale when they did hear of Clarence' death?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Boy: Tell me, good grandam, is our father dead?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Girl: And so will I.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Boy: Think you my uncle did dissemble, grandam?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: Marry, my lord, lest, by a multitude, The new-heal'd wound of malice should break out, Which would be so much the more dangerous By how much the estate is green and yet ungovern'd: Where every horse bears his commanding rein, And may direct his course as please himself, As well the fear of harm, as harm apparent, In my opinion, ought to be prevented.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "All may be well; but, if God sort it so, 'Tis more than we deserve, or I expect.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DUCHESS OF YORK: Good faith, good faith, the saying did not hold In him that did object the same to thee; He was the wretched'st thing when he was young, So long a-growing and so leisurely, That, if this rule were true, he should be gracious.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: You have no cause.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "PRINCE EDWARD: God keep me from false friends! but they were none.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Thus, like the formal vice, Iniquity, I moralize two meanings in one word.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "PRINCE EDWARD: An if I live until I be a man, I'll win our ancient right in France again, Or die a soldier, as I lived a king.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "PRINCE EDWARD: Richard of York! how fares our loving brother?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "YORK: Of my kind uncle, that I know will give; And being but a toy, which is no grief to give.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "PRINCE EDWARD: I fear no uncles dead.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "PRINCE EDWARD: An if they live, I hope I need not fear.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CATESBY: You shall, my lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CATESBY: Ay, on my life; and hopes to find forward Upon his party for the gain thereof: And thereupon he sends you this good news, That this same very day your enemies, The kindred of the queen, must die at Pomfret.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CATESBY: The princes both make high account of you; For they account his head upon the bridge.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Pursuivant: God save your lordship!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Your friends at Pomfret, they do need the priest; Your honour hath no shriving work in hand.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Lord Hastings, you and he are near in love.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "He is not lolling on a lewd day-bed, But on his knees at meditation; Not dallying with a brace of courtezans, But meditating with two deep divines; Not sleeping, to engross his idle body, But praying, to enrich his watchful soul: Happy were England, would this gracious prince Take on himself the sovereignty thereof: But, sure, I fear, we shall ne'er win him to it.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: Sorry I am my noble cousin should Suspect me, that I mean no good to him: By heaven, I come in perfect love to him; And so once more return and tell his grace.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Master lieutenant, pray you, by your leave, How doth the prince, and my young son of York?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "LORD STANLEY: Let me but meet you, ladies, one hour hence, And I'll salute your grace of York as mother, And reverend looker on, of two fair queens.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "'tis so: but Edward lives.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: If ancient sorrow be most reverend, Give mine the benefit of seniory, And let my woes frown on the upper hand.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DUCHESS OF YORK: Then patiently hear my impatience.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I have stay'd for thee, God knows, in anguish, pain and agony.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Faith, none, but Humphrey Hour, that call'd your grace To breakfast once forth of my company.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Even he that makes her queen who should be else?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: And wilt thou learn of me?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Then, by myself--", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "STANLEY: None good, my lord, to please you with the hearing; Nor none so bad, but it may well be told.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "What heir of York is there alive but we?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Upon his party: he, mistrusting them, Hoisted sail and made away for Brittany.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: March on, march on, since we are up in arms; If not to fight with foreign enemies, Yet to beat down these rebels here at home.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CATESBY: My liege, the Duke of Buckingham is taken; That is the best news: that the Earl of Richmond Is with a mighty power landed at Milford, Is colder tidings, yet they must be told.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CATESBY: If is, my liege; and all things are in readiness.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Citizen: Before we proceed any further, hear me speak.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Citizen: Our business is not unknown to the senate; they have had inkling this fortnight what we intend to do, which now we'll show 'em in deeds.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "But make you ready your stiff bats and clubs: Rome and her rats are at the point of battle; The one side must have bale.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Senator: Then, worthy Marcius, Attend upon Cominius to these wars.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: Come: Half all Cominius' honours are to Marcius.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VALERIA: My ladies both, good day to you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VIRGILIA: I thank your ladyship; well, good madam.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Messenger: Within this mile and half.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Hark! our drums Are bringing forth our youth.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Mend and charge home, Or, by the fires of heaven, I'll leave the foe And make my wars on you: look to't: come on; If you'll stand fast, we'll beat them to their wives, As they us to our trenches followed.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Thou art left, Marcius: A carbuncle entire, as big as thou art, Were not so rich a jewel.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "How long is't since?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MARCIUS: O, let me clip ye In arms as sound as when I woo'd, in heart As merry as when our nuptial day was done, And tapers burn'd to bedward!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: I will go wash; And when my face is fair, you shall perceive Whether I blush or no: howbeit, I thank you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: We do it not alone, sir.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: I will make my very house reel tonight: a letter for me!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VALERIA: In troth, there's wondrous things spoke of him.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Officer: That's a brave fellow; but he's vengeance proud, and loves not the common people.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Your voices: for your voices I have fought; Watch'd for your voices; for Your voices bear Of wounds two dozen odd; battles thrice six I have seen and heard of; for your voices have Done many things, some less, some more your voices: Indeed I would be consul.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Citizen: Not one amongst us, save yourself, but says He used us scornfully: he should have show'd us His marks of merit, wounds received for's country.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "CORIOLANUS: So then the Volsces stand but as at first, Ready, when time shall prompt them, to make road.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRUTUS: The people are incensed against him.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: Stop, Or all will fall in broil.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Must these have voices, that can yield them now And straight disclaim their tongues?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "COMINIUS: Aged sir, hands off.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I am out of breath; Confusion's near; I cannot speak.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Senator: The gods forbid!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I prithee, noble friend, home to thy house; Leave us to cure this cause.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: His nature is too noble for the world: He would not flatter Neptune for his trident, Or Jove for's power to thunder.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: Sir, how comes't that you Have holp to make this rescue?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Audience: peace, I say!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "COMINIUS: Hear me, my masters, and my common friends,--", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "My sometime general, I have seen thee stem, and thou hast oft beheld Heart-hardening spectacles; tell these sad women 'Tis fond to wail inevitable strokes, As 'tis to laugh at 'em.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "VOLUMNIA: If that I could for weeping, you should hear,-- Nay, and you shall hear some.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: Why stay we to be baited With one that wants her wits?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "This lies glowing, I can tell you, and is almost mature for the violent breaking out.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Third Servingman: What are you?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "AUFIDIUS: Say, what's thy name?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "O, come, go in, And take our friendly senators by the hands; Who now are here, taking their leaves of me, Who am prepared against your territories, Though not for Rome itself.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Servingman: He had so; looking as it were--would I were hanged, but I thought there was more in him than I could think.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Third Servingman: But when they shall see, sir, his crest up again, and the man in blood, they will out of their burrows, like conies after rain, and revel all with him.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Servingman: 'Tis so: and as war, in some sort, may be said to be a ravisher, so it cannot be denied but peace is a great maker of cuckolds.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: All's well; and might have been much better, if He could have temporized.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: God-den, our neighbours.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "SICINIUS: 'Tis this slave;-- Go whip him, 'fore the people's eyes:--his raising; Nothing but his report.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "All the regions Do smilingly revolt; and who resist Are mock'd for valiant ignorance, And perish constant fools.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "The tribunes cannot do't for shame; the people Deserve such pity of him as the wolf Does of the shepherds: for his best friends, if they Should say 'Be good to Rome,' they charged him even As those should do that had deserved his hate, And therein show'd like enemies.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I kneel'd before him; 'Twas very faintly he said 'Rise;' dismiss'd me Thus, with his speechless hand: what he would do, He sent in writing after me; what he would not, Bound with an oath to yield to his conditions: So that all hope is vain.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "MENENIUS: From Rome.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Senator: Faith, sir, if you had told as many lies in his behalf as you have uttered words in your own, you should not pass here; no, though it were as virtuous to lie as to live chastely.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "He turns away: Down, ladies; let us shame him with our knees.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Come, enter with us.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "He sits in his state, as a thing made for Alexander.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Plots have I laid, inductions dangerous, By drunken prophecies, libels and dreams, To set my brother Clarence and the king In deadly hate the one against the other: And if King Edward be as true and just As I am subtle, false and treacherous, This day should Clarence closely be mew'd up, About a prophecy, which says that 'G' Of Edward's heirs the murderer shall be.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Well are you welcome to the open air.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "LADY ANNE: Thou wast provoked by thy bloody mind.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: These eyes could never endure sweet beauty's wreck; You should not blemish it, if I stood by: As all the world is cheered by the sun, So I by that; it is my day, my life.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: It is a quarrel most unnatural, To be revenged on him that loveth you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I never sued to friend nor enemy; My tongue could never learn sweet smoothing word; But now thy beauty is proposed my fee, My proud heart sues, and prompts my tongue to speak.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "LADY ANNE: I would I knew thy heart.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I, that kill'd her husband and his father, To take her in her heart's extremest hate, With curses in her mouth, tears in her eyes, The bleeding witness of her hatred by; Having God, her conscience, and these bars against me, And I nothing to back my suit at all, But the plain devil and dissembling looks, And yet to win her, all the world to nothing!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: Madam, good hope; his grace speaks cheerfully.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: My Lord of Gloucester, I have too long borne Your blunt upbraidings and your bitter scoffs: By heaven, I will acquaint his majesty With those gross taunts I often have endured.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "RIVERS: My Lord of Gloucester, in those busy days Which here you urge to prove us enemies, We follow'd then our lord, our lawful king: So should we you, if you should be our king.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: So just is God, to right the innocent.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: Have done thy charm, thou hateful wither'd hag!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: I call thee not.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: Why, so I did; but look'd for no reply.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: O princely Buckingham I'll kiss thy hand, In sign of league and amity with thee: Now fair befal thee and thy noble house!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I was too hot to do somebody good, That is too cold in thinking of it now.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BRAKENBURY: Yea, are you so brief?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Second Murderer: Look behind you, my lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DORSET: This interchange of love, I here protest, Upon my part shall be unviolable.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DORSET: I will not rise, unless your highness grant.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "RIVERS: Why with some little train, my Lord of Buckingham?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: My lord, whoever journeys to the Prince, For God's sake, let not us two be behind; For, by the way, I'll sort occasion, As index to the story we late talk'd of, To part the queen's proud kindred from the king.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Towards Ludlow then, for we'll not stay behind.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "First Citizen: Give you good morrow, sir.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "YORK: Grandam, one night, as we did sit at supper, My uncle Rivers talk'd how I did grow More than my brother: 'Ay,' quoth my uncle Gloucester, 'Small herbs have grace, great weeds do grow apace:' And since, methinks, I would not grow so fast, Because sweet flowers are slow and weeds make haste.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DUCHESS OF YORK: I hope he is; but yet let mothers doubt.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "For my part, I'll resign unto your grace The seal I keep: and so betide to me As well I tender you and all of yours!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: Upon record, my gracious lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "YORK: I thank you, gentle uncle.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "YORK: You mean, to bear me, not to bear with me: Uncle, my brother mocks both you and me; Because that I am little, like an ape, He thinks that you should bear me on your shoulders.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: Commend me to Lord William: tell him, Catesby, His ancient knot of dangerous adversaries To-morrow are let blood at Pomfret-castle; And bid my friend, for joy of this good news, Give mistress Shore one gentle kiss the more.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Messenger: Upon the stroke of four.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Come on, come on; where is your boar-spear, man?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I am in your debt for your last exercise; Come the next Sabbath, and I will content you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: Who, I, my lord I we know each other's faces, But for our hearts, he knows no more of mine, Than I of yours; Nor I no more of his, than you of mine.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: My lord of Ely!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BISHOP OF ELY: My lord?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: I pray you all, tell me what they deserve That do conspire my death with devilish plots Of damned witchcraft, and that have prevail'd Upon my body with their hellish charms?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "HASTINGS: If they have done this thing, my gracious lord--", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "O Margaret, Margaret, now thy heavy curse Is lighted on poor Hastings' wretched head!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "GLOUCESTER: Go, after, after, cousin Buckingham.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "BUCKINGHAM: No, by my troth, my lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Best fitteth my degree or your condition If not to answer, you might haply think Tongue-tied ambition, not replying, yielded To bear the golden yoke of sovereignty, Which fondly you would here impose on me; If to reprove you for this suit of yours, So season'd with your faithful love to me.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "I am unfit for state and majesty; I do beseech you, take it not amiss; I cannot nor I will not yield to you.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "When he that is my husband now Came to me, as I follow'd Henry's corse, When scarce the blood was well wash'd from his hands Which issued from my other angel husband And that dead saint which then I weeping follow'd; O, when, I say, I look'd on Richard's face, This was my wish: 'Be thou,' quoth I, ' accursed, For making me, so young, so old a widow!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Tut, tut, thou art all ice, thy kindness freezeth: Say, have I thy consent that they shall die?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "TYRREL: Prove me, my gracious sovereign.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "TYRREL: 'Tis done, my gracious lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "All hail, my sovereign liege!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Kind Tyrrel, am I happy in thy news?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Come to me, Tyrrel, soon at after supper, And thou shalt tell the process of their death.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Come, muster men: my counsel is my shield; We must be brief when traitors brave the field.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN MARGARET: Thou hadst a Clarence too, and Richard kill'd him.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "God witness with me, I have wept for thine.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Richard yet lives, hell's black intelligencer, Only reserved their factor, to buy souls And send them thither: but at hand, at hand, Ensues his piteous and unpitied end: Earth gapes, hell burns, fiends roar, saints pray.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DUCHESS OF YORK: Why should calamity be full of words?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "DUCHESS OF YORK: If so, then be not tongue-tied: go with me.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: To save her life, I'll say she is not so.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "QUEEN ELIZABETH: And only in that safety died her brothers.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: That would I learn of you, As one that are best acquainted with her humour.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Say, I will love her everlastingly.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Sweetly in force unto her fair life's end.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "KING RICHARD III: Hoyday, a riddle! neither good nor bad!", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Where are thy tenants and thy followers?", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "STANLEY: No, my good lord, my friends are in the north.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Third Messenger: The news I have to tell your majesty Is, that by sudden floods and fall of waters, Buckingham's army is dispersed and scatter'd; And he himself wander'd away alone, No man knows whither.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Third Messenger: Such proclamation hath been made, my liege.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "OXFORD: Every man's conscience is a thousand swords, To fight against that bloody homicide.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "Come gentlemen, Let us consult upon to-morrow's business In to our tent; the air is raw and cold.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "NORFOLK: I warrant you, my lord.", "source": "public-shakespeare", "session": "shakespeare:tiny"}
+{"text": "take it down", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "and it's a tragedy for anybody.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "but then we do so once even that's the language for this.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "How do you say we eat?", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "Mm hmm.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "along with the species of the generality.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "My apologies for mentioning it. I will keep your profile saved and as soon as a senior rule comes up that matches your family and expertise.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "You can trust all of them.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "Thank you for your time. Thank you. Have a great night. Bye-bye. Sorry. Oops. Bye bye. I'm trying to get back to you. All right. Bye. Thanks. I'm fine. Thank you. Thanks, Mom. Okay, thank you. Thanks. Bye. Thank you. Have a good night. Thank you. Bye. Have a good night. Bye. Bye. I'm fine. Bye. Bye. Bye. Bye.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "I don't want to be your money, but it's the only way we can do it.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "It's hard, it's harder to do it on the lead.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "Can't cut off that emitter scan.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "Then decide to use your turn.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "It's the worst thing. Good thing, dude.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "You can tell me this is a good word, bro.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "Maybe I'll build only if I can use this thing in.", "source": "voice", "session": "2026-11-14.jsonl"}
+{"text": "I'm just joking, yeah, well, they just can't skip.", "source": "voice", "session": "2026-11-15.jsonl"}
+{"text": "Part of who will be in the game.", "source": "voice", "session": "2026-11-15.jsonl"}
+{"text": "Don't get over here!", "source": "voice", "session": "2026-11-16.jsonl"}
+{"text": "I'm waiting, did you do it?", "source": "voice", "session": "2026-11-16.jsonl"}
+{"text": "It's going to be pretty good, it's not going to be pretty good.", "source": "voice", "session": "2026-11-16.jsonl"}
+{"text": "Get out of here!", "source": "voice", "session": "2026-11-16.jsonl"}
+{"text": "You can give and ask us a name if this troops stay with him.", "source": "voice", "session": "2026-11-16.jsonl"}
+{"text": "Yo, what's up?", "source": "voice", "session": "2026-11-16.jsonl"}
+{"text": "I just want to make something better.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "Can we get a picture?", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "We can be able to focus", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "I think we can't take it to the gym.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "I just so couldn't believe it.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "your system to obtain value.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "Thanks for watching!", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "So, best out of the world.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "Because to us, we can do this again.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "You guys, give us a little bit of a desire to know how to do it.", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "What kind of stuff is going on?", "source": "voice", "session": "2026-11-17.jsonl"}
+{"text": "Ooh, Cloros, come out here for a nice night.", "source": "voice", "session": "2026-11-18.jsonl"}
+{"text": "That's what we're going to do. Now what?", "source": "voice", "session": "2026-11-18.jsonl"}
+{"text": "Since this happens, they've a web server turned out to have a remote code execution bug that's been allowed since 2015. So if you've deployed anything to the internet in the last decade, there's a good chance that at least one of these is now your problem.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "And that's not even including whatever else probably got hacked between whatever word this audio on Thursday And we'll see the video on Friday in today's video", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "We'll break down how each attack actually works, but find out why hacking 178 major websites only paid out", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "You want visiting GitLab, Salesforce, Equifax, Ledger, or any of 174 other popular websites with Spent Malware? What they all had a comment was that they were loading a script from Optimizely.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "of us to works projects, which optimisely that happily delivered from their own CDN. The people who skip your card and steal your crypto, text your ex, and if you're on an older highway, we could hit you with a zoo.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "and the bug is related to how Java decodes base 64. Usually, that's handled by normal Java code, but if you're running it newer, Intel or AMD.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "Max is out its credit, and then cancels a few requests. The refunds push the counter over the cap. Now that alone isn't a big deal, but Hijinax checks the women by subtracting the current credit from the two g-", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "Next, thanks the connection is nowhere near the cap, which wants the attacker to keep piling on credit until they trigger an overflow, where a different part of the code reads the counter as a negative number.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "or your team's design system. The paper is a design tool that fixes this with a canvas that is real HTML and CSS, and is MCP server, what's Claude Code, cursor and Code X, read and write to it directly.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "to create a match screen that that was to enter users.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "Well actually, the menswear makes like super eyes better, so these wheels are worth a lot. So, this is super fancy handling push right here.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "He's gonna winch it under his trailer. You're all a blossom.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "It's time to ease wind tools for a minute.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "We'll see you guys Monday.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "SUBSCRIBE for some extra regulation!", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "for the Lambo door test. We're gonna see which car has Lambo door specific.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "We're going to be firing these doors for three.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "A 4-wheeler going 40, 40 times.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "As a kid, you're already dreamed of having, right? So I'm going to...", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "I think you're gonna drop on the windshield, car's wide.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "was like going right into it.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "I'll try it when you're stuck in traffic with your language.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "I didn't see them, you only had a success for me.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "I want to do that since I was like a weak old dude. Oh, hey man, I've actually always been a wah!", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "Yeah, it's really how bad it looks right away from you, bro. Once it's started, it just whoop!", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "She looks like her name is Cupcake. Well, look, this dog is not going to fight anybody. You might be dealing with medical bills, appointments, going without a car, or even lost wages. So you need someone who actually cares about you that's on your side.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "Who's gonna be warm?", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "I think it's just c-", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "If you don't know what that is, look it up, but they're extremely supposedly durable cars.", "source": "voice", "session": "2026-11-21.jsonl"}
+{"text": "I'm back in your fire.", "source": "voice", "session": "2026-11-23.jsonl"}
+{"text": "I represent John and Kate Pussy.", "source": "voice", "session": "2026-11-23.jsonl"}
+{"text": "all it knows that value is...", "source": "voice", "session": "2026-11-23.jsonl"}
+{"text": "So it's ecosystems, one turn into a thousand people.", "source": "voice", "session": "2026-11-23.jsonl"}
+{"text": "Alright, every now and then we jump", "source": "voice", "session": "2026-11-23.jsonl"}
+{"text": "I'm not an investigator, I am a country!", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Possibly of course also made a double shoot. So it's a role that people think about that for a second. One of the biggest watchman adventures in the world is a company that many international wanton.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Thank you, sir.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Okay, okay, okay, okay.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "I'll take it.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Or what kind of other things are...", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "I'm so proud that you're both of those.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "That triathlates Windows API calls into something.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "virtualization to run a native on version of SteamOS.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "to go from x86 to arm and from direct x to volume.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "and Cosmic Crisp translates Vulcan.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Which is as cool as it sounds. We've played around with it in the past. A lot.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "I really thought I got this great underwear from AltitiStore.com We've got so many new styles", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Oh, is this the one where you have to, like, go, like, find stuff and then get back to your pod before you die?", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "Uh, enemies will spawn and you're gonna wanna kill them.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "We try a never table. At the moment. Any tooth amount.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "what it is and how to use that understanding to experience life more fully.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "and today he teaches you practices that will allow you to feel the distinction between applying", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "So what follows is much of the pre-American discussion.", "source": "voice", "session": "2026-11-24.jsonl"}
+{"text": "If you're not new...", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Where the hell am I to see it at?", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Don't you mother's name.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Take it. But that's not what we're going to tell you. We're going to cover the giant with it. Look.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Hello Hello Testing Voice Import, Testing Voice Import", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "So it's just one more game.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Running the back is amazing", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "It goes behind you.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "We'll do something in the game, in the game, in the game.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "I don't know if I'm going to do that or not.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Just you and I will be with you soon.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "That should be good lately, yeah? It's probably the best thing you.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "I can't do this.", "source": "voice", "session": "2026-11-25.jsonl"}
+{"text": "Go for it. Bye. Go.", "source": "voice", "session": "2026-11-26.jsonl"}
+{"text": "I thought you could follow me properly or something is playing in the speakers", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Let's do our thing, problem. We have no idea how much time is passed since he took control. Where we are or what he made me do.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Look! We have access to our children and their functions. If we combine that with the CCTV security camera feeds, we can make a look at the recent past!", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "We can see where he's being passed. We can ascertain where he is. Boy!", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "I was scrubbing children in my arthlet.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Your father's lie was a lie of omission.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "What you leave out to buy yourself is the people you care about, it says everything.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "the rest to say about you. So know.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Not interested I did it", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Tell me", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "You must be the one who must be the one who must be the one who must be the one.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "and the human race has been an incurable disease that doesn't even have the kindness to kill you.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Once, but still...", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "What would someone say if they were sizing you up from a close?", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "You see the way that kids hang on to his every word.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Sussing it all out.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "I'm so sorry, am I the way?", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "I'm so glad that.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "It's a beautiful story tonight!", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Family ties, no cheers, there's a little Star Trek.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "I've never thought I'd ever be saying that. I'm going to say it again.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "You get there first.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Oh, Trump can also escape. It's a general world. Bye!", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "See, tell me, it's forever long, metal mussini runs around in vision's body", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "I don't care if it is a cause", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "You used to be brave, but I didn't think so.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "taste for me.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "Take it from her, and rape all the footage from the garb and all the other people and, as many as you can hear.", "source": "voice", "session": "2026-11-27.jsonl"}
+{"text": "This ain't really for ya, this is for the lawyer, man, so ya", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "That I couldn't stop and afforded me, oh, that lawyer's", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "The only king can always think it", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "Let's go. Let's go. Let's go.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "The crack ever will suction black", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "I'll make it that way", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "Dang, the onion gets light, though. I'm gonna drop it.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "Thank you for watching, and I'll see you next time!", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "I find our plan to be coming out like you over some of them.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "hiding in this business.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "That's how they... That's how they...", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "The source to save a life.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "and his back is.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "Intelligence are unencumbered by the emotional responses, thank you.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "fast but he's set fire to the very air around him.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "Within the vision of where, oh, where is the vision?", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "or consuming as a gift.", "source": "voice", "session": "2026-11-28.jsonl"}
+{"text": "test -f README.md && echo ok", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "whoami please", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "whatis git-rebase", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "whereis python3", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "ssh pi uptime", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "sudo apt update && sudo apt upgrade -y", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "time python3 train.py --epochs 5", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "watch -n 1 kubectl get pods", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "rm -rf ./build", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "docker ps --format '{{.Names}}'", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "du -sh * | sort -h", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "echo $HOME please", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "echo ${PLEASE} wait", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "cd .. && ls", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "mkdir -p /tmp/demo/sub", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "sort -u names.txt | uniq -c", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "sqlite3 data.db 'select count(*) from events;'", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "rg -n 'TODO|FIXME' src | head", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "journalctl --user -u orch-dispatch -n 50", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "dmesg | tail -20", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "../scripts/deploy.sh", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "diff <(ls a) <(ls b)", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "grep -i 'error' *.log", "source": "adversarial", "session": "cmd-looks-like-query"}
+{"text": "how do I undo the last commit", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "find files modified yesterday", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "remove the build directory I made earlier", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "explain why git push was rejected", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "could you clean up the merged branches", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "summarize the git log for me", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "compare these two files and tell me what changed", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "rename all log files with todays date", "source": "adversarial", "session": "query-looks-like-cmd"}
+{"text": "systemctl --user cat orch-dispatch.service 2>&1 | head -30", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "find ~/[REDACTED] -name \"opencode_state*\" 2>/dev/null | head -5; python3 -c \"import sys; sys.path.insert(0, '/home/pankajgarkoti/.local/bin'); import opencode_state as oc; import inspect; print(inspect.getsourcefile(oc))\" 2>&1 | head -3", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "python3 -c \"\nimport json, collections\nfrom pathlib import Path\np=Path.home()/'.[REDACTED].jsonl'\nc=collections.Counter()\nfor line in p.read_text().splitlines():\n  try:\n    j=json.loads(line)\n    c[j.get('source','?')]+=1\n  except: pass\nprint(c.most_common(20))\nprint('total', sum(c.values()))\n\"\necho \"===last24h approx (by file mtime? just count recent tail)===\"\ntail -500 ~/.[REDACTED].jsonl | python3 -c \"\nimport json, collections, sys\nc=collections.Counter()\nfor line in sys.stdin:\n  try:\n    j=json.loads(line); c[j.get('source','?')]+=1\n  except: pass\nprint(c.most_common(20))\n\"", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "which voice-health; ls -l ~/.local/bin/voice-health ~/[REDACTED] 2>&1 | head -5; grep -rn \"voice-health\" ~/[REDACTED] --include=\"*.py\" --include=\"voice*\" -l 2>/dev/null | head -5", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "ls -l ~/.local/bin/*watch* ~/[REDACTED]/*watch* ~/[REDACTED] ~/[REDACTED]* 2>&1 | head -20\necho \"===systemd===\"\nsystemctl --user list-timers --no-pager 2>&1 | grep -E \"sla|cod|call-watch|goal|watch\" | head -10\necho \"===find sla cod===\"\nfind ~/[REDACTED] ~/.local/bin -maxdepth 4 -iname \"*sla*\" -o -iname \"*cod-watch*\" -o -iname \"*call-watch*\" -o -iname \"*goal-watch*\" 2>/dev/null | head -15", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "python3 -c \"\nimport json, collections\nfrom pathlib import Path\np=Path.home()/'.[REDACTED].jsonl'\nfor src in ['sla','cod-watch','call-watch','goal-watch','chrome-guard']:\n  lines=[l for l in p.read_text().splitlines() if f'\\\"source\\\": \\\"{src}\\\"' in l]\n  print(f'=== {src}: {len(lines)} ===')\n  for l in lines[-2:]:\n    try:\n      import json as j; e=j.loads(l); print(e.get('ts'), e.get('text','')[:180])\n    except: pass\n\"\necho \"===timers===\"\nsystemctl --user list-timers --no-pager 2>&1 | grep -E \"sla|cod|call|goal|chrome-guard|agent-check|doctor|battery\" | head -12\necho \"===services===\"\nsystemctl --user list-units --no-pager --type=service 2>&1 | grep -E \"sla|cod|call|goal\" | head -10", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "echo \"===sla/cod/call binaries anywhere===\"\nfind /home/pankajgarkoti/.local/bin /[REDACTED] -maxdepth 3 -iname \"*sla*\" -o -maxdepth 3 -iname \"*cod-*\" -o -maxdepth 3 -iname \"*call-watch*\" 2>/dev/null | grep -v __pycache__ | head -10\necho \"===orch watchers for them===\"\nsqlite3 ~/[REDACTED].db \"SELECT name,status FROM watchers WHERE name LIKE '%sla%' OR name LIKE '%cod%' OR name LIKE '%call%' OR name LIKE '%goal%' OR name LIKE '%battery%';\" 2>&1\necho \"===bus sources still writing? check scripts referencing===\"\ngrep -rln \"cod-watch\\|call-watch\\|sla-watch\" ~/[REDACTED]/ ~/.local/bin/ 2>/dev/null | grep -v \".pyc\\|Archive\" | head -10", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "ls ~/Desktop/notes/Archive/ 2>&1 | head -10\nls ~/[REDACTED]/ 2>&1 | head -10", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "grep -rln \"voice-health\\|battery-alarm\\|goal-watch\\|sla-watch\\|cod-watch\\|call-watch\" ~/Desktop/code/magi/ --exclude-dir=.git 2>/dev/null | head -10; echo \"(empty = clean)\"\necho \"===orch-bus in magi (tracked files only)===\"\ncd ~/Desktop/code/magi && git ls-files 2>/dev/null | grep -iE \"orch-bus|bus_store|voice|battery|goal-watch\" | head -15", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "cd ~/Desktop/code/magi && git stash push -m \"wip prompt-api delivery\" -- agent/lib/magi_agents.py 2>&1; git checkout -b [REDACTED] main 2>&1 | tail -2; git status --short | head -5", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "cd ~/Desktop/code/magi && git add agent/bin/orch-bus && git commit -m \"bus: dispatch poll 2s -> 15s (event-gated, change-only emitters)\" 2>&1 | tail -3; git push -u origin [REDACTED] 2>&1 | tail -3", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "ls -l ~/.local/bin/orch-bus ~/.local/bin/orch 2>&1\necho \"===\"\ngrep -n \"link_system\\|system/bin\\|agent/bin\" ~/[REDACTED] 2>&1 | head -10\necho \"===magi install.sh===\"\ngrep -n \"orch-bus\\|agent/bin\\|system/bin\\|notes\" ~/[REDACTED].sh 2>&1 | head -15", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "python3 -m py_compile ~/[REDACTED] && echo \"live compile ok\"\ngrep -n \"time.sleep\" ~/[REDACTED] | head -5\ngrep -n \"time.sleep\" ~/[REDACTED] | head -5", "source": "agent-opencode", "session": "ses_df6e92361ffeWe7WP5bCr8AOqm"}
+{"text": "git branch --show-current && git status --short | head -20; echo \"---\"; gh pr list --repo . --state open --limit 20 2>&1 | head -30", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "for n in 11 10 9 8 5 4; do echo \"===== PR #$n =====\"; gh pr view $n --json title,headRefName,baseRefName,isDraft,mergeable,mergeStateStatus,additions,deletions,changedFiles,files --jq '\"\\(.title) | head=\\(.headRefName) base=\\(.baseRefName) draft=\\(.isDraft) mergeable=\\(.mergeable) state=\\(.mergeStateStatus) +\\(.additions)/-\\(.deletions) files=\\(.changedFiles)\"'; gh pr view $n --json files --jq '.files[].path' 2>/dev/null | head -30; echo; done", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "echo \"===== DIFF main...[REDACTED] (PR9) =====\"; git diff main...[REDACTED]", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "git show [REDACTED]:agent/lib/bus_store.py | head -30; echo \"=== imports above ===\"; git show main:agent/lib/bus_store.py | head -30", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "for n in 11 10 9 8 5 4; do echo \"===== PR $n =====\"; gh pr view $n --json number,title,baseRefName,headRefName,isDraft,author,url,body --jq '{number,title,base: .baseRefName, head: .headRefName, draft: .isDraft, author: .author.login, url}' 2>&1; echo \"--- stat main...head ---\"; HEAD=$(gh pr view $n --json headRefName --jq .headRefName); git diff --stat main...$HEAD 2>&1 | tail -n 30; echo \"\"; done", "source": "agent-opencode", "session": "ses_de63a303affetRC6AVKiYugvtU"}
+{"text": "git show origin/feat/magi-reflex:docs/magi-reflex.md | head -60; echo; echo \"=== local branches tracking ===\"; git diff --stat main...[REDACTED] -- branding | tail -3; git diff --stat main...origin/magi-vote --stat | tail -10", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "mkdir -p /[REDACTED] && touch /[REDACTED].py && echo \"PKG\" > /[REDACTED].py && cd /tmp/opencode/modshadow && python3 -c \"import reflex; print(reflex.__file__)\"; echo \"=== does reflex.py reference store/runner? ===\"; git show origin/feat/magi-reflex:agent/lib/reflex.py | grep -n \"store\\|runner\\|__all__\" | head -10", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "echo \"=== store.py allowlist ===\"; git show feat/magi-reflex:agent/lib/reflex/store.py | sed -n '1,70p'\necho \"=== runner run_reflex head ===\"; git show feat/magi-reflex:agent/lib/reflex/runner.py | sed -n '498,600p'", "source": "agent-opencode", "session": "ses_de63a303affetRC6AVKiYugvtU"}
+{"text": "echo \"=== PR8: run offline test from branch worktree? Use git worktree-free method: extract branch files to tmp and run ===\"; mkdir -p /tmp/opencode/r8; git archive feat/magi-reflex agent/lib/reflex [REDACTED].py agent/lib/reflex.py | tar -x -C /tmp/opencode/r8 2>&1 && echo \"archive ok\" && ls -R /tmp/opencode/r8 | head -n 30\npython3 /[REDACTED].py 2>&1 | tail -n 40", "source": "agent-opencode", "session": "ses_de63a303affetRC6AVKiYugvtU"}
+{"text": "git show origin/feat/magi-reflex:[REDACTED].py | sed -n '100,170p'", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}
+{"text": "git show [REDACTED]:agent/lib/magi_agents.py | sed -n '380,415p'\necho \"=== which opencode ===\"; which opencode 2>&1; opencode --help 2>&1 | head -n 20 || echo \"no opencode binary\"\necho \"=== P8: check StoreError defined before use? ===\"; git show feat/magi-reflex:agent/lib/reflex/store.py | grep -n \"class StoreError\\|StoreError\" | head\necho \"=== P8 cli suggest header ===\"; git show feat/magi-reflex:agent/lib/reflex/cli.py | grep -n \"SUGGEST\\|suggest\" | head -n 20", "source": "agent-opencode", "session": "ses_de63a303affetRC6AVKiYugvtU"}
+{"text": "head -50 .github/workflows/distro.yml; echo \"...\"; grep -n \"pytest\\|test_\\|python3 tests\" .github/workflows/distro.yml | head", "source": "agent-opencode", "session": "ses_de63acea6ffezculj0cYD7NhCS"}

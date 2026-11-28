@@ -161,18 +161,21 @@ def evaluate(router: Router, recs) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--train", default="data/synthetic_seed.jsonl")
+    ap.add_argument("--train", action="append",
+                    default=["data/synthetic_seed.jsonl"])
     ap.add_argument("--eval-split", type=float, default=0.25)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--model-out", default="models/router-v0.json")
     ap.add_argument("--predict", default=None)
     args = ap.parse_args()
 
-    recs = [r for r in read_jsonl(args.train) if r["label"] in ("command", "query")]
-    rnd = random.Random(args.seed)
-    rnd.shuffle(recs)
-    k = max(1, int(len(recs) * args.eval_split))
-    ev, tr = recs[:k], recs[k:]
+    from schema import split_disjoint  # noqa: E402
+    recs = []
+    for p in args.train:
+        recs += [r for r in read_jsonl(p) if r["label"] in ("command", "query")]
+    # Session/source-disjoint split: no session (or text, for legacy records
+    # without a session key) lands on both sides.
+    tr, ev = split_disjoint(recs, eval_frac=args.eval_split, seed=args.seed)
     router = train_router(tr)
     rep = evaluate(router, ev)
     rep.update({"train_n": len(tr), "eval_n": len(ev), "train_file": args.train})

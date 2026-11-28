@@ -29,6 +29,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from baseline import train_router  # noqa: E402
 from schema import read_jsonl  # noqa: E402
+from schema import split_disjoint  # noqa: E402
 
 BUCKETS = [(0.0, 0.6, "low<0.6"), (0.6, 0.8, "mid0.6-0.8"),
            (0.8, 0.95, "high0.8-0.95"), (0.95, 1.01, "vhigh>=0.95")]
@@ -138,7 +139,8 @@ def render_md(rep, args):
              f"{args.hours * args.rate} lines (seed {args.seed}); "
              f"wall-clock {rep['wall_s']}s. Corpus cycles deterministically.")
     L.append(f"- Train: {', '.join(args.train)} ({rep['train_n']} lines, "
-             f"command/query only). Eval sources are disjoint: no leakage.")
+             f"command/query only). Eval = session/source-disjoint 20% holdout "
+             f"({rep['eval_pool_n']} lines, {rep['eval_sessions']} sessions): no leakage.")
     L.append(f"- Eval files: {', '.join(args.eval)}")
     L.append(f"- Router: rules + Naive-Bayes ({', '.join(args.train)} vocab "
              f"{rep['vocab']}, model {rep['model_bytes']} bytes).")
@@ -208,7 +210,18 @@ def render_md(rep, args):
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--train", action="append", default=["data/synthetic_seed.jsonl"])
+    ap.add_argument("--train", action="append",
+                    default=["data/synthetic_seed.jsonl",
+                             "data/hard_cases.jsonl",
+                             "data/voice_queries.jsonl",
+                             "data/agent_commands.jsonl",
+                             "data/system_docs.jsonl",
+                             "data/opencode_queries.jsonl",
+                             "data/opencode_commands.jsonl",
+                             "data/bus_queries.jsonl",
+                             "data/bus_commands.jsonl",
+                             "data/public_queries.jsonl",
+                             "data/public_commands.jsonl"])
     ap.add_argument("--eval", action="append",
                     default=["data/agent_commands.jsonl",
                              "data/voice_queries.jsonl",
@@ -222,9 +235,27 @@ def main() -> int:
     args = ap.parse_args()
 
     t0 = time.perf_counter()
-    tr = []
-    for p in args.train:
-        tr += [r for r in read_jsonl(p) if r["label"] in ("command", "query")]
+    # Pool train+eval files, then session/source-disjoint split: the router
+    # trains on whole sessions/sources and is scored on held-out ones.
+    pool, seen_files = [], set()
+    for p in (args.train or []) + (args.eval or []):
+        if p in seen_files or not os.path.isfile(p):
+            continue
+        seen_files.add(p)
+        pool += [r for r in read_jsonl(p) if r["label"] in ("command", "query")]
+    tr_all, ev_all = split_disjoint(pool, eval_frac=0.2, seed=args.seed)
+    # Ambiguous lines ride along for calibration only: same held-out
+    # sessions, never trained on, never in headline metrics.
+    ev_keys = {(r.get("source"), r.get("session")) for r in ev_all}
+    amb = []
+    for p in (args.train or []) + (args.eval or []):
+        if not os.path.isfile(p):
+            continue
+        for r in read_jsonl(p):
+            if r.get("label") in ("mixed", "out_of_scope", None) \
+                    and (r.get("source"), r.get("session")) in ev_keys:
+                amb.append(r)
+    tr = tr_all
     router = train_router(tr)
 
     import json as _json
@@ -235,7 +266,7 @@ def main() -> int:
     with open(args.model_out, "w", encoding="utf-8") as f:
         f.write(model_blob)
 
-    corpus = load_eval(args.eval)
+    corpus = ev_all + amb
     total = int(args.hours * args.rate)
     rnd = random.Random(args.seed)
     idx = list(range(len(corpus)))
@@ -256,6 +287,9 @@ def main() -> int:
     rep = metrics(rows)
     rep.update({"sim_lines": total, "sim_hours": args.hours, "rate": args.rate,
                 "seed": args.seed, "train_n": len(tr),
+                "eval_pool_n": len(ev_all),
+                "eval_sessions": len({(r.get("source"), r.get("session"))
+                                      for r in ev_all}),
                 "vocab": len(router.nb.vocab),
                 "model_bytes": os.path.getsize(args.model_out),
                 "wall_s": round(time.perf_counter() - t0, 1),

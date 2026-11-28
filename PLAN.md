@@ -2,7 +2,13 @@
 
 Independent project (NOT a mAGI feature). First milestone: prove the router.
 Hard part is the router; transcript is not expected to be a problem.
-Model policy for this repo's own dev process: local CPU work only for v1.
+Model policy (owner overrides 28 Nov 2026): data volume is the lever — mine
+everything (opencode user/assistant/tool text, orch bus, briefs, notes,
+voice, public/licensed corpora, command datasets). Cost and label-volume are
+no longer design constraints (downloads/installs/GPU training allowed); the
+ONLY hard gate is latency p99 < 50 ms on this machine, with FP < 0.5% held
+structurally by the hybrid gate. Paid GPU/cloud spend needs an exact bussed
+need + owner approval first — no autonomous payment.
 
 Owner corrections applied (28 Nov 2026): configurable intervention levels
 (default conservative shell-first); turn-by-turn transcript with internal tool
@@ -80,8 +86,8 @@ Training/eval setup (same for all three options):
 | 0. Scaffold (THIS commit) | repo, schema, redact, ingest (read-only history inventory), labeling guide, stdlib baseline + eval + bench on synthetic seed | 0.5 day | — |
 | 1. Labeling | label ~500-line real-history sample using `LABELING.md` levels; double-pass the ambiguous ~10% | 4–6 h active over 3–5 days | step 0 |
 | 2. Baseline + threshold tuning | train classical model on synthetic + labeled real lines; tune threshold for FP <0.5%; eval on held-out history | 1–2 days active | step 1 |
-| 3. Agent-driven stress campaign | DONE 28 Nov (local sim, no wall-clock wait): `src/stress.py` replays 42,247 agent tool-call commands + 5,783 voice queries + 140 adversarial hard cases through the router; `--hours 24 --rate 5000` = SIMULATED 120k lines in ~3s. Report: `data/stress-report.md`. Result: FP 5/105,428 (0.005%, budget PASS), FN 94.5% (Hindi voice OOV — needs real multilingual labels, step 1–2). 1–2 day real-typing sanity remains. | 1–2 days active + 1–2 days real sanity | step 2 |
-| 4. Harden or hybridize | DONE 28 Nov (hybrid head): `src/tinylm.py` hashed-LR (stdlib, 166 KB) consulted only on classical conf<0.95; low-band acc 58.1%→98.4% (n=62), held-out 59.4%→75.5% (n=155), agent-command FP probe 0/2000, p99 ≈1 ms. No paid compute. Revisit (owner override) tested sklearn TF-IDF-LR and fine-tuned bert-tiny 4.4M (CPU 23 s): both tie at 98.4% low-band, same single error; bert-tiny fails FP standalone (2.0%) and needs the same gate — no measurable gain, stdlib head kept. Mined `data/system_docs.jsonl` (2403 command lines, `source: system-docs`, origin-disjoint splits) reserved for classical retraining, NOT head training (dilutes query recall 98.4%→95.2%). See `docs/tinylm.md`. Revisit transformer only if labeled history ≥2–5k AND hybrid low-band <90% or FP missed. | 3–5 days |
+| 3. Agent-driven stress campaign | EXPANDED 28 Nov (local sim): `src/stress.py` now pools ALL corpora (~344k binary lines: 42k agent + 2.4k system-docs + 72.7k opencode-mined + 4.3k bus/brief/task + 234k public SQuAD/tldr/nl2bash/Shakespeare + seed/hard/voice), session-disjoint 80/20 split (seed 7), trains on 274,591 lines, streams 120k over the 68,683-line held-out side. Report: `data/stress-report.md`. Result: accuracy 59.2%, FP 366/62,748 (0.58%, budget MISS), FN 84.8% — the corpus-vs-rules label disagreement (tool outputs, brief prose, declarative sentences labeled query) dominates; see `data/corpus-report.md`. Pre-expansion result (60-line seed train, disjoint eval): FP 5/105,428 (0.005%, PASS), FN 94.5% (Hindi OOV). 1–2 day real-typing sanity remains. | 1–2 days active + 1–2 days real sanity | step 2 |
+| 4. Harden or hybridize | EXPANDED 28 Nov: classical AND tiny retrained on the 274,591-line train side; `src/tinylm.py --benchmark` → `models/tinylm-v1.json`. Hybrid: 59.8% held-out / 70.8% low-band / probe FP 10/2000 = 0.50% (the budget line) / p99 ≈1 ms. Tiny raw: 93.4% standalone but 5.3% FP — never standalone. Full bake-off (`src/bakeoff.py` → `data/bakeoff-report.md`): stdlib hashLR, sklearn LR/SVC, torch char-CNN, fine-tuned bert-tiny (CPU, compute-capped 8k subsample, disclosed), ONNX INT8 — same split, per-line CPU latency, p99 < 50 ms gate for all. Outcome: volume did not clear the FP/FN gates; mechanical labels are the binding constraint, not capacity (all families converge on the same noisy band). No paid spend used. See `docs/tinylm.md`. Revisit only with human-labeled history (step 1–2) AND hybrid low-band <90% or FP missed on clean labels. | 3–5 days |
 | 5. Package v1 | versioned `models/router-v1.json`, eval report, latency report, rollback to shell-only (`L0`) | 1–2 days | step 4 |
 
 Total: **~2–4 days active work spread over 2–4 weeks elapsed** (shadow mode
@@ -89,18 +95,19 @@ dominates elapsed time). No step needs a GPU; the only GPU/cloud spend in the
 entire plan is the optional step-4 tiny-LM training sweep (a few dollars of
 spot GPU, or free-tier Colab/Kaggle), and even that artifact still infers on CPU.
 
-### Step 3 findings (28 Nov, `data/stress-report.md`, seed 7)
+### Step 3 findings (28 Nov, `data/stress-report.md`, seed 7) — EXPANDED pool
 
-Simulated 24h @ 5000 lines/h = 120,000 scored lines in 2.6s wall-clock, router
-trained on the 60-line synthetic seed only (eval sources disjoint: no leakage).
-FP 5/105,428 (0.005%) — budget holds on real command shapes. FN 13,734/14,535
-(94.5%), driven by Hindi voice utterances the English-only NB has no features
-for (low-conf bucket acc 0.0045 — correctly uncertain, but wrong side of the
-threshold). Hard-case errors worth step-4 work: `find files modified yesterday`
-(LABELING ex 6 says query, known-cmd rule says command — guide and code
-disagree), bare `date` (missing from KNOWN_CMDS, NB guesses query), and
-hint-less imperatives (`remove all stopped containers`, `is the backup service
-still running`). Mixed->query 10/37. Latency p99 0.044 ms (budget 50 ms).
+Simulated 24h @ 5000 lines/h = 120,000 scored lines in wall-clock seconds,
+router trained on the 274,591-line session-disjoint train side (all corpora),
+eval on the 68,683-line held-out side: no session or text on both sides.
+FP 366/62,748 (0.58%) — budget MISSED by 0.08pp; FN 48,575/57,252 (84.8%),
+driven by mechanical labels the rules cannot reach (tool-output prose,
+brief/agent prose with flags/paths, declarative sentences labeled query —
+`data/corpus-report.md` risks 1–5). Calibration is flat outside vhigh.
+Pre-expansion (60-line seed train, disjoint-source eval): FP 5/105,428
+(0.005%, PASS), FN 94.5% (Hindi OOV). The expanded numbers supersede the old
+ones as the honest measurement; the old ones remain valid for the small-pool
+regime they measured.
 
 ## 4. Patch set vs fork (plain version), and which to use
 

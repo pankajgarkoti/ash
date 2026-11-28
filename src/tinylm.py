@@ -35,7 +35,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from baseline import train_router  # noqa: E402
-from schema import read_jsonl  # noqa: E402
+from schema import read_jsonl, split_disjoint  # noqa: E402
 
 BINARY = ("command", "query")
 LOW_THRESH = 0.95   # classical confidence below this = uncertain slice
@@ -161,9 +161,25 @@ def hybrid_route(classical, tiny, text: str,
     return dict(out, via=out["via"] + "+hybrid-keep")
 
 
+# All binary corpora (missing files are skipped, so partial checkouts work).
+POOL_FILES = ["data/synthetic_seed.jsonl",
+              "data/hard_cases.jsonl",
+              "data/voice_queries.jsonl",
+              "data/agent_commands.jsonl",
+              "data/system_docs.jsonl",
+              "data/opencode_queries.jsonl",
+              "data/opencode_commands.jsonl",
+              "data/bus_queries.jsonl",
+              "data/bus_commands.jsonl",
+              "data/public_queries.jsonl",
+              "data/public_commands.jsonl"]
+
+
 def load_english_binary(paths):
     recs = []
     for p in paths:
+        if not os.path.isfile(p):
+            continue
         for r in read_jsonl(p):
             if r["label"] in BINARY:
                 recs.append(r)
@@ -171,16 +187,13 @@ def load_english_binary(paths):
 
 
 def deterministic_split(recs, eval_frac=0.2, seed=7):
-    """Dedupe by text, shuffle with fixed seed, split. Disjoint by construction."""
-    seen, uniq = set(), []
-    for r in recs:
-        if r["text"] not in seen:
-            seen.add(r["text"])
-            uniq.append(r)
-    rnd = random.Random(seed)
-    rnd.shuffle(uniq)
-    k = max(1, int(len(uniq) * eval_frac))
-    return uniq[k:], uniq[:k]  # train, eval
+    """Session/source-disjoint split (delegates to schema.split_disjoint).
+
+    Groups by (source, session), falls back to (source, text) for legacy
+    records without a session key. No session — and no text — lands on both
+    sides. Deterministic for a given (recs, eval_frac, seed).
+    """
+    return split_disjoint(recs, eval_frac=eval_frac, seed=seed)
 
 
 def evaluate(router_route, recs):
@@ -220,16 +233,17 @@ def bench_latency(route_fn, texts, n=2000):
 
 
 def run_benchmark(seed=7):
-    """Fixed protocol: classical trains on synthetic seed only; tiny trains
-    on 80% of the pooled English corpus; eval is the disjoint 20% plus a
-    deterministic agent-command sample for the FP gate. Low-band comparison
-    uses classical confidence < LOW_THRESH on the held-out set."""
-    classical = train_router(load_english_binary(["data/synthetic_seed.jsonl"]))
-    pool = load_english_binary(["data/synthetic_seed.jsonl",
-                                "data/hard_cases.jsonl",
-                                "data/voice_queries.jsonl"])
+    """Expanded protocol (28 Nov): classical AND tiny train on the train side
+    of the session-disjoint split over the full pooled corpus; eval is the
+    disjoint 20% (whole sessions/sources held out). Low-band comparison uses
+    classical confidence < LOW_THRESH on the held-out set. The FP gate is a
+    deterministic 2000-line sample of held-out command sessions."""
+    pool = load_english_binary(POOL_FILES)
     tiny_tr, tiny_ev = deterministic_split(pool, eval_frac=0.2, seed=seed)
-    tiny, tinfo = train_tinylm(tiny_tr, seed=seed)
+    classical = train_router(tiny_tr)
+    # Adaptive SGD budget: keep total updates ~600k regardless of pool size.
+    epochs = max(2, 600000 // max(1, len(tiny_tr)))
+    tiny, tinfo = train_tinylm(tiny_tr, seed=seed, epochs=epochs)
 
     low_ev = [r for r in tiny_ev
               if classical.route(r["text"])["confidence"] < LOW_THRESH]
@@ -246,8 +260,9 @@ def run_benchmark(seed=7):
         "hybrid_lowband": evaluate(
             lambda t: hybrid_route(classical, tiny, t), low_ev),
     }
-    # FP gate: deterministic agent-command sample through the hybrid path.
-    cmds = load_english_binary(["data/agent_commands.jsonl"])
+    # FP gate: deterministic 2000-line sample of HELD-OUT command sessions
+    # (eval side only — never trained on) through the hybrid path.
+    cmds = [r for r in tiny_ev if r["label"] == "command"]
     rnd = random.Random(seed)
     rnd.shuffle(cmds)
     fp_sample = cmds[:2000]

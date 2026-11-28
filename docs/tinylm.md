@@ -155,11 +155,57 @@ revisit option C.
    FP probing — explicitly NOT for head training (dilutes query recall,
    §2c).
 
-## 7. Reproduce
+## 8. Expansion bake-off (28 Nov, owner overrides 1–3)
+
+Corpus: ~344k binary lines pooled from all of `data/*.jsonl` (seed, hard
+cases, voice, agent commands, system docs, opencode-mined user/assistant/tool
+text, bus/brief/task text, SQuAD questions, Shakespeare sentences, tldr
+examples, nl2bash pairs). Session-source-disjoint 80/20 split, seed 7:
+274,591 train / 68,683 eval + 2,000-line held-out command probe.
+Classical and tiny both retrained on the train side (`models/tinylm-v1.json`,
+167 KB, 2 adaptive epochs). Full report: `data/corpus-report.md`,
+`data/bakeoff-report.md` (+ `.json`); harness: `src/bakeoff.py`.
+
+| model | eval acc | eval FP | eval FN | low-band acc | probe FP | p50/p99 ms | train cost |
+|---|---|---|---|---|---|---|---|
+| rules+NB (retrained) | 0.592 | 0.0059 | 0.848 | 0.541 | — | 0.005/0.03 | ~1 min CPU |
+| hashLR stdlib | 0.934 | 0.053 | 0.080 | 0.706 | 0.049 | 0.18/0.62 | ~2 min CPU |
+| sklearn TF-IDF LR | 0.925 | 0.048 | 0.105 | 0.642 | 0.051 | 0.73/1.02 | min CPU |
+| sklearn TF-IDF SVC | 0.931 | 0.049 | 0.091 | 0.696 | 0.047 | 0.65/0.84 | min CPU |
+| torch char-CNN (105k) | **0.976** | 0.026 | **0.023** | **0.941** | 0.026 | 0.28/0.40 | 121 s CPU |
+| bert-tiny ft 4.4M (8k sub, 2ep, CPU) | 0.942 | 0.056 | 0.061 | 0.837 | 0.055 | 1.97/3.04 | 52 s CPU |
+| bert-tiny dyn-INT8 (onnxruntime CPU) | 0.939 | 0.064 | 0.057 | 0.844 | 0.066 | 0.65/1.69 | export+quant, free |
+| hybrid (rules→classical; tiny on conf<0.95) | 0.598 | 0.0052 | 0.838 | 0.708 | **0.0050** | ≈1 | — |
+
+Provenance: bert-tiny base Apache-2.0 (prajjwal1/bert-tiny, cached weights,
+direct BertTokenizer/BertConfig load — hub config lacks model_type);
+sklearn/torch/onnxruntime BSD/MIT/Apache; public corpora per
+`data/corpus-report.md` (SQuAD CC-BY-SA, tldr CC-BY 4.0, nl2bash data MIT,
+Shakespeare public domain). ONNX INT8 export of the fine-tuned head
+succeeded (dynamic quant, onnxruntime CPU): 93.9% / 6.4% FP / p99 1.69 ms —
+a small quantization cost vs fp32 (94.2% / 5.6% / 3.04 ms), same budget
+verdict. No paid GPU/cloud used anywhere; no GPU need to bus (the
+8k-subsample CPU probe answers the ranking; full-corpus transformer training
+was deliberately not run).
+
+Reading: capacity helps standalone separation (CNN 97.6% > bert 94.2% >
+linear ~93%) and everything clears p99 < 50 ms by 15–100x — but NO standalone
+head clears FP < 0.5%, and the hybrid sits at 0.50–0.58% (borderline/MISS)
+with 84% FN. The errors are label noise (tool outputs, brief prose,
+declaratives-as-query), identical across families: data volume is not the
+lever that was missing — human labels are. The §6 trigger is now met on its
+second clause (FP missed on the expanded pool), but the miss is on
+mechanically-mined labels, so the prescribed next step is PLAN 1–2
+(hand-label ~2–5k lines) before re-claiming any gate — not a bigger model.
+
+## 9. Reproduce (expanded)
 
 ```sh
-python3 src/tinylm.py --benchmark            # full protocol + models/tinylm-v0.json
-python3 src/tinylm.py --predict "take it down" --model models/tinylm-v0.json
-python3 src/mine_system_docs.py --out data/system_docs.jsonl  # command-class mining (run once)
+python3 src/ingest_prompts.py                  # opencode.db -> data/opencode_*.jsonl
+python3 src/ingest_bus.py                      # bus+briefs+tasks -> data/bus_*.jsonl
+python3 src/fetch_public.py                    # SQuAD/tldr/nl2bash/Shakespeare
+python3 src/tinylm.py --benchmark --model-out models/tinylm-v1.json
+python3 src/stress.py --report data/stress-report.md
+python3 src/bakeoff.py --out data/bakeoff-report.md
 python3 -m unittest discover -s tests -v
 ```

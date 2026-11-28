@@ -63,5 +63,6 @@ and from false-negative metrics. They are not model errors.
 ```
 
 - `label` ∈ {command, query, mixed, null} (`null` = unlabeled sample awaiting review).
-- `source` ∈ {synthetic, history, agent-opencode, agent-claude, voice, adversarial}. `sigil` ∈ {null, "?", "!"}. Keep `text` redacted.
-- See `src/schema.py` for validation.
+- `source` ∈ {synthetic, history, agent-opencode, agent-claude, voice, adversarial, system-docs, opencode-user, opencode-assistant, opencode-tool, orch-bus, orch-brief, orch-task, public-shakespeare, public-squad, public-tldr, public-nl2bash, public-book}. `sigil` ∈ {null, "?", "!"}. Keep `text` redacted.
+- See `src/schema.py` for validation. `session` carries the origin id (opencode session_id, `bus:<source>`, `brief:<path>`, `agent:<name>:task|result`, tldr page, nl2bash shard, …) so splits stay disjoint by session/source.
+- Bulk-mined lines (`src/ingest_prompts.py`, `src/ingest_bus.py`, `src/fetch_public.py`) are labeled mechanically by `src/label_util.py` per the rules above; rule 1 (shell shape wins) is applied without prose exceptions. Mechanical labels are noisy (tool outputs, status prose, declaratives) — see `data/corpus-report.md` — and do not replace the human double-pass for v1 gates.

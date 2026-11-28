@@ -13,7 +13,7 @@ import json
 
 LABELS = ("command", "query", "mixed", "out_of_scope", None)
 SOURCES = ("synthetic", "history", "agent-opencode", "agent-claude",
-           "voice", "adversarial")
+           "voice", "adversarial", "system-docs")
 SIGILS = (None, "?", "!")
 
 

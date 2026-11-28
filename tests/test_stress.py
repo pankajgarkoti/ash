@@ -116,7 +116,12 @@ class TestStressMetrics(unittest.TestCase):
         from schema import read_jsonl
         recs = read_jsonl(os.path.join(ROOT, "data", "voice_queries.jsonl"))
         self.assertGreaterEqual(len(recs), 5000)
-        self.assertTrue(all(r["label"] == "query" for r in recs))
+        # Router is ENGLISH-ONLY: non-English lines are out_of_scope and
+        # excluded from training/eval metrics; the English slice is query.
+        self.assertTrue(all(r["label"] in ("query", "out_of_scope")
+                            for r in recs))
+        en = [r for r in recs if r["label"] == "query"]
+        self.assertGreaterEqual(len(en), 500)
 
 
 if __name__ == "__main__":

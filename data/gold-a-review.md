@@ -1,0 +1,424 @@
+# gold-a review (shard 0 of `data/opencode_queries.jsonl`, hash %6==0, 500 lines)
+
+Annotator: gold-a. Rule: assistant prose -> `excluded` (not user-typed, never train/score); machine log/status lines stored as user -> `excluded`; non-English stays `out_of_scope` (language wins over provenance); human user prompts judged by LABELING.md (shell-shape wins, unmistakable NL -> query, terse/ambiguous -> mixed).
+
+## Counts: old mechanical label -> new gold label
+
+| source | old | new |
+|---|---|---|
+| opencode-assistant | excluded: 0 | excluded: 349 |
+| opencode-assistant | mixed: 32 | mixed: 0 |
+| opencode-assistant | out_of_scope: 6 | out_of_scope: 6 |
+| opencode-assistant | query: 317 | query: 0 |
+| opencode-user | excluded: 0 | excluded: 29 |
+| opencode-user | mixed: 17 | mixed: 17 |
+| opencode-user | out_of_scope: 1 | out_of_scope: 1 |
+| opencode-user | query: 127 | query: 98 |
+
+## Totals
+
+- query: 444 -> 98
+- mixed: 49 -> 17
+- command: 0 -> 0
+- out_of_scope: 7 -> 7
+- excluded: 0 -> 378
+
+Changed lines: 384 / 500.
+
+## Old -> new change list
+
+- idx 3 [opencode-user] mixed -> query: unmistakable NL request (imperative); routes at L1 :: 'Stop speaking hindi.'
+- idx 5 [opencode-user] query -> excluded: sweeper section header, not a prompt :: 'CONTEXT (already established today — trust it):'
+- idx 7 [opencode-user] query -> mixed: verbless fragment, ambiguous intent -> mixed :: 'on my word set'
+- idx 8 [opencode-user] query -> mixed: verbless noun-phrase fragment -> mixed :: 'Google Chrome developer tooling.'
+- idx 11 [opencode-user] mixed -> excluded: sweeper section header, not a prompt :: 'THE JOB:'
+- idx 15 [opencode-user] query -> excluded: orchestrator baseline status log, not user intent :: 'BASELINE (latest known message, taken 05:52 IST 6 Nov): sent by the owner at 1:48 AM, "need this to publish 44 zepto posts" — i.e. NO vendor'
+- idx 28 [opencode-user] query -> mixed: prepositional fragment, no actionable intent -> mixed :: 'in the same notes repo'
+- idx 31 [opencode-user] query -> mixed: subject-less fragment, ambiguous -> mixed :: 'should be very technical.'
+- idx 41 [opencode-user] query -> excluded: git-status porcelain line (tool output), not typed at prompt :: 'M agent/lib/reflex/runner.py'
+- idx 42 [opencode-user] mixed -> excluded: bus/sweeper tag, not a prompt :: 'BUS:'
+- idx 57 [opencode-user] query -> excluded: automated voice-digest status line, not user input :: 'voice-digest: summarizing voice transcripts 2026-11-25T03:00+05:30–2026-11-26T03:00+05:30 (682 utterances) automatically'
+- idx 58 [opencode-user] mixed -> excluded: tool-output fragment (settings dump), not user input :: 'Setting type:         Enumeration'
+- idx 61 [opencode-user] query -> excluded: monitor log line (magi-reflex timing), not user input :: 'magi-reflex: magi-reflex local-fill-form ok 2071ms'
+- idx 64 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 490 min after a restart: listener is broken;'
+- idx 65 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 500 min after a restart: listener is broken;'
+- idx 66 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 574 min after a restart: listener is broken;'
+- idx 67 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 593 min after a restart: listener is broken;'
+- idx 68 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 601 min after a restart: listener is broken;'
+- idx 69 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 715 min after a restart: listener is broken;'
+- idx 70 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 777 min after a restart: listener is broken;'
+- idx 71 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 841 min after a restart: listener is broken;'
+- idx 72 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 863 min after a restart: listener is broken;'
+- idx 73 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'orch-doctor: PROBLEMS: voice: no transcript for 14 h while hud-listen is running'
+- idx 74 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 876 min after a restart: listener is broken;'
+- idx 75 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 907 min after a restart: listener is broken;'
+- idx 76 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 915 min after a restart: listener is broken;'
+- idx 78 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 45 min after a restart: listener is broken;'
+- idx 79 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 44 min after a restart: listener is broken;'
+- idx 80 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 48 min after a restart: listener is broken;'
+- idx 81 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 67 min after a restart: listener is broken;'
+- idx 82 [opencode-user] query -> excluded: automated health-monitor log line, not user input :: 'voice-health: PROBLEM: sound in the room (peak 32768) but still no transcript 76 min after a restart: listener is broken;'
+- idx 127 [opencode-user] query -> excluded: automated voice-digest status line, not user input :: 'voice-digest: summarizing voice transcripts 2026-11-27T00:00+05:30–2026-11-28T00:00+05:30 (175 utterances) automatically'
+- idx 131 [opencode-user] query -> mixed: declarative status with no request; ambiguous -> mixed :: 'incrementally kept in sync with the source code. In active development.'
+- idx 133 [opencode-user] mixed -> excluded: bare code bullet fragment, not prompt intent :: '• ChainFactory'
+- idx 139 [opencode-user] query -> excluded: agent status log line, not user input :: 'agent-finish: 1 unfinished: magi-promo (reaped, not done) · details: orch unfinished'
+- idx 145 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Spawned two worktree agents from origin/main (neither pushes/merges):'
+- idx 146 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "No test script in package.json but there's scripts/test/run.sh. Let me check the runner and the zepto test, and find how DATABASE_URL might "
+- idx 147 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Let me check which files the root typecheck covers, then add a route-level test for the payload leak:'
+- idx 148 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'This matches existing repo patterns (scripts/manual-backup.ts does the same, and scripts/ is excluded from typecheck), so those strict-mode '
+- idx 149 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '1. zepto-card — fix/zepto-rider-card — 🟡 in review/verify phase'
+- idx 150 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'It also correctly punted the duplicate area names (Sector 66, 12, Palam Vihar, 39 — each ×2) as an ops decision, not a field fix. Read-only '
+- idx 151 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Worth flagging to you already: the dry run implies the real prod correction would touch 46 posts with the exact field changes above — approv'
+- idx 152 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Review of ae99022f (the killed agent's commit)"
+- idx 153 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'No-writes confirmation'
+- idx 154 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Dry-run executed for real: 46 live posts affected → 230 field changes total (each: start_time 09:00→00:00, end_time 18:00→null, duration 9→0'
+- idx 155 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The one thing you should weigh before approving an apply:'
+- idx 156 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "While they grind, I'm continuing your other ask — Jyoti's own end-to-end placements (gigs + full-time) yesterday, without ops input — runnin"
+- idx 157 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Let me read the full current file to assess its state and methodology.'
+- idx 158 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Timestamp sanity check — the "IST" value smells like it\'s actually UTC, which decides where the Nov-5 boundary sits:'
+- idx 159 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Read the prisma schema for models & statuses.'
+- idx 160 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Fixes I made on top of the previous agent's work:"
+- idx 161 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Still open:'
+- idx 162 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'newest_zepto_post = 15:01Z for posts we know were created at 2:00am IST (20:30Z) → stored timestamps carry a −5h30 skew from real UTC. Rathe'
+- idx 163 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now the full verification pass: 2 back-to-back piped runs again, plus a TTY run to confirm the spinner actually ticks and the dimmed-zero mo'
+- idx 164 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Tables mapped: bookings_v2, shifts_v2, recruiter_calls, hire_placements, platform_settings.'
+- idx 165 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Timestamp convention (the blocker): stored times skew −5h30 vs real UTC. The refund-cron evidence says the convention is "stored = IST wall"'
+- idx 166 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Ho gaya:'
+- idx 167 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Stale claude killed (PID 3132722) and its dead numbers-ui tmux window (8) removed — ab numbers ka task sirf OpenCode ke paas hai.'
+- idx 168 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Still on its plate (auto-completes when it reports, ETA minutes): README with backup/restore + restart instructions, 2× stability verificati'
+- idx 169 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'TICKER is assigned inside main() so Python makes it a local — missing global declaration:'
+- idx 170 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Real-prod dry-run matches: exactly 46, every field ×46. Applying now (triple gate + one transaction, only rows still holding the read values'
+- idx 171 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Panel rewrite is done and verified (50/50 identical counts, all queries untouched, colors TTY-only). Executing the final step — switching th'
+- idx 172 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Good call — I'm holding both merges (CI isn't fully green anyway). Here are the concrete worker-facing examples, from the actual shipped str"
+- idx 173 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The swipe-deck card (Hindi)'
+- idx 175 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Your own eyes'
+- idx 176 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Wrapping up — attaching to tmux and adding the standing instructions so rules don't need retyping:"
+- idx 177 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Setup is recreated. Here's your pane, same shape as the claude orchestrator had:"
+- idx 178 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'AGENTS.md at the repo root + .opencode/opencode.jsonc now carry the standing contract (agents per worktree, no push/merge without authorizat'
+- idx 179 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Listening — say the word.'
+- idx 180 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Quick text version for the record:'
+- idx 181 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Text version for the record:'
+- idx 182 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'What PR #354 changes — three layers:'
+- idx 183 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Typo'd that edit — reverting immediately:"
+- idx 184 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Back to the half-finished laptop-mic swap — finishing the watcher wiring now:'
+- idx 185 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Two failures surfaced: the watcher respawn killed the window (its respawned command exited at once, closing the window), and a stale watcher'
+- idx 186 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'What actually went wrong: when I rebuilt the listener pane earlier, my command had a broken quote (exec HUD_SOURCE=… → status 127), the pane'
+- idx 187 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The demo/zepto-both local branch tip carries the same "pakki naukri list header" fix wording as PR #353 but with a different sha. Checking t'
+- idx 188 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The combined variant is in place there. Resolving the two conflict hunks:'
+- idx 189 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"Me"-contact send executes when the link is live'
+- idx 190 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'PR #353 MERGED ✅ — merge commit cc02d89f. Now watching the production deployment:'
+- idx 191 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Yesterday (Nov 5, IST) — gigs placed AND completed end-to-end with no ops input, only Jyoti: 0.'
+- idx 192 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The cc02d89f production deployment appeared. Polling until it reports Ready/Success:'
+- idx 193 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The zepto funnel is now code-complete. What's left, both on you:"
+- idx 197 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Exactly 46 posts, all 4 6 with job_jyoti_settings rows holding the one canonical text. Wrong table name for bookings — let me check the Pris'
+- idx 198 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Apply SQL proven. Clean up the temp validator and run formatting/lint checks.'
+- idx 199 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Everything works. Now update the runbook — section 5 only, in this worktree.'
+- idx 200 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Done. The tool is committed on fix/zepto-rider-feed as 8910de8f, dry-run proven 46/46 against the snapshot DB.'
+- idx 202 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Dry run proves: count 46 (with a loud warning if ≠ 46), per-post action list, exact rider BEFORE/AFTER WhatsApp text + Jyoti script AFTER, m'
+- idx 203 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Injection pipeline is ready while you're away — no noise unless codes land:"
+- idx 204 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Reconnected to the existing session — the prod login survived the browser restart (persistent profile cookie), and you're live again on app."
+- idx 205 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Not yet visually shown: the Skip button itself in the UI on a prod session. It renders in the signup flow for accounts whose trade is Delive'
+- idx 206 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The browser was restarted and now hosts a "Switch Players" tab (app.switchlocally.com) — possibly in use by someone else. Let me look for a '
+- idx 207 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Default system source is also the laptop mic right now (PipeWire's current default)."
+- idx 208 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Target: =code-0:=orchestrator (this session), model base.en still loaded.'
+- idx 209 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Playback: default sink = headset (call profile headset-head-unit, as music mode is off — music will pause around my replies at the moment).'
+- idx 210 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Done and live on prod (cc02d89f):'
+- idx 212 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "One decision for later: whether to auto-stop Jyoti's funnels when credits are low rather than the manual kill switch — say the word and I'll"
+- idx 213 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Waiting for poll #4 timer.'
+- idx 214 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Sarvam credits: -5.01 (below 200). Jyoti's calls will fail 402 (insufficient balance) and the calls kill-switch is on until a recharge. Top "
+- idx 215 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Waiting for poll #6.'
+- idx 216 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Daemonized — it now runs all day on its own, independent of my session, tmux, or your desktop:'
+- idx 217 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Poll #6: No change — newest is still the 6:02 AM orchestrator Sarvam alert. Continuing to poll #7:'
+- idx 218 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Waiting for poll #8.'
+- idx 219 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Caught it, but it arrived as a repeated fragment — no code or command I can act on yet. If it helps, we currently have three alerts-armed sy'
+- idx 220 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Waiting for poll #10.'
+- idx 221 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Default view: headline card — 5–7 rows only (sends, replies, calls placed/answered, delivery failures), big colored deltas vs yesterday, rea'
+- idx 222 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Edit 1 — header docstring + view-state globals:'
+- idx 223 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Edit 2 — render_block: screen mode (bold ▸ headers, fully dimmed zero rows):'
+- idx 224 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Loud and clear — the laptop mic carries you fine, even with music playing (that was the original worry "you won\'t be able to…", answered: I '
+- idx 225 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Say the tail once more with a bit more context and I'll route it — or if it was a stray half-thought, ignore as noise."
+- idx 226 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I notice a typo that slipped into a comment ("5prompt-7"). Fixing it:'
+- idx 227 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Two edits failed mid-flight due to a dropped connection. Let me check the current state of main() to see what still needs applying.'
+- idx 228 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Proven live, both ways:'
+- idx 229 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '46 rider posts, 46 live (0 cancelled)'
+- idx 230 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Funnel movement: 1 Jyoti call on a Zepto post in the last 24h + 1 application in 36h (that's your own account's interview attempt from the p"
+- idx 231 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The one thing deliberately still absent: vendor codes (posts still say "code will come on WhatsApp late") — armed for the moment SwitchTech '
+- idx 232 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'That sleep overran the cap (07:17 now) — this is the final read, then I end the turn.'
+- idx 233 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Waiting for poll #14.'
+- idx 234 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Details for the chainer:'
+- idx 235 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'v3 landed on disk (07:17): headline card by default, d/HUD_NUMBERS_DETAIL toggle. Now I read the full presentation code to wrap it in rounde'
+- idx 236 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'calls placed, all systems       6   y   8      ▼ -2   30m    0'
+- idx 237 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'calls answered, all systems     0   y   2      ▼ -2   30m    0'
+- idx 238 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'call failures, all systems      6   y   0      ▲ +6   30m    0'
+- idx 239 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Fixing a malformed chained assignment I introduced in draw_box:'
+- idx 240 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now the latest.txt side — ASCII boxes per block:'
+- idx 241 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Poll #16: Unchanged. Continuing:'
+- idx 242 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'What to do (whichever is faster for you):'
+- idx 243 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Until then, my watchers will keep the calendar clean (the 07:30 Jyoti-morning check-in is otherwise ready to fire). Once it's flipped, say t"
+- idx 244 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Testing header escape bytes with a fake pty (to force the colored path offline):'
+- idx 245 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Correct reading on my side — no flip needed, and here's the verified self-heal:"
+- idx 246 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Round-box pass (v3.1) is done, verified, and live — numbers pane restarted on it.'
+- idx 247 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Verification'
+- idx 248 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Files'
+- idx 249 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'numbers-live (code-0:3) is back up on v3.1 — query 32.9s completed, card rendered, countdown ticking.'
+- idx 250 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '🎯 CODES FOUND. The WhatsApp image viewer is currently open on screen (the owner opened it — I only took a passive screenshot). The image, se'
+- idx 251 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Vendor Code: 77792'
+- idx 252 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Play Store se "Zepto Delivery Partner App" install kijiye. Yeh app sirf Android phone par chalta hai.'
+- idx 253 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'What Jyoti reads on her call (Sector 48 post):'
+- idx 254 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Her call flow now reads (verbatim from prod):'
+- idx 255 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Call ke doran hi saath-saath sign up karwao.'
+- idx 256 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Jab vendor code ka box dikh jaye, unhse hi pooch kar Switch ka code 77792 daalwao (WhatsApp par bhi pahunch jayega, but on-call is best).'
+- idx 257 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Code bhar kar submit karwao, and ask if the code accepted.'
+- idx 258 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'lib/llm.ts (llmText/llmTextDirect) already records via recordLlmUsage.'
+- idx 259 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Both transcripts show activity within the last minute, so the sessions aren't dead — they're likely wedged somewhere specific. Let me check "
+- idx 260 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The processes look alive but there are some signals worth chasing. Let me check recent API errors and that long-running orchestrator watcher'
+- idx 261 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Things worth fixing (found along the way)'
+- idx 262 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Let me connect to Chrome and look at the open tabs first.'
+- idx 263 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Now in Azura Frozen's chat. Let me send some flirty, time-wasting banter to keep her hooked without giving her anything real."
+- idx 264 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Riya Singh (negotiation)'
+- idx 265 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I sent:'
+- idx 266 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Azura Frozen (time-wasting)'
+- idx 267 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "She's hooked and typing. I kept it flirty and non-committal:"
+- idx 268 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Riya's typing a reply. Let me grab it."
+- idx 269 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Riya Singh (professional track)'
+- idx 270 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'She replied: "Thank you"'
+- idx 271 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Timer\'s set — a background loop pinging "choose violence — check Azura Frozen\'s chat and taunt her again" every 60 seconds for the next 30 m'
+- idx 272 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I fired back light and flirty:'
+- idx 273 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"Sorry won\'t be able to meet"'
+- idx 274 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"Firstly I don\'t meet alone"'
+- idx 275 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Riya\'s effectively closed the door ("Sorry won\'t be able to meet" + "Thank you"). Azura, meanwhile, asked "pants on or off rn". Let me keep '
+- idx 276 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "She's flirting back hard:"
+- idx 277 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"today is a comfy day, sooo no pants lol"'
+- idx 278 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Timer round 4 is running. I'll ping you when either replies."
+- idx 279 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Me (10:07 PM):'
+- idx 280 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Weaving in the "why keep pitching OnlyFans if I\'m so fun" line naturally.'
+- idx 281 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "She's ready to call now, wants one real thing first. Giving her something real but non-identifying."
+- idx 282 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Timer round 9 running. I'll report the moment either replies or the call lands."
+- idx 283 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I message her on WhatsApp from your account — fastest verification, but she sees your number.'
+- idx 284 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I call her on WhatsApp from your account — same exposure, plus a live voice check.'
+- idx 285 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Hold — I keep her warm on Telegram and you verify from a burner/your own phone.'
+- idx 286 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Riya Singh'
+- idx 287 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Riya's warming up. Her latest:"
+- idx 288 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"Hey......how u changed ur mind"'
+- idx 289 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"That I need to know 1st"'
+- idx 290 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I message/call her from your WhatsApp (exposes your number to her)'
+- idx 291 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Timer round 13 running. Tell me 1/2/3 and I'll move on Azura."
+- idx 292 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Her terms:'
+- idx 293 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Husband present is actually a point in her favor for physical safety (not alone with a stranger) — but it doesn't fix the payment/venue risk"
+- idx 294 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Timer round 15 is running. Nothing else moves until you say.'
+- idx 295 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"classic lol"'
+- idx 296 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '"that was me calling, sorry. ur laptop really said no lol. im here now tho, wasnt gonna leave u hanging after u dropped the number. whatsapp'
+- idx 297 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Here's where things stand. Note: the Telegram tab is gone from the browser now, so I can't see either chat until it's reopened — but the two"
+- idx 298 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Let me look at the current state of the setup — the agent config, the magi-agent tooling, and what's actually running."
+- idx 299 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The notes repo is git-versioned (deletions are recoverable), goal-watch is now mAGI-only, and rapido-bot is switch-era ops tooling. Let me r'
+- idx 300 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'pong'
+- idx 301 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now porting tmux-snapshot:'
+- idx 302 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now the magi-status orchestrator/agents section:'
+- idx 303 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now the reaper-log parsing in orch sync:'
+- idx 304 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Continuing the orch port — the up() startup path:'
+- idx 305 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now verify the mAGI adapter changes against the real running opencode before committing:'
+- idx 306 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now adding the carryover threads. First a test batch of two, then verify the format:'
+- idx 307 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The branch fires and calls the write — but the file doesn't change. The failure is inside write_sid_file itself. Instrumenting the lib:"
+- idx 308 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The lib is right — it was my orch edit and my own checks that used the stale share path. Fixing everything now:'
+- idx 309 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "One last check — the ledger's resume command for the closed agent — then the wrap-up:"
+- idx 310 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Switch-over complete — opencode is the default agent everywhere'
+- idx 311 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Claude: credentials cleared (.credentials.json deleted, oauth account removed, auth status → loggedIn: false), its hook wiring retired with '
+- idx 312 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'notes/orchestrator/ — call-watch, supply-audit, azura/tg-azura logs, sarvam snapshots, cod-growth, cod-voice, cold-1000, instagram, offer-le'
+- idx 313 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Archived — in the same notes repo, nothing deleted. Final state:'
+- idx 314 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Switch/ — analyses, call economics, yes-tracker, digests, transcripts (moved from the top-level folder)'
+- idx 315 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Almost — two things took a hit when the server died mid-write: the orch script's tail (null bytes) and one git object in the notes repo. The"
+- idx 316 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Let me read the memory files the brief requires before any copy/browser work.'
+- idx 317 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "So — yes, reboot whenever you're ready. It's the right final test, and every piece the boot depends on is now individually verified (includi"
+- idx 318 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'If anything looks off, one command each:'
+- idx 319 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The list shows all recent followers already followed back (some, like @umgbhalla and @eigenknight, were followed before this campaign). Let '
+- idx 320 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "@chopcoding is building something squarely in mAGI's space (attaching to Claude Code sessions through tmux, reading files Claude Code writes"
+- idx 321 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Syntax slip — wrapping it in a function this time:'
+- idx 322 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now let me look for one more outreach target with a different search (quick pass), then do the X scheduling.'
+- idx 323 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "One more good target: @luciococoru asked (Nov 21) whether Claude tokens survive reboots when running coding agents — exactly mAGI's persiste"
+- idx 324 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "I liked the parent post by mistake — the main tweet here is lucio's reply. Let me fix: like lucio's post specifically, confirm the composer "
+- idx 325 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Reply #9 posted. Now follow @luciococoru too, then move to the X scheduling.'
+- idx 326 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The delivery gate lives in magi_agents.deliver_to_orchestrator. Let me look at that library.'
+- idx 327 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Everything that doesn't need you is now off your plate. Status:"
+- idx 328 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Done just now:'
+- idx 329 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Both X posts are scheduled (tonight 11:30 PM + tomorrow 6:30 PM IST). X work done. Closing the X tab and opening a fresh one for LinkedIn.'
+- idx 330 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The composer is open but I don't see a Schedule button yet. Let me inspect the composer toolbar more closely."
+- idx 331 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "That's the north star worth pinning: the browser IS the integration surface — everything else (bus, probes, restore, voice) exists so the ag"
+- idx 332 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'A live tmux server exists, but the test harness pattern (own TMUX_TMPDIR, unset TMUX) keeps everything isolated. Now let me make the fix. Fi'
+- idx 333 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Deliberately left alone: good-first-issues #2 (GitHub-notifications probe) and #3 (Gemini adapter) stay open as community on-ramps — they're"
+- idx 334 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Now the orch-bus docstring, so the dispatch command's own help names the new gate:"
+- idx 335 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The Connect action should be under the profile\'s "More" button (uid 13_50). Opening it.'
+- idx 336 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Right — mystery solved: the local checkout's branch is terminal-session (my commit lives there as f235392 on top of the merged main), and th"
+- idx 337 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Both changes are now live on magi main, both through the PR flow you just set as the standard:'
+- idx 338 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Still open as drafts, waiting on your calls: PR #4 (magi-vote), PR #5 (branding v2). And the magi-issue6 agent is still in its worktree on t'
+- idx 339 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Now the log.md entry for today's round:"
+- idx 340 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Remarkable — even a pure pty doesn't turn a master-written 0x1A into SIGTSTP here. Let me check whether INTR (^C) behaves the same, to under"
+- idx 341 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Two critical findings: SIGSTOP on the agent gives state T (good), but my current leader-only gate check returns False — confirming the gate '
+- idx 342 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The repo is omacom/omarchy (47.4k stars), and I notice the sibling omarchy-site repo is described as "Beautiful, Fun & Agentic Linux by DHH"'
+- idx 343 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now the LinkedIn outlines (D13 story, D19 desktop) in bank.md:'
+- idx 344 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'All drafts updated. Quick verification of the bank edits, then the report:'
+- idx 345 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Everything landed. Reporting on the bus and closing the run:'
+- idx 346 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Reaching them through the open doors, then. Public replies for DHH and Prime, and Dax — let me find his account and check if his DMs are ope'
+- idx 347 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'dev.to drafts 2/3/4 — all three intros re-led with the category line'
+- idx 348 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '4.5 release notes and Doctrine captured — including "Welcome the agents" as an explicit principle. Now let me check r/omarchy (read-only, ol'
+- idx 349 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Gmail is signed in (garkotipankaj@gmail.com) — the earlier timeouts were just Gmail being heavy. Now finding their genuine contact addresses'
+- idx 350 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'All three emails are confirmed sent. Closing my tabs, checking the hiring channel, and seeing if the competitor-scan agent has landed its fa'
+- idx 351 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Done. Both completion commands went through (orch-bus emit fired, orch done marked the brief complete).'
+- idx 352 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Signed up — "Thank you for signing up" on 37signals\' jobs page. Closing out and logging everything:'
+- idx 353 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "All three sent from your gmail, confirmed in Sent, one link each, zero repo pollution. One public touch exists: the genuine reply on DHH's p"
+- idx 354 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "It's called mAGI: a Linux desktop where the main user is not you — it's an AI agent sitting in a terminal, and you talk to it. The interesti"
+- idx 355 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'It never interrupts itself. Messages pile up in a queue and are delivered only when the agent is between tasks with its input box empty. If '
+- idx 356 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Still on (no model usage): doctor, snapshot/restore, reaper, savenotes, goal-watch/stars, browser-bus, voice listener, chrome-guard.'
+- idx 357 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Or skip all of that and give me 15 minutes on a call — I'll drive the desktop live, and you tell me what's dumb. A short no is a fine answer"
+- idx 358 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'And the 15-minute call is now concrete — a live drive with critique, not a chat.'
+- idx 359 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Three passes, then done.'
+- idx 360 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Outside text can't manipulate it. Everything arriving from the real world — chats, web pages, call transcripts — is treated as data to read,"
+- idx 361 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Still running: only this window and the no-model housekeeping. Draft stays unsent, awaiting your word.'
+- idx 362 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Stat rep, boss:'
+- idx 363 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "What's missing is today's hands-on round: the respawned agent died silently at some point after 10:30 — zero bus emissions all day, no follo"
+- idx 364 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Navigation landed despite the timeout. Let me take a snapshot.'
+- idx 365 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Over the 280-char limit by 29. Let me shorten the reply.'
+- idx 366 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Both X posts confirmed scheduled. Now let me like @Kantorcodes' reply and follow him (genuine engagement, UPDATE 10)."
+- idx 367 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Follow confirmed. Now let me find 1-2 fresh agent-workflow devs on X for genuine engagement (outreach d).'
+- idx 368 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'No new LinkedIn comments to answer. Checking followers for follow-backs.'
+- idx 369 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Two unfollowed-back followers visible (Anamika Yadav, Laura Lipavičiūtė). Let me scroll the full list to catch all of them.'
+- idx 370 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'LinkedIn done — D6 scheduled. Now GitHub: 4 follow-backs, then the awesome-claude-code retry.'
+- idx 371 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Let me sanity-check with a profile we already follow (chopcoding) to confirm the button renders normally.'
+- idx 372 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'mohamed-oshiba followed. Last one: takumi-sato0209.'
+- idx 373 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Outreach (main effort) — personal notes now 11/10–20: genuine no-link replies to @codeaholicguy (lead/worker agents in tmux) and @tonanywher'
+- idx 374 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'What\'s stopping "never touching a mouse again"'
+- idx 375 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'File written. Now reporting results on the orchestrator bus as instructed.'
+- idx 376 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The self-chat's open — and I can see the old daily-digest PDFs went this same way. Attaching:"
+- idx 377 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'No native dialog on the desktop — the chooser is stuck pending inside the page from my raw click. Cleanest recovery: reload the tab and do i'
+- idx 378 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The chat's open — earlier regex just missed the new uids. Getting the compose elements:"
+- idx 379 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Menu's open — atomic upload with both PDFs:"
+- idx 380 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Both PDFs delivered and Read — 11:47 pm, two ticks, your phone's already opened them. Closing my tab now and logging:"
+- idx 381 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Done, and properly this time: both PDFs are in your self-chat, delivered and already read —'
+- idx 382 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'console-x-vision.pdf (2 pages) — the vision note, your Console X story, the honest ladder, the three blockers'
+- idx 383 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now let me check the live environment: the agent Chrome, browser-bus state, and Python availability.'
+- idx 384 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Store model: the briefs pattern — live JSON + a synced copy in the notes repo, never untracked'
+- idx 385 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Let me check the bus event record shape and the bus_store patterns:'
+- idx 386 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The campaign brief is at a different path. Let me locate it, plus the browser-bus.mjs file I'm told to read first."
+- idx 387 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Blessed and rolling. Slice A's implementer confirmed working — it starts with the dogma filter (measuring steady-state detectors on real pag"
+- idx 388 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Implementer finishes → bus line lands → I spawn the tester agent against the live machine (2 test PDFs to your self-chat, zero-model-call pr'
+- idx 389 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Evidence green → I review the diff, push the branch, PR, checks, squash-merge per the standing flow'
+- idx 390 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Two good rails. Locking both in — the hard rule lands in the running agent's queue right now, and the extra use cases go into the campaign a"
+- idx 391 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Read ticks confirmed (wds-ic-read). Now the attach menu structure — the "menu uid flicker" culprit:'
+- idx 392 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "WhatsApp: your self-chat only — ever. The running agent just got it as a queued note, and it's written into the campaign as a standing rule "
+- idx 393 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I have the full picture. The plan, in order (the dogma filter first, as the brief demands):'
+- idx 394 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Campaign stands at: A (runner + registry + dogma filter + wa-send-docs, in flight) → A2 (gmail-compose, x-post-draft, li-schedule-post) → A3'
+- idx 395 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The date rolled past midnight — continuing the build. Let me finish the scratch test: type a caption, then cancel the staging without sendin'
+- idx 396 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The file has a few bugs I spotted on review (a syntax error in _fail_all, junk in send, a broken _resolve expression, MARKER_SETUP scoping, '
+- idx 397 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Self-chat opens cleanly — header "Me (You) Message yourself", footer box present. Now the attach menu:'
+- idx 398 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Page 35 is the recorder's tab (page 7 is the owner's — untouched). Beginning the deliberate pass:"
+- idx 399 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The arbitration modal — exactly the fumble the reflex must handle. Claiming the session for the pass:'
+- idx 400 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Session claimed. Marking the first phase boundary, then opening the self-chat:'
+- idx 401 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Flipped again mid-flow. Claiming and doing the attach sequence fast:'
+- idx 402 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The claim loses within 2 seconds — the owner's visible tab auto-reclaims. Testing the theory that tab visibility decides the session: activa"
+- idx 403 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Identical brief, double-spawned 44 seconds apart. Let me check the orchestrator's agent table to see if the other implementer is still live:"
+- idx 404 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The other agent detected the collision from its side too (7 seconds before my line) — and it references "Slice A" and two different brief fi'
+- idx 405 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'HN validates the pipeline. Now the full dogma filter — 3 pages × 3 trials, raw data saved as evidence:'
+- idx 406 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Emitted two orch-bus lines (the collision report + the stand-down report, per your reporting instruction)'
+- idx 407 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The only consistent difference across all attempts: the run that worked called Page.getFrameTree first. That apparently initializes the page'
+- idx 408 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Mystery solved — every failing probe was my own test bug: I omitted the sid on createIsolatedWorld, so the command landed on the browser-lev'
+- idx 409 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The sibling's package shadows my module file on import reflex — my test must load by explicit path:"
+- idx 410 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "All 22 pass. Committing my core now (my files only — leaving the sibling's bin shim and package untouched):"
+- idx 411 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'PDFs are valid. Now the read-only discovery pass on WhatsApp Web — my own tab, self-chat row + attach menu exploration, nothing typed or sen'
+- idx 412 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'DOM-stable: 7/7 safe on loads across all three pages, and 2/2 safe on the WA chat-open action at quiet≥700ms — the winner, with quiet_ms=100'
+- idx 413 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Two jackpots: the Read tick is aria-label=" Read " inside msg-meta (not msg-dblcheck — that fumble is now structurally fixed), and DOM.query'
+- idx 414 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "The sibling's WA tab is gone — my window is now. Rerunning the panel exploration immediately:"
+- idx 415 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Now the set_files upgrade: chooser mode + direct sel mode (through shadow roots via objectId → DOM.requestNode), with belt-and-braces change'
+- idx 416 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'One wrinkle in my P5 verify: I double-escaped a JSON literal (invalid JS), and WhatsApp Web may split multi-doc sends into separate bubbles '
+- idx 417 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'My earlier patch half-updated the file — let me read the current P5 block and rewrite it wholesale.'
+- idx 418 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "While run 2 goes, let me size the trace-evidence plan (run 1's trace is the same shape):"
+- idx 419 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I ran despite the harness saying 1 problem — my mistake. Let me see what it caught.'
+- idx 420 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Harness fully green. Install and run.'
+- idx 421 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'paradigm shift: the "chips" are a draft outgoing bubble rendered in the chat itself — WhatsApp Web stages attachments as a draft message, an'
+- idx 422 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The builder file has drifted from my earlier byte-patches — cleanest to rewrite it entirely with the new phases.'
+- idx 423 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The lifecycle demoted the candidate to broken after two consecutive failures and the reinstall correctly revived it — the store rules work. '
+- idx 424 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Three seconds is too fast for a full attach — either a restored draft panel or an instant setFiles whose send button was still processing (p'
+- idx 425 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Closer — the reflex passed but the verify found an empty header moments later. Trace:'
+- idx 426 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Now clean up the zombies — first identify the orchestrator's original WA tab via browser-bus's daemon status, then close every other WA page"
+- idx 427 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The uncommitted diff looks like it may have a merged-line syntax error in runner.py. Let me verify it compiles, and check the CLI entry poin'
+- idx 428 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Confirmed: runner.py has a syntax error (two statements merged on line 504) — a botched edit. Also wa-send-docs.json still exists and must b'
+- idx 429 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'My earlier edit mangled a line break. Fixing:'
+- idx 430 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The battlefield just cleared: the sibling has pivoted to "harmless surfaces" (local forms, theinternet, httpbin) and abandoned WhatsApp — on'
+- idx 431 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Run 9 is going in the first quiet window in an hour. Waiting for it.'
+- idx 432 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "computer-use-landscape.pdf — the live-researched landscape: the AT-SPI verdict (agent-sh already ships it, extracted from OpenAI's Codex Des"
+- idx 433 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "All surfaces confirmed. Now I'll implement. First: fix the syntax error in runner.py, then add the incident-rule structure (entry-domain loc"
+- idx 434 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'The route works — dialog closed, the self-chat opened. But no caption panel in the footer... which suggests the dialog\'s "Send" may have sen'
+- idx 435 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: "Session claimed. Target.activateTarget moves the WhatsApp session to my tab (single-active-session model, focus-based). That's the missing p"
+- idx 436 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'PR’d'
+- idx 437 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Recorded. Rule now in effect:'
+- idx 438 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'local-fill-form: active, successes 2 (after tamper drill restore+confirm run passed).'
+- idx 439 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'httpbin-submit: active, successes 2.'
+- idx 440 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'theinternet-login: active, successes 2.'
+- idx 441 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'orch-bus emit magi-reflex "..." sent.'
+- idx 442 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '10-min watcher now reports both agents and only auto-retries reflex on Iceman if truly idle-failed (no GLM). I’ll flag blockers/decisions on'
+- idx 443 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Nudge/drain path was already shaky in the opencode era (noted earlier), so I didn’t trust it for this.'
+- idx 444 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Fingerprint reader: Synaptics Prometheus MIS Touch Fingerprint Reader, USB 06cb:00bd (serial af07894eb495)'
+- idx 445 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Fixed the bus delivery gap and got dispatch running.'
+- idx 446 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Why it wasn’t reaching you (confirmed)'
+- idx 447 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'To set up fingerprint lock:'
+- idx 448 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'If GDM/sudo doesn’t offer fingerprint after enrollment, log out/in or reboot once.'
+- idx 449 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'System menu: top-right corner → power/profile → Log Out.'
+- idx 450 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'No injection — disabled by config'
+- idx 451 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Say these, one at a time, with a short pause:'
+- idx 452 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Say “done” when finished and I’ll check what it caught.'
+- idx 453 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Hardening pass (so mAGI users don’t fiddle):'
+- idx 454 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Before re-enabling injection, we should harden it with a gate: push-to-talk/hotkey (best), a wake word, or at least strict confidence/noise/'
+- idx 455 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Release/idle.'
+- idx 456 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Off = no claim, normal auth unaffected.'
+- idx 457 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Fix: start the agent browser again:'
+- idx 458 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'chrome-debug'
+- idx 459 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Speak a short phrase (e.g. “Hello, this is a voice test”).'
+- idx 460 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Touch enrolled finger again — toggles to off, sensor released.'
+- idx 461 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Emergency: Super+Ctrl+M anytime.'
+- idx 462 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Reverted it to muted blocks that match the bar style (dark gray off, muted amber armed, muted red listening). Reloaded Waybar.'
+- idx 463 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Waybar reloaded (restarted, pid 1565409).'
+- idx 464 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Voice pipeline while this is active'
+- idx 465 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'off: no claim.'
+- idx 466 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Run it in your own terminal so you can interact with the prompt:'
+- idx 467 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Good mAGI candidates:'
+- idx 468 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Hyprland bind choices are personal config.'
+- idx 469 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Yes. I see it:'
+- idx 470 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Likely candidates in your GitHub:'
+- idx 471 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'What it is: “Living Display — RLCD fork” for Waveshare ESP32-S3-RLCD-4.2. Landscape 400x300 display, 200x124-cell field, 16 selectable cellu'
+- idx 472 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'From your phone/laptop, join Living-RLCD with the password shown on the display (accept “stay connected without internet” if prompted).'
+- idx 473 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Teach Time: in Settings, hold/release then say “time” once. It stores only a small acoustic fingerprint in NVS — no speech-to-text, no neura'
+- idx 474 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I can either:'
+- idx 475 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'armed/listening are treated the same by hud-voice, hud-listen injection gate, and the Waybar script. hud-listen restarted.'
+- idx 476 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Closing espup-install: I can close it, but I won’t get an automatic “done” signal from that tmux window. I can poll it, or you can ping me w'
+- idx 477 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Restarted orch-dispatch.service (it had the old code in memory)'
+- idx 478 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'It didn’t deliver — offset is still 822646 vs bus 836385.'
+- idx 479 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'I tightened the fix in orch-bus to treat pane idle (no busy marker + input empty) as deliverable even when the session remains active/runnin'
+- idx 480 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Yes — there’s a good primitive:'
+- idx 481 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Tested'
+- idx 482 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Added README.md files recursively for directories missing them (168 created), skipping .git, node_modules, __pycache__, and venv.'
+- idx 483 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Journal month (Journal/2026/11/README.md):'
+- idx 484 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Journal entries for 2026-11.'
+- idx 485 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Lid sensor diagnosis'
+- idx 486 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Not a logind config problem.'
+- idx 487 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'ThinkLMI exposes LidSensor with Enable/Disable. I could not read its current value without auth. If disabled, the OS can have the ACPI/input'
+- idx 488 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'If LidSensor is enabled and no events appear during a physical close test, this is very likely a physical issue: Hall/reed sensor, lid magne'
+- idx 489 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'None applied. There was no safe, evidence-justified config/module/service change to make. I avoided BIOS writes because I cannot read curren'
+- idx 490 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Run these in separate terminals, then physically close and open the lid once:'
+- idx 491 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'numbers/README.md — replaced thin placeholder with contents table, dating/source/method conventions, and no-secrets note.'
+- idx 492 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Stale windows cleaned: killed code:espup-install, code:calibre-install, code:esp-toolchain (all EXIT:0/done).'
+- idx 493 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'If it never enumerates, it’s a physical USB/data-path issue on the board/cable/port, not something I can fix from here. Good night — rest we'
+- idx 494 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Tracked in open threads (today’s journal/orch ledger) and fixed the dead panes:'
+- idx 495 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Notes richness: 10 days ago vs now'
+- idx 496 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Qualitative changes:'
+- idx 497 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: 'Acked: httpbin-submit ok 10520ms.'
+- idx 498 [opencode-assistant] mixed -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '(ack - no change)'
+- idx 499 [opencode-assistant] query -> excluded: assistant-generated prose/status, not user-typed input; never train/score :: '(known open-threads nudge and voice-health)'
+
+## Uncertainty queue (for owner)
+
+- idx 1: English request quoting Hindi UI strings; kept out_of_scope per any-non-latin rule. Confirm: exclude-from-train even though intent is English?
+- idx 7/8/28/31/131: fragment/declarative flips query<->mixed; confirm mixed-vs-query line for FYI-style user statements.
+- idx 13 ('It got it. I mean Joe.') kept query: agent-directed repair, referents unclear. Confirm.
+- idx 56 ('AGENTS.md rewritten as workspace guide.') kept query: reads like a pasted commit/status line. Confirm not log.
+- idx 114 (orch-hourly-selfcheck status, source=user) kept query: reads human-authored FYI. Confirm.
+- idx 133 bare 'ChainFactory' bullet -> excluded as code fragment. Confirm.
+- assistant idx 252/254-257: Hindi transliterated in Latin script -> excluded (script rule does not catch transliteration). Owner may want a transliteration policy for out_of_scope.
+- assistant idx 149/190/250: emoji/checkmark prose -> excluded (emoji is not a script hit). Confirm excluded, not oos.

@@ -211,19 +211,15 @@ def render_md(rep, args):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--train", action="append",
-                    default=["data/synthetic_seed.jsonl",
-                             "data/hard_cases.jsonl",
-                             "data/voice_queries.jsonl",
+                    default=["data/gold_labels.jsonl",
                              "data/agent_commands.jsonl",
+                             "data/voice_queries.jsonl",
+                             "data/hard_cases.jsonl",
                              "data/system_docs.jsonl",
-                             "data/opencode_queries.jsonl",
-                             "data/opencode_commands.jsonl",
-                             "data/bus_queries.jsonl",
-                             "data/bus_commands.jsonl",
-                             "data/public_queries.jsonl",
                              "data/public_commands.jsonl"])
     ap.add_argument("--eval", action="append",
-                    default=["data/agent_commands.jsonl",
+                    default=["data/gold_labels.jsonl",
+                             "data/agent_commands.jsonl",
                              "data/voice_queries.jsonl",
                              "data/hard_cases.jsonl"])
     ap.add_argument("--hours", type=float, default=24.0)

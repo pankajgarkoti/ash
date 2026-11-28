@@ -192,7 +192,40 @@ the ranking question, so there is no exact GPU need to bus. If a full-corpus
 transformer run is ever ordered, that need will be bussed first and
 execution will WAIT.
 
-### Final reading (28 Nov, all runs complete)
+## Gold-merge retraining pool (28 Nov 2026) — SUPERSEDES the pool above
+
+**Agent-curated labels, not human ground truth.** Six shards relabeled 3,300
+lines (`data/gold_labels.jsonl`: query 260, mixed 358, command 172,
+out_of_scope 28, excluded 2,482; zero merge conflicts; full counts and the
+unresolved uncertainty queue in `data/gold-merge-review.md`).
+
+The mechanical `opencode_queries` / `bus_queries` / `public_queries` labels
+(retired — risks 1–5 above realized) are replaced by the gold set plus the
+CLEAN corpora only: `agent_commands`, `voice_queries` (English queries
+only), `hard_cases`, `system_docs`, `public_commands`. `excluded` and
+`out_of_scope` never train and never score. Pooled binary corpus: **128,008
+lines** (train 102,231 / eval 25,557, session-disjoint seed 7, 3,818 eval
+sessions). Per-source binary split: agent-claude cmd 39,633; agent-opencode
+cmd 2,714; public-tldr cmd 71,752; public-nl2bash cmd 10,445; system-docs
+cmd 2,403; adversarial cmd 153 / query 72; voice query 623 (604 original +
+19 gold); opencode-user query 170; orch-brief query 42; orch-bus query 1.
+
+Measured (seed 7): hybrid held-out 99.66%, FP 0.25%; command probe FP
+6/2000 = 0.30% (PASS); stress stream FP 435/119,629 = 0.36% (PASS); FN
+~52% on a thin query side (46 held-out / 217 stream queries — wide CIs);
+p99 latency 0.04 ms classical / ~5 ms tiny (gate holds). Bake-off on the same
+split (`data/bakeoff-report.md`): char-CNN 99.84% / FP 0.0 / probe 0.0,
+TF-IDF SVC 99.68% / FP 0.0024 / probe 0.003, all p99 < 50 ms — with the
+caveat that eval holds only ~46 queries vs ~25.5k commands, so standalone
+FP zeros need a query-richer eval (CNN FN is 89%). Reports:
+`data/stress-report.md`, `data/bakeoff-report.md`, `models/tinylm-v1.json`.
+The §Final-reading verdict flips on labels, not capacity: with the noise
+sources excluded, the same rules+NB+hybrid stack clears FP with headroom.
+Remaining work is label-side (owner double-pass + more query lines), not
+model-side. No paid spend used anywhere.
+
+Pre-gold final reading below — kept as the record of why the mechanical
+labels were retired:
 
 - Volume moved the ceiling but not the gates. Best standalone head (char-CNN)
   reaches 97.6% / 2.6% FP — a real gain over the small-pool era — yet FP

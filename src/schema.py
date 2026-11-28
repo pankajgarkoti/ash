@@ -1,7 +1,7 @@
 """JSONL data schema for router training data.
 
 Record: {"text","label","source","sigil","level_hint","annotator","notes"}
-  label: command | query | mixed | out_of_scope | null (null = unlabeled)
+  label: command | query | mixed | out_of_scope | excluded | null (null = unlabeled)
   source: synthetic | history | agent-opencode | agent-claude | voice | adversarial
   sigil: null | "?" | "!"
 
@@ -11,7 +11,7 @@ never count as false negatives in eval.
 """
 import json
 
-LABELS = ("command", "query", "mixed", "out_of_scope", None)
+LABELS = ("command", "query", "mixed", "out_of_scope", "excluded", None)
 SOURCES = ("synthetic", "history", "agent-opencode", "agent-claude",
            "voice", "adversarial", "system-docs",
            "opencode-user", "opencode-assistant", "opencode-tool",

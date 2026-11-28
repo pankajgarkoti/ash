@@ -1,130 +1,47 @@
 {
   "seed": 7,
-  "pool_n": 343496,
-  "train_n": 274591,
-  "eval_n": 68683,
-  "lowband_n": 2133,
+  "pool_n": 128008,
+  "train_n": 102231,
+  "eval_n": 25557,
+  "lowband_n": 179,
   "results": {
-    "bert": {
-      "model": "bert",
-      "eval": {
-        "n": 68683,
-        "accuracy": 0.9397,
-        "fp": 2194,
-        "fn": 1948,
-        "fp_rate": 0.0611,
-        "fn_rate": 0.0595
-      },
-      "lowband": {
-        "n": 2133,
-        "accuracy": 0.8392,
-        "fp": 36,
-        "fn": 307,
-        "fp_rate": 0.1071,
-        "fn_rate": 0.1708
-      },
-      "fp_probe": {
-        "n": 2000,
-        "accuracy": 0.937,
-        "fp": 126,
-        "fn": 0,
-        "fp_rate": 0.063,
-        "fn_rate": 0.0
-      },
-      "latency": {
-        "n": 2000,
-        "p50_ms": 1.929,
-        "p99_ms": 3.092,
-        "max_ms": 3.712
-      },
-      "train": {
-        "base": "prajjwal1/bert-tiny",
-        "license": "Apache-2.0",
-        "subsample": 8000,
-        "of_train": 274591,
-        "epochs": 2,
-        "batch": 32,
-        "device": "cpu",
-        "train_s": 54.3,
-        "saved": "models/bakeoff-bert-ft.pt"
-      }
-    },
-    "onnx8": {
-      "model": "onnx8",
-      "eval": {
-        "n": 68683,
-        "accuracy": 0.9392,
-        "fp": 2315,
-        "fn": 1863,
-        "fp_rate": 0.0644,
-        "fn_rate": 0.0569
-      },
-      "lowband": {
-        "n": 2133,
-        "accuracy": 0.8439,
-        "fp": 38,
-        "fn": 295,
-        "fp_rate": 0.1131,
-        "fn_rate": 0.1642
-      },
-      "fp_probe": {
-        "n": 2000,
-        "accuracy": 0.9345,
-        "fp": 131,
-        "fn": 0,
-        "fp_rate": 0.0655,
-        "fn_rate": 0.0
-      },
-      "latency": {
-        "n": 2000,
-        "p50_ms": 0.645,
-        "p99_ms": 1.691,
-        "max_ms": 4.441
-      },
-      "train": {
-        "base": "bakeoff bert-tiny",
-        "quant": "onnxruntime dynamic INT8",
-        "bytes": 4683885,
-        "fp32_bytes": 304060
-      }
-    },
     "hashLR": {
       "model": "hashLR",
       "eval": {
-        "n": 68683,
-        "accuracy": 0.934,
-        "fp": 1911,
-        "fn": 2625,
-        "fp_rate": 0.0532,
-        "fn_rate": 0.0801
+        "n": 25557,
+        "accuracy": 0.9908,
+        "fp": 230,
+        "fn": 5,
+        "fp_rate": 0.009,
+        "fn_rate": 0.1087
       },
       "lowband": {
-        "n": 2133,
-        "accuracy": 0.7056,
-        "fp": 116,
-        "fn": 512,
-        "fp_rate": 0.3452,
-        "fn_rate": 0.2849
+        "n": 179,
+        "accuracy": 0.8324,
+        "fp": 30,
+        "fn": 0,
+        "fp_rate": 0.1695,
+        "fn_rate": 0.0
       },
       "fp_probe": {
         "n": 2000,
-        "accuracy": 0.951,
-        "fp": 98,
+        "accuracy": 0.989,
+        "fp": 22,
         "fn": 0,
-        "fp_rate": 0.049,
+        "fp_rate": 0.011,
         "fn_rate": 0.0
       },
       "latency": {
         "n": 2000,
-        "p50_ms": 0.176,
-        "p99_ms": 0.624,
-        "max_ms": 1.152
+        "p50_ms": 0.201,
+        "p99_ms": 6.493,
+        "max_ms": 26.045
       },
       "train": {
-        "train_n": 274591,
-        "train_query": 144961,
-        "train_command": 129630,
-        "epochs": 2,
+        "train_n": 102231,
+        "train_query": 814,
+        "train_command": 101417,
+        "epochs": 5,
         "lr": 0.2,
         "hsize": 8192,
         "seed": 7
@@ -133,120 +50,203 @@
     "skl_lr": {
       "model": "skl_lr",
       "eval": {
-        "n": 68683,
-        "accuracy": 0.9247,
-        "fp": 1729,
-        "fn": 3441,
-        "fp_rate": 0.0481,
-        "fn_rate": 0.105
+        "n": 25557,
+        "accuracy": 0.9944,
+        "fp": 133,
+        "fn": 9,
+        "fp_rate": 0.0052,
+        "fn_rate": 0.1957
       },
       "lowband": {
-        "n": 2133,
-        "accuracy": 0.6423,
-        "fp": 11,
-        "fn": 752,
-        "fp_rate": 0.0327,
-        "fn_rate": 0.4185
+        "n": 179,
+        "accuracy": 1.0,
+        "fp": 0,
+        "fn": 0,
+        "fp_rate": 0.0,
+        "fn_rate": 0.0
       },
       "fp_probe": {
         "n": 2000,
-        "accuracy": 0.949,
-        "fp": 102,
+        "accuracy": 0.9925,
+        "fp": 15,
         "fn": 0,
-        "fp_rate": 0.051,
+        "fp_rate": 0.0075,
         "fn_rate": 0.0
       },
       "latency": {
         "n": 2000,
-        "p50_ms": 0.726,
-        "p99_ms": 1.022,
-        "max_ms": 1.245
+        "p50_ms": 0.898,
+        "p99_ms": 1.702,
+        "max_ms": 3.645
       },
       "train": {
         "vectorizer": "tfidf word1-2 60k",
-        "train_n": 274591,
+        "train_n": 102231,
         "clf": "LogisticRegression balanced C=1",
-        "bytes": 2853668
+        "bytes": 2892915
       }
     },
     "skl_svc": {
       "model": "skl_svc",
       "eval": {
-        "n": 68683,
-        "accuracy": 0.9311,
-        "fp": 1758,
-        "fn": 2974,
-        "fp_rate": 0.0489,
-        "fn_rate": 0.0908
+        "n": 25557,
+        "accuracy": 0.9968,
+        "fp": 62,
+        "fn": 19,
+        "fp_rate": 0.0024,
+        "fn_rate": 0.413
       },
       "lowband": {
-        "n": 2133,
-        "accuracy": 0.6957,
-        "fp": 12,
-        "fn": 637,
-        "fp_rate": 0.0357,
-        "fn_rate": 0.3545
+        "n": 179,
+        "accuracy": 0.9888,
+        "fp": 0,
+        "fn": 2,
+        "fp_rate": 0.0,
+        "fn_rate": 1.0
       },
       "fp_probe": {
         "n": 2000,
-        "accuracy": 0.953,
-        "fp": 94,
+        "accuracy": 0.997,
+        "fp": 6,
         "fn": 0,
-        "fp_rate": 0.047,
+        "fp_rate": 0.003,
         "fn_rate": 0.0
       },
       "latency": {
         "n": 2000,
-        "p50_ms": 0.648,
-        "p99_ms": 0.839,
-        "max_ms": 1.107
+        "p50_ms": 0.834,
+        "p99_ms": 1.621,
+        "max_ms": 3.049
       },
       "train": {
         "vectorizer": "tfidf word1-2 60k",
-        "train_n": 274591,
+        "train_n": 102231,
         "clf": "LinearSVC balanced C=0.5",
-        "bytes": 2853565
+        "bytes": 2892812
       }
     },
     "cnn": {
       "model": "cnn",
       "eval": {
-        "n": 68683,
-        "accuracy": 0.9756,
-        "fp": 924,
-        "fn": 750,
-        "fp_rate": 0.0257,
-        "fn_rate": 0.0229
+        "n": 25557,
+        "accuracy": 0.9984,
+        "fp": 0,
+        "fn": 41,
+        "fp_rate": 0.0,
+        "fn_rate": 0.8913
       },
       "lowband": {
-        "n": 2133,
-        "accuracy": 0.9414,
-        "fp": 14,
-        "fn": 111,
-        "fp_rate": 0.0417,
-        "fn_rate": 0.0618
+        "n": 179,
+        "accuracy": 0.9888,
+        "fp": 0,
+        "fn": 2,
+        "fp_rate": 0.0,
+        "fn_rate": 1.0
       },
       "fp_probe": {
         "n": 2000,
-        "accuracy": 0.9745,
-        "fp": 51,
+        "accuracy": 1.0,
+        "fp": 0,
         "fn": 0,
-        "fp_rate": 0.0255,
+        "fp_rate": 0.0,
         "fn_rate": 0.0
       },
       "latency": {
         "n": 2000,
-        "p50_ms": 0.28,
-        "p99_ms": 0.4,
-        "max_ms": 0.476
+        "p50_ms": 0.374,
+        "p99_ms": 0.543,
+        "max_ms": 0.63
       },
       "train": {
         "arch": "char-emb32 conv128x2 maxpool linear",
-        "train_n": 274591,
+        "train_n": 102231,
         "epochs": 2,
-        "train_s": 120.7,
+        "train_s": 76.1,
         "params": 105154,
         "bytes": 423941
+      }
+    },
+    "bert": {
+      "model": "bert",
+      "eval": {
+        "n": 25557,
+        "accuracy": 0.9933,
+        "fp": 169,
+        "fn": 2,
+        "fp_rate": 0.0066,
+        "fn_rate": 0.0435
+      },
+      "lowband": {
+        "n": 179,
+        "accuracy": 0.9553,
+        "fp": 8,
+        "fn": 0,
+        "fp_rate": 0.0452,
+        "fn_rate": 0.0
+      },
+      "fp_probe": {
+        "n": 2000,
+        "accuracy": 0.995,
+        "fp": 10,
+        "fn": 0,
+        "fp_rate": 0.005,
+        "fn_rate": 0.0
+      },
+      "latency": {
+        "n": 2000,
+        "p50_ms": 3.0,
+        "p99_ms": 6.802,
+        "max_ms": 16.365
+      },
+      "train": {
+        "base": "prajjwal1/bert-tiny",
+        "license": "Apache-2.0",
+        "subsample": 4814,
+        "of_train": 102231,
+        "epochs": 2,
+        "batch": 32,
+        "device": "cpu",
+        "train_s": 45.9,
+        "saved": "models/bakeoff-bert-ft.pt"
+      }
+    },
+    "onnx8": {
+      "model": "onnx8",
+      "eval": {
+        "n": 25557,
+        "accuracy": 0.9936,
+        "fp": 161,
+        "fn": 2,
+        "fp_rate": 0.0063,
+        "fn_rate": 0.0435
+      },
+      "lowband": {
+        "n": 179,
+        "accuracy": 0.9553,
+        "fp": 8,
+        "fn": 0,
+        "fp_rate": 0.0452,
+        "fn_rate": 0.0
+      },
+      "fp_probe": {
+        "n": 2000,
+        "accuracy": 0.995,
+        "fp": 10,
+        "fn": 0,
+        "fp_rate": 0.005,
+        "fn_rate": 0.0
+      },
+      "latency": {
+        "n": 2000,
+        "p50_ms": 1.142,
+        "p99_ms": 5.323,
+        "max_ms": 16.342
+      },
+      "train": {
+        "base": "bakeoff bert-tiny",
+        "quant": "onnxruntime dynamic INT8",
+        "bytes": 4683885,
+        "fp32_bytes": 304060
       }
     }
   },

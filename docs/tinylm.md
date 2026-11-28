@@ -198,7 +198,70 @@ second clause (FP missed on the expanded pool), but the miss is on
 mechanically-mined labels, so the prescribed next step is PLAN 1–2
 (hand-label ~2–5k lines) before re-claiming any gate — not a bigger model.
 
-## 9. Reproduce (expanded)
+## 10. Gold-merge retraining (28 Nov, agent-curated labels — NOT human ground truth)
+
+The six gold shards (3,300 lines → `data/gold_labels.jsonl`; 432 binary
+command/query; `data/gold-merge-review.md` for counts and the unresolved
+uncertainty queue) replaced the mechanical pool. Retraining pool
+(`src/tinylm.py::POOL_FILES`): gold set + CLEAN corpora only —
+`agent_commands`, `voice_queries` (English queries only), `hard_cases`,
+`system_docs`, `public_commands`. Mechanical `opencode_queries`,
+`bus_queries`, `public_queries` labels retired (their source text survives
+only as relabeled gold lines). Protocol unchanged: session/source-disjoint
+80/20 split, seed 7.
+
+Seed 7, 128,008-line pooled binary corpus (102,231 train / 25,557 eval;
+train 814 query / 101,417 command — the clean pool is command-heavy).
+`models/tinylm-v1.json` (163,944 bytes, 5 adaptive epochs).
+
+| Metric | Classical (rules+NB, retrained) | Tiny raw | Hybrid |
+|---|---|---|---|
+| Held-out acc (n=25,557) | 0.9953 | 0.9908 | **0.9966** |
+| Low-band acc (classical conf<0.95, n=179) | 0.6536 | 0.8324 | **0.8324** |
+| Held-out FP rate | 0.0037 (95) | 0.0090 (230) | **0.0025 (63)** |
+| Held-out FN rate | 0.5217 (24) | 0.1087 (5) | 0.5217 (24) |
+| Eval-side command probe FP (n=2000) | — | 0.0110 (22) | **0.0030 (6) — PASS** |
+| Latency p50 / p99 | 0.003 / 0.04 ms | 0.16 / ~5 ms | ~classical + tiny on slice |
+
+Stress campaign (simulated 24h @ 5000/h over the held-out side):
+120,000 lines (119,846 scored + 96 mixed), accuracy 0.9954, FP 435/119,629
+(0.36% — PASS), FN 114/217 (52.5%). FP mass: rare single-token tldr
+commands (`urxvt`, `buzzphrase`, `phpize`) the NB vocab misses. FN mass:
+brief-prose queries (`orch-brief`, `opencode-user` directives) the
+shell-shape rules keep in shell. Full report: `data/stress-report.md`.
+
+Bake-off, same split (128,008 pool / 102,231 train / 25,557 eval / 179
+low-band / 2,000-line probe; bert disclosed 4,814-line stratified subsample,
+2 epochs, CPU 46 s):
+`data/bakeoff-report.md` (+ `.json`).
+
+| model | eval acc | eval FP | eval FN | low acc | probe FP | p50/p99 ms |
+|---|---|---|---|---|---|---|
+| hashLR stdlib | 0.9908 | 0.0090 | 0.109 | 0.8324 | 0.011 | 0.20/6.5 |
+| sklearn TF-IDF LR | 0.9944 | 0.0052 | 0.196 | 1.0000 | 0.0075 | 0.90/1.7 |
+| sklearn TF-IDF SVC | 0.9968 | 0.0024 | 0.413 | 0.9888 | 0.0030 | 0.83/1.6 |
+| torch char-CNN (105k) | **0.9984** | **0.0000** | 0.891 | 0.9888 | **0.0000** | 0.37/0.54 |
+| bert-tiny ft 4.4M (CPU) | 0.9933 | 0.0066 | 0.044 | 0.9553 | 0.0050 | 3.0/6.8 |
+| bert-tiny dyn-INT8 (ort CPU) | 0.9936 | 0.0063 | 0.044 | 0.9553 | 0.0050 | 1.14/5.3 |
+
+Reading: every family clears p99 < 50 ms by 7–100x, and on clean labels the
+conservative heads (char-CNN, TF-IDF SVC) clear FP < 0.5% even standalone —
+but read that with the thin-query caveat below: the eval side holds ~46
+queries against ~25.5k commands, so a mostly-command classifier clears FP
+almost by construction (CNN's 89% FN is the tell). The ranking is still
+real (shape-vs-prose separation is genuinely learned), but the absolute FP
+zeros need a query-richer eval before anyone ships a standalone head. No
+paid GPU/cloud used; the full-corpus transformer run was again deliberately
+not ordered (subsample probe answers the ranking).
+
+Gates: FP < 0.5% holds on held-out (0.25%), probe (0.30%), and stress stream
+(0.36%); p99 < 50 ms holds everywhere (classical 0.04 ms, tiny ~5 ms).
+Honest caveats: (1) these are agent-curated labels, not human ground truth —
+the uncertainty queue in `data/gold-merge-review.md` is unresolved; (2) the
+query side of eval is thin (46 held-out queries, 217 in the stress stream),
+so the 52%-FN figure and the 83%-low-band figure have wide CIs; (3) tiny raw
+still never ships standalone (0.9–1.1% FP). Next step per PLAN 1–2 is an
+owner double-pass plus more query labels — not a bigger model.
 
 ```sh
 python3 src/ingest_prompts.py                  # opencode.db -> data/opencode_*.jsonl

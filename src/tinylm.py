@@ -161,17 +161,17 @@ def hybrid_route(classical, tiny, text: str,
     return dict(out, via=out["via"] + "+hybrid-keep")
 
 
-# All binary corpora (missing files are skipped, so partial checkouts work).
-POOL_FILES = ["data/synthetic_seed.jsonl",
-              "data/hard_cases.jsonl",
-              "data/voice_queries.jsonl",
+# Gold + CLEAN-corpora pool only (28 Nov gold-merge): agent-curated gold
+# labels plus command-clean corpora. The old mechanical opencode_queries,
+# bus_queries, public_queries labels are RETIRED (their source text survives
+# only as relabeled lines inside data/gold_labels.jsonl). `excluded` /
+# `out_of_scope` / `mixed` lines never train: load_english_binary keeps
+# command/query only, and voice contributes its English queries only.
+POOL_FILES = ["data/gold_labels.jsonl",
               "data/agent_commands.jsonl",
+              "data/voice_queries.jsonl",
+              "data/hard_cases.jsonl",
               "data/system_docs.jsonl",
-              "data/opencode_queries.jsonl",
-              "data/opencode_commands.jsonl",
-              "data/bus_queries.jsonl",
-              "data/bus_commands.jsonl",
-              "data/public_queries.jsonl",
               "data/public_commands.jsonl"]
 
 

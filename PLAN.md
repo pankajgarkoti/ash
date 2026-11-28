@@ -86,8 +86,8 @@ Training/eval setup (same for all three options):
 | 0. Scaffold (THIS commit) | repo, schema, redact, ingest (read-only history inventory), labeling guide, stdlib baseline + eval + bench on synthetic seed | 0.5 day | — |
 | 1. Labeling | label ~500-line real-history sample using `LABELING.md` levels; double-pass the ambiguous ~10% | 4–6 h active over 3–5 days | step 0 |
 | 2. Baseline + threshold tuning | train classical model on synthetic + labeled real lines; tune threshold for FP <0.5%; eval on held-out history | 1–2 days active | step 1 |
-| 3. Agent-driven stress campaign | EXPANDED 28 Nov (local sim): `src/stress.py` now pools ALL corpora (~344k binary lines: 42k agent + 2.4k system-docs + 72.7k opencode-mined + 4.3k bus/brief/task + 234k public SQuAD/tldr/nl2bash/Shakespeare + seed/hard/voice), session-disjoint 80/20 split (seed 7), trains on 274,591 lines, streams 120k over the 68,683-line held-out side. Report: `data/stress-report.md`. Result: accuracy 59.2%, FP 366/62,748 (0.58%, budget MISS), FN 84.8% — the corpus-vs-rules label disagreement (tool outputs, brief prose, declarative sentences labeled query) dominates; see `data/corpus-report.md`. Pre-expansion result (60-line seed train, disjoint eval): FP 5/105,428 (0.005%, PASS), FN 94.5% (Hindi OOV). 1–2 day real-typing sanity remains. | 1–2 days active + 1–2 days real sanity | step 2 |
-| 4. Harden or hybridize | EXPANDED 28 Nov: classical AND tiny retrained on the 274,591-line train side; `src/tinylm.py --benchmark` → `models/tinylm-v1.json`. Hybrid: 59.8% held-out / 70.8% low-band / probe FP 10/2000 = 0.50% (the budget line) / p99 ≈1 ms. Tiny raw: 93.4% standalone but 5.3% FP — never standalone. Full bake-off (`src/bakeoff.py` → `data/bakeoff-report.md`): stdlib hashLR, sklearn LR/SVC, torch char-CNN, fine-tuned bert-tiny (CPU, compute-capped 8k subsample, disclosed), ONNX INT8 — same split, per-line CPU latency, p99 < 50 ms gate for all. Outcome: volume did not clear the FP/FN gates; mechanical labels are the binding constraint, not capacity (all families converge on the same noisy band). No paid spend used. See `docs/tinylm.md`. Revisit only with human-labeled history (step 1–2) AND hybrid low-band <90% or FP missed on clean labels. | 3–5 days |
+| 3. Agent-driven stress campaign | EXPANDED 28 Nov (local sim): `src/stress.py` now pools the gold set + CLEAN corpora only (`data/gold_labels.jsonl`, `agent_commands`, `voice_queries`, `hard_cases`, `system_docs`, `public_commands` — 102,231 binary train lines, session-disjoint 80/20 split seed 7, 25,557-line held-out side, 3,818 sessions). Report: `data/stress-report.md`. Result: **accuracy 99.5%, FP 435/119,629 (0.36%, budget PASS)**, FN 114/217 (52.5% — query-side eval is thin, CIs wide). FP mass is rare single-token tldr commands the NB vocab misses; FN mass is brief-prose queries the shell-shape rules keep in shell; see `data/corpus-report.md`. The old mechanical pool (~344k lines, FP 0.58% MISS / FN 84.8%) is retired. Pre-expansion result (60-line seed train, disjoint eval): FP 5/105,428 (0.005%, PASS), FN 94.5% (Hindi OOV). 1–2 day real-typing sanity remains. | 1–2 days active + 1–2 days real sanity | step 2 |
+| 4. Harden or hybridize | GOLD-MERGE 28 Nov: classical AND tiny retrained on the 102,231-line gold+clean train side; `src/tinylm.py --benchmark` → `models/tinylm-v1.json` (163,944 bytes). Hybrid: **held-out 99.66% / low-band 83.2% (n=179) / probe FP 6/2000 = 0.30% (PASS)** / classical p99 0.04 ms, tiny p99 ~5 ms. Tiny raw: 99.08% standalone but 0.9% FP — never standalone. Full bake-off (`src/bakeoff.py` → `data/bakeoff-report.md`): stdlib hashLR, sklearn LR/SVC, torch char-CNN, fine-tuned bert-tiny (CPU, compute-capped 8k subsample, disclosed), ONNX INT8 — same split, per-line CPU latency, p99 < 50 ms gate for all. Caveat: query-side eval is thin (46 held-out queries — the clean pool is command-heavy), so FN/low-band CIs are wide; honest next step is more query labels, not a bigger model. No paid spend used. See `docs/tinylm.md`. Revisit only with human-labeled history (step 1–2) AND hybrid low-band <90% or FP missed on clean labels. | 3–5 days |
 | 5. Package v1 | versioned `models/router-v1.json`, eval report, latency report, rollback to shell-only (`L0`) | 1–2 days | step 4 |
 
 Total: **~2–4 days active work spread over 2–4 weeks elapsed** (shadow mode
@@ -95,19 +95,22 @@ dominates elapsed time). No step needs a GPU; the only GPU/cloud spend in the
 entire plan is the optional step-4 tiny-LM training sweep (a few dollars of
 spot GPU, or free-tier Colab/Kaggle), and even that artifact still infers on CPU.
 
-### Step 3 findings (28 Nov, `data/stress-report.md`, seed 7) — EXPANDED pool
+### Step 3 findings (28 Nov, `data/stress-report.md`, seed 7) — GOLD-MERGE pool
 
 Simulated 24h @ 5000 lines/h = 120,000 scored lines in wall-clock seconds,
-router trained on the 274,591-line session-disjoint train side (all corpora),
-eval on the 68,683-line held-out side: no session or text on both sides.
-FP 366/62,748 (0.58%) — budget MISSED by 0.08pp; FN 48,575/57,252 (84.8%),
-driven by mechanical labels the rules cannot reach (tool-output prose,
-brief/agent prose with flags/paths, declarative sentences labeled query —
-`data/corpus-report.md` risks 1–5). Calibration is flat outside vhigh.
-Pre-expansion (60-line seed train, disjoint-source eval): FP 5/105,428
-(0.005%, PASS), FN 94.5% (Hindi OOV). The expanded numbers supersede the old
-ones as the honest measurement; the old ones remain valid for the small-pool
-regime they measured.
+router trained on the 102,231-line gold+clean train side (gold set +
+`agent_commands`, `voice_queries`, `hard_cases`, `system_docs`,
+`public_commands`; mechanical `opencode/bus/public_queries` labels retired),
+eval on the 25,557-line held-out side (3,818 sessions): no session or text on
+both sides. FP 435/119,629 (0.36%) — budget PASSES; FN 114/217 (52.5%),
+concentrated in brief-prose queries the shell-shape rules keep in shell.
+FP mass is rare single-token tldr commands (`urxvt`, `buzzphrase`) the NB
+vocab misses. Calibration is sharp only at vhigh (0.998; lower bands
+0.40/0.64/0.72). Caveat: only ~217 queries in the scored stream — the clean
+pool is command-heavy, so FN CIs are wide. The pre-gold expanded numbers
+(59.2% / FP 0.58% MISS / FN 84.8% on ~344k mechanical labels) are superseded
+and kept only as a record of why mechanical labels were retired. 1–2 day
+real-typing sanity still required.
 
 ## 4. Patch set vs fork (plain version), and which to use
 

@@ -66,3 +66,23 @@ and from false-negative metrics. They are not model errors.
 - `source` ∈ {synthetic, history, agent-opencode, agent-claude, voice, adversarial, system-docs, opencode-user, opencode-assistant, opencode-tool, orch-bus, orch-brief, orch-task, public-shakespeare, public-squad, public-tldr, public-nl2bash, public-book}. `sigil` ∈ {null, "?", "!"}. Keep `text` redacted.
 - See `src/schema.py` for validation. `session` carries the origin id (opencode session_id, `bus:<source>`, `brief:<path>`, `agent:<name>:task|result`, tldr page, nl2bash shard, …) so splits stay disjoint by session/source.
 - Bulk-mined lines (`src/ingest_prompts.py`, `src/ingest_bus.py`, `src/fetch_public.py`) are labeled mechanically by `src/label_util.py` per the rules above; rule 1 (shell shape wins) is applied without prose exceptions. Mechanical labels are noisy (tool outputs, status prose, declaratives) — see `data/corpus-report.md` — and do not replace the human double-pass for v1 gates.
+
+## Gold set (28 Nov 2026, agent-curated — NOT human ground truth)
+
+Six agent shards relabeled 3,300 lines (`data/gold-{a..f}-labels.jsonl`,
+reviews in `data/gold-{a..f}-review.md`), merged to `data/gold_labels.jsonl`
+(dedupe key `(source, session, text)`; zero conflicts — shards were disjoint
+by construction, so that is expected, not a quality signal). Final: query
+260, mixed 358, command 172, out_of_scope 28, **excluded 2,482**.
+`data/gold-merge-review.md` holds per-source counts and the combined
+uncertainty queue — owner judgment calls the merge did not resolve.
+
+What changed vs mechanical labels: assistant narration, tool output, sweeper
+logs, brief doc text, and stage dialogue filed as query by file-level
+defaults collapsed to `excluded` (never trains, never scores). The 260 kept
+queries are lines a human could plausibly type at a prompt. The retraining
+pool is this gold set plus the CLEAN corpora only (`agent_commands`,
+`voice_queries` English-query-only, `hard_cases`, `system_docs`,
+`public_commands`); the old mechanical `opencode_queries` / `bus_queries` /
+`public_queries` labels are retired. Until an owner double-pass lands, treat
+every gate number as provisional on agent-curated labels.

@@ -37,7 +37,17 @@ Retrained on the 3,300-line gold set plus clean corpora (128k lines, disjoint se
 - All six model families clear latency. On this command-heavy eval, char-CNN and TF-IDF SVC also clear standalone FP, but with 89% and 41% false negatives; a mostly-command classifier looks good by construction. The hybrid remains the right choice.
 - 46 tests before the merge; the merge commit re-ran the gates and the ONNX artifacts are committed.
 
-The honest caveats are in `data/gold-merge-review.md` and `docs/tinylm.md`: these labels are agent-curated, not human ground truth; the uncertainty queue is unresolved; and the eval query side is thin (46 held-out queries, 217 in the stress stream). The next step is my double-pass and more query labels — not a bigger model. `PLAN.md` has the chronology, `LABELING.md` has the rules, and `docs/tinylm.md` has the full model comparison.
+Then I fixed the eval. `src/eval_v2.py` built a balanced, session-disjoint set: 2,000 query / 2,567 command, plus a 2,264-command probe. It also exposed how thin the honest query pool is — only 69 held-out real queries, so 1,931 of the 2,000 queries are SQuAD fill. I report both the full balanced numbers and the honest 69-query slice.
+
+On the balanced eval, the picture changed:
+
+- Hybrid FP still holds (**0.08%**, probe **0.22%**), and low-band is perfect on the tiny low-band slice — but query recall collapses: **97.6% FN** overall, **60.9% FN** on the honest slice. The hybrid is effectively a shell with a `?` escape hatch.
+- The tiny head alone gets **90.3% query recall** but FP **0.74%** — over the 0.5% budget.
+- BERT/ONNX reach **99.6% accuracy** with ~5 ms p99, but FP **0.51–0.55%** — borderline over budget.
+- TF-IDF SVC is the only standalone head that clears FP on both eval and probe (0.16%/0.13%), with 16.9% FN.
+- The earlier char-CNN "zero FP" was vacuous: with a real query side it predicts query 0% of the time (FN 100%).
+
+So I am **not calling the router finished**. The FP budget is satisfied structurally, but the thing the router is supposed to do — find natural-language queries — is not. The binding failure is now query recall, and the cause is the same as before: not enough honest query labels. The next step is my double-pass over the uncertainty queue and many more real query lines, not a bigger model. All numbers and provenance are in `data/eval-v2-report.md`; `docs/tinylm.md` has the full comparison.
 
 ## Try it
 

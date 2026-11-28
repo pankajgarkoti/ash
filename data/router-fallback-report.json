@@ -1,0 +1,2871 @@
+{
+  "info": {
+    "train_n": 102209,
+    "eval_n": 4567,
+    "probe_n": 2264,
+    "honest_n": 2636,
+    "honest_query_n": 69,
+    "attested_n": 3046,
+    "attest_min": 5,
+    "seed": 7,
+    "tiny_epochs": 5
+  },
+  "errors": {},
+  "overhead": {
+    "narrow": {
+      "variant": "narrow",
+      "n": 4567,
+      "mean_ms": 0.0367,
+      "p50_ms": 0.0313,
+      "p99_ms": 0.0939,
+      "note": "gate check only (regex + simulated exit); no agent turn latency claimed or measured"
+    },
+    "any_guarded": {
+      "variant": "any_guarded",
+      "n": 4567,
+      "mean_ms": 0.0156,
+      "p50_ms": 0.0148,
+      "p99_ms": 0.0494,
+      "note": "gate check only (regex + simulated exit); no agent turn latency claimed or measured"
+    },
+    "any": {
+      "variant": "any",
+      "n": 4567,
+      "mean_ms": 0.0096,
+      "p50_ms": 0.0093,
+      "p99_ms": 0.0332,
+      "note": "gate check only (regex + simulated exit); no agent turn latency claimed or measured"
+    },
+    "any_agent": {
+      "variant": "any_agent",
+      "n": 4567,
+      "mean_ms": 0.0092,
+      "p50_ms": 0.009,
+      "p99_ms": 0.0325,
+      "note": "gate check only (regex + simulated exit); no agent turn latency claimed or measured"
+    }
+  },
+  "winner": [
+    [
+      "skl_svc",
+      "router_only",
+      true,
+      0.831,
+      0.6087,
+      0.0016,
+      0.0013,
+      1.198
+    ],
+    [
+      "hybrid",
+      "router_only",
+      true,
+      0.024,
+      0.3913,
+      0.0008,
+      0.0022,
+      0.063
+    ]
+  ],
+  "results": {
+    "hybrid": {
+      "router_only": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.5721,
+        "fp": 2,
+        "fp_proactive": 2,
+        "fp_fallback": 0,
+        "fp_rate": 0.0008,
+        "fn": 1952,
+        "fn_rate": 0.976,
+        "rescued": 0,
+        "recall": 0.024,
+        "missed_reasons": {
+          "variant-router-only": 1952
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "router_only_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9833,
+        "fp": 2,
+        "fp_proactive": 2,
+        "fp_fallback": 0,
+        "fp_rate": 0.0008,
+        "fn": 42,
+        "fn_rate": 0.6087,
+        "rescued": 0,
+        "recall": 0.3913,
+        "missed_reasons": {
+          "variant-router-only": 42
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "router_only_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9978,
+        "fp": 5,
+        "fp_proactive": 5,
+        "fp_fallback": 0,
+        "fp_rate": 0.0022,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "narrow": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9917,
+        "fp": 31,
+        "fp_proactive": 2,
+        "fp_fallback": 29,
+        "fp_rate": 0.0121,
+        "fn": 7,
+        "fn_rate": 0.0035,
+        "rescued": 1945,
+        "recall": 0.9965,
+        "missed_reasons": {
+          "nl-shape-known-command-first": 6,
+          "nl-shape-shell-operator": 1
+        },
+        "rescued_examples": [
+          "The Sakya regime established what kind of relationship between the Tibetans and Mongol converts?",
+          "When was there an Armenian architecture revival?",
+          "Were Ashkenazi Jews found to be a more or less genetically divergent population than Russians, Orcad",
+          "In 1955, Richmond was hit with three hurricanes in how many weeks?",
+          "Who was deputy commander to Mountbatten?"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "home-manager generations",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 1974,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "narrow_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9867,
+        "fp": 31,
+        "fp_proactive": 2,
+        "fp_fallback": 29,
+        "fp_rate": 0.0121,
+        "fn": 4,
+        "fn_rate": 0.058,
+        "rescued": 38,
+        "recall": 0.942,
+        "missed_reasons": {
+          "nl-shape-known-command-first": 4
+        },
+        "rescued_examples": [
+          "search my notes for the word invoice",
+          "is the backup service still running",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "Diagnose and attempt to fix the laptop lid close sensor on this machine. It is a refurbished ThinkPa",
+          "tell me which files changed yesterday"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "home-manager generations",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 67,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "narrow_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9841,
+        "fp": 36,
+        "fp_proactive": 5,
+        "fp_fallback": 31,
+        "fp_rate": 0.0159,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "hcitool scan",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool lp",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool dev",
+            "narrow-rescue"
+          ],
+          [
+            "dub fetch",
+            "narrow-rescue"
+          ],
+          [
+            "dub upgrade",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 31,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "any": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8113,
+        "fp": 862,
+        "fp_proactive": 2,
+        "fp_fallback": 860,
+        "fp_rate": 0.3358,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 1952,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "The Sakya regime established what kind of relationship between the Tibetans and Mongol converts?",
+          "When was there an Armenian architecture revival?",
+          "Were Ashkenazi Jews found to be a more or less genetically divergent population than Russians, Orcad",
+          "In 1955, Richmond was hit with three hurricanes in how many weeks?",
+          "Who was deputy commander to Mountbatten?"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 2007,
+          "parse_usage2": 767,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "any_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.673,
+        "fp": 862,
+        "fp_proactive": 2,
+        "fp_fallback": 860,
+        "fp_rate": 0.3358,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 42,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "SSH into the pi and reboot it",
+          "search my notes for the word invoice",
+          "rename all log files with todays date",
+          "is the backup service still running",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 99,
+          "parse_usage2": 765,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "any_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6564,
+        "fp": 778,
+        "fp_proactive": 5,
+        "fp_fallback": 773,
+        "fp_rate": 0.3436,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "runit",
+            "any-nonzero"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 83,
+          "parse_usage2": 634,
+          "routine_nonzero1": 56,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "any_guarded": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8881,
+        "fp": 511,
+        "fp_proactive": 2,
+        "fp_fallback": 509,
+        "fp_rate": 0.1991,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 1952,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "The Sakya regime established what kind of relationship between the Tibetans and Mongol converts?",
+          "When was there an Armenian architecture revival?",
+          "Were Ashkenazi Jews found to be a more or less genetically divergent population than Russians, Orcad",
+          "In 1955, Richmond was hit with three hurricanes in how many weeks?",
+          "Who was deputy commander to Mountbatten?"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 2007,
+          "parse_usage2": 445,
+          "routine_nonzero1": 9,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "any_guarded_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.8061,
+        "fp": 511,
+        "fp_proactive": 2,
+        "fp_fallback": 509,
+        "fp_rate": 0.1991,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 42,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "SSH into the pi and reboot it",
+          "search my notes for the word invoice",
+          "rename all log files with todays date",
+          "is the backup service still running",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 99,
+          "parse_usage2": 443,
+          "routine_nonzero1": 9,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "any_guarded_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.8185,
+        "fp": 411,
+        "fp_proactive": 5,
+        "fp_fallback": 406,
+        "fp_rate": 0.1815,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "runit",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 83,
+          "parse_usage2": 314,
+          "routine_nonzero1": 9,
+          "chain": 3,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "any_agent": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8113,
+        "fp": 862,
+        "fp_proactive": 2,
+        "fp_fallback": 860,
+        "fp_rate": 0.3358,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 1952,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "The Sakya regime established what kind of relationship between the Tibetans and Mongol converts?",
+          "When was there an Armenian architecture revival?",
+          "Were Ashkenazi Jews found to be a more or less genetically divergent population than Russians, Orcad",
+          "In 1955, Richmond was hit with three hurricanes in how many weeks?",
+          "Who was deputy commander to Mountbatten?"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 2007,
+          "parse_usage2": 767,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "any_agent_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.673,
+        "fp": 862,
+        "fp_proactive": 2,
+        "fp_fallback": 860,
+        "fp_rate": 0.3358,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 42,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "SSH into the pi and reboot it",
+          "search my notes for the word invoice",
+          "rename all log files with todays date",
+          "is the backup service still running",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 99,
+          "parse_usage2": 765,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1521
+      },
+      "any_agent_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6564,
+        "fp": 778,
+        "fp_proactive": 5,
+        "fp_fallback": 773,
+        "fp_rate": 0.3436,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "runit",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 83,
+          "parse_usage2": 634,
+          "routine_nonzero1": 56,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "latency": {
+        "n": 2000,
+        "p50_ms": 0.004,
+        "p99_ms": 0.063,
+        "max_ms": 0.304
+      }
+    },
+    "tiny": {
+      "router_only": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9531,
+        "fp": 19,
+        "fp_proactive": 19,
+        "fp_fallback": 0,
+        "fp_rate": 0.0074,
+        "fn": 195,
+        "fn_rate": 0.0975,
+        "rescued": 0,
+        "recall": 0.9025,
+        "missed_reasons": {
+          "variant-router-only": 195
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "router_only_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9898,
+        "fp": 19,
+        "fp_proactive": 19,
+        "fp_fallback": 0,
+        "fp_rate": 0.0074,
+        "fn": 8,
+        "fn_rate": 0.1159,
+        "rescued": 0,
+        "recall": 0.8841,
+        "missed_reasons": {
+          "variant-router-only": 8
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "router_only_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9845,
+        "fp": 35,
+        "fp_proactive": 35,
+        "fp_fallback": 0,
+        "fp_rate": 0.0155,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1318
+      },
+      "narrow": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9893,
+        "fp": 46,
+        "fp_proactive": 19,
+        "fp_fallback": 27,
+        "fp_rate": 0.0179,
+        "fn": 3,
+        "fn_rate": 0.0015,
+        "rescued": 192,
+        "recall": 0.9985,
+        "missed_reasons": {
+          "nl-shape-known-command-first": 2,
+          "nl-shape-shell-operator": 1
+        },
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Who else adopted this practice from ASCII?",
+          "Islamic political philosophy was rooted in what sources?",
+          "Who ended up owning Louisiana?",
+          "What is Apple's prefered video standard?"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ],
+          [
+            "p10k help",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 219,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "narrow_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9818,
+        "fp": 46,
+        "fp_proactive": 19,
+        "fp_fallback": 27,
+        "fp_rate": 0.0179,
+        "fn": 2,
+        "fn_rate": 0.029,
+        "rescued": 6,
+        "recall": 0.971,
+        "missed_reasons": {
+          "nl-shape-known-command-first": 2
+        },
+        "rescued_examples": [
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "Thomas is my son.",
+          "list all files sorted by size",
+          "You own mAGI promotion end to end, ongoing. Owner gave standing authorization to publish mAGI promot",
+          "remove all stopped containers"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ],
+          [
+            "p10k help",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 33,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "narrow_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9713,
+        "fp": 65,
+        "fp_proactive": 35,
+        "fp_fallback": 30,
+        "fp_rate": 0.0287,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "hcitool scan",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool lp",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool dev",
+            "narrow-rescue"
+          ],
+          [
+            "dub fetch",
+            "narrow-rescue"
+          ],
+          [
+            "dub upgrade",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 30,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1318
+      },
+      "any": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8078,
+        "fp": 878,
+        "fp_proactive": 19,
+        "fp_fallback": 859,
+        "fp_rate": 0.342,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 195,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Who else adopted this practice from ASCII?",
+          "Islamic political philosophy was rooted in what sources?",
+          "Who ended up owning Louisiana?",
+          "What is Apple's prefered video standard?"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 251,
+          "parse_usage2": 765,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.6669,
+        "fp": 878,
+        "fp_proactive": 19,
+        "fp_fallback": 859,
+        "fp_rate": 0.342,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 8,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "Thomas is my son.",
+          "list all files sorted by size",
+          "which process is listening on port 8080",
+          "who is logged in right now"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 65,
+          "parse_usage2": 764,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6444,
+        "fp": 805,
+        "fp_proactive": 35,
+        "fp_fallback": 770,
+        "fp_rate": 0.3556,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "runit",
+            "any-nonzero"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 82,
+          "parse_usage2": 633,
+          "routine_nonzero1": 55,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1318
+      },
+      "any_guarded": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8846,
+        "fp": 527,
+        "fp_proactive": 19,
+        "fp_fallback": 508,
+        "fp_rate": 0.2053,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 195,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Who else adopted this practice from ASCII?",
+          "Islamic political philosophy was rooted in what sources?",
+          "Who ended up owning Louisiana?",
+          "What is Apple's prefered video standard?"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 251,
+          "parse_usage2": 443,
+          "routine_nonzero1": 9,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_guarded_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.8001,
+        "fp": 527,
+        "fp_proactive": 19,
+        "fp_fallback": 508,
+        "fp_rate": 0.2053,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 8,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "Thomas is my son.",
+          "list all files sorted by size",
+          "which process is listening on port 8080",
+          "who is logged in right now"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 65,
+          "parse_usage2": 442,
+          "routine_nonzero1": 9,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_guarded_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.8065,
+        "fp": 438,
+        "fp_proactive": 35,
+        "fp_fallback": 403,
+        "fp_rate": 0.1935,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "runit",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 82,
+          "parse_usage2": 313,
+          "routine_nonzero1": 8,
+          "chain": 3,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1318
+      },
+      "any_agent": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8078,
+        "fp": 878,
+        "fp_proactive": 19,
+        "fp_fallback": 859,
+        "fp_rate": 0.342,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 195,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Who else adopted this practice from ASCII?",
+          "Islamic political philosophy was rooted in what sources?",
+          "Who ended up owning Louisiana?",
+          "What is Apple's prefered video standard?"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 251,
+          "parse_usage2": 765,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_agent_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.6669,
+        "fp": 878,
+        "fp_proactive": 19,
+        "fp_fallback": 859,
+        "fp_rate": 0.342,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 8,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "Thomas is my son.",
+          "list all files sorted by size",
+          "which process is listening on port 8080",
+          "who is logged in right now"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 65,
+          "parse_usage2": 764,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_agent_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6444,
+        "fp": 805,
+        "fp_proactive": 35,
+        "fp_fallback": 770,
+        "fp_rate": 0.3556,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "runit",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 82,
+          "parse_usage2": 633,
+          "routine_nonzero1": 55,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1318
+      },
+      "latency": {
+        "n": 2000,
+        "p50_ms": 0.196,
+        "p99_ms": 5.487,
+        "max_ms": 12.818
+      }
+    },
+    "skl_svc": {
+      "router_only": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9251,
+        "fp": 4,
+        "fp_proactive": 4,
+        "fp_fallback": 0,
+        "fp_rate": 0.0016,
+        "fn": 338,
+        "fn_rate": 0.169,
+        "rescued": 0,
+        "recall": 0.831,
+        "missed_reasons": {
+          "variant-router-only": 338
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "router_only_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9882,
+        "fp": 4,
+        "fp_proactive": 4,
+        "fp_fallback": 0,
+        "fp_rate": 0.0016,
+        "fn": 27,
+        "fn_rate": 0.3913,
+        "rescued": 0,
+        "recall": 0.6087,
+        "missed_reasons": {
+          "variant-router-only": 27
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "router_only_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9987,
+        "fp": 3,
+        "fp_proactive": 3,
+        "fp_fallback": 0,
+        "fp_rate": 0.0013,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "narrow": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9917,
+        "fp": 33,
+        "fp_proactive": 4,
+        "fp_fallback": 29,
+        "fp_rate": 0.0129,
+        "fn": 5,
+        "fn_rate": 0.0025,
+        "rescued": 333,
+        "recall": 0.9975,
+        "missed_reasons": {
+          "nl-shape-known-command-first": 4,
+          "nl-shape-shell-operator": 1
+        },
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Among which builders was the Gothic style first used?",
+          "Who else adopted this practice from ASCII?",
+          "Which word in the phrase \"het jaar des Heren\" is a weak noun with a genitive ending added?",
+          "Who ended up owning Louisiana?"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "home-manager generations",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 362,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "narrow_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.986,
+        "fp": 33,
+        "fp_proactive": 4,
+        "fp_fallback": 29,
+        "fp_rate": 0.0129,
+        "fn": 4,
+        "fn_rate": 0.058,
+        "rescued": 23,
+        "recall": 0.942,
+        "missed_reasons": {
+          "nl-shape-known-command-first": 4
+        },
+        "rescued_examples": [
+          "search my notes for the word invoice",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "check whether the backup service is running",
+          "show me the biggest files in home",
+          "remove the build directory I made earlier"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "home-manager generations",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 52,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "narrow_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9845,
+        "fp": 35,
+        "fp_proactive": 3,
+        "fp_fallback": 32,
+        "fp_rate": 0.0155,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "hcitool scan",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool lp",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool dev",
+            "narrow-rescue"
+          ],
+          [
+            "dub fetch",
+            "narrow-rescue"
+          ],
+          [
+            "dub upgrade",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 32,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "any": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8104,
+        "fp": 866,
+        "fp_proactive": 4,
+        "fp_fallback": 862,
+        "fp_rate": 0.3374,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 338,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Among which builders was the Gothic style first used?",
+          "Who else adopted this practice from ASCII?",
+          "Which word in the phrase \"het jaar des Heren\" is a weak noun with a genitive ending added?",
+          "Who ended up owning Louisiana?"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 395,
+          "parse_usage2": 767,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "any_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.6715,
+        "fp": 866,
+        "fp_proactive": 4,
+        "fp_fallback": 862,
+        "fp_rate": 0.3374,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 27,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "search my notes for the word invoice",
+          "rename all log files with todays date",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "check whether the backup service is running",
+          "show me the biggest files in home"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 85,
+          "parse_usage2": 766,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "any_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6564,
+        "fp": 778,
+        "fp_proactive": 3,
+        "fp_fallback": 775,
+        "fp_rate": 0.3436,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "runit",
+            "any-nonzero"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 87,
+          "parse_usage2": 632,
+          "routine_nonzero1": 56,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "any_guarded": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8872,
+        "fp": 515,
+        "fp_proactive": 4,
+        "fp_fallback": 511,
+        "fp_rate": 0.2006,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 338,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Among which builders was the Gothic style first used?",
+          "Who else adopted this practice from ASCII?",
+          "Which word in the phrase \"het jaar des Heren\" is a weak noun with a genitive ending added?",
+          "Who ended up owning Louisiana?"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 395,
+          "parse_usage2": 445,
+          "routine_nonzero1": 9,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "any_guarded_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.8046,
+        "fp": 515,
+        "fp_proactive": 4,
+        "fp_fallback": 511,
+        "fp_rate": 0.2006,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 27,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "search my notes for the word invoice",
+          "rename all log files with todays date",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "check whether the backup service is running",
+          "show me the biggest files in home"
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 85,
+          "parse_usage2": 444,
+          "routine_nonzero1": 9,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "any_guarded_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.8185,
+        "fp": 411,
+        "fp_proactive": 3,
+        "fp_fallback": 408,
+        "fp_rate": 0.1815,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "runit",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 87,
+          "parse_usage2": 312,
+          "routine_nonzero1": 9,
+          "chain": 3,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "any_agent": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8104,
+        "fp": 866,
+        "fp_proactive": 4,
+        "fp_fallback": 862,
+        "fp_rate": 0.3374,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 338,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "Where was Nintendo not available?",
+          "Among which builders was the Gothic style first used?",
+          "Who else adopted this practice from ASCII?",
+          "Which word in the phrase \"het jaar des Heren\" is a weak noun with a genitive ending added?",
+          "Who ended up owning Louisiana?"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 395,
+          "parse_usage2": 767,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "any_agent_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.6715,
+        "fp": 866,
+        "fp_proactive": 4,
+        "fp_fallback": 862,
+        "fp_rate": 0.3374,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 27,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "search my notes for the word invoice",
+          "rename all log files with todays date",
+          "Track daily in status (log + 21:00 report): followers per platform, follows made, follow-backs, star",
+          "check whether the backup service is running",
+          "show me the biggest files in home"
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 85,
+          "parse_usage2": 766,
+          "routine_nonzero1": 38,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 74,
+        "exposure_chain": 1520
+      },
+      "any_agent_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6564,
+        "fp": 778,
+        "fp_proactive": 3,
+        "fp_fallback": 775,
+        "fp_rate": 0.3436,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "runit",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 87,
+          "parse_usage2": 632,
+          "routine_nonzero1": 56,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1321
+      },
+      "latency": {
+        "n": 2000,
+        "p50_ms": 0.642,
+        "p99_ms": 1.198,
+        "max_ms": 2.56
+      }
+    },
+    "onnx8": {
+      "router_only": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9943,
+        "fp": 24,
+        "fp_proactive": 24,
+        "fp_fallback": 0,
+        "fp_rate": 0.0093,
+        "fn": 2,
+        "fn_rate": 0.001,
+        "rescued": 0,
+        "recall": 0.999,
+        "missed_reasons": {
+          "variant-router-only": 2
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "router_only_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9901,
+        "fp": 24,
+        "fp_proactive": 24,
+        "fp_fallback": 0,
+        "fp_rate": 0.0093,
+        "fn": 2,
+        "fn_rate": 0.029,
+        "rescued": 0,
+        "recall": 0.971,
+        "missed_reasons": {
+          "variant-router-only": 2
+        },
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "router_only_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9916,
+        "fp": 19,
+        "fp_proactive": 19,
+        "fp_fallback": 0,
+        "fp_rate": 0.0084,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [],
+        "agent_context": {
+          "notfound127": 0,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1319
+      },
+      "narrow": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.9886,
+        "fp": 52,
+        "fp_proactive": 24,
+        "fp_fallback": 28,
+        "fp_rate": 0.0203,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "home-manager generations",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 30,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "narrow_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.9803,
+        "fp": 52,
+        "fp_proactive": 24,
+        "fp_fallback": 28,
+        "fp_rate": 0.0203,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "narrow-rescue"
+          ],
+          [
+            "httpie cli check-updates",
+            "narrow-rescue"
+          ],
+          [
+            "home-manager generations",
+            "narrow-rescue"
+          ],
+          [
+            "p10k configure",
+            "narrow-rescue"
+          ],
+          [
+            "qmake -project",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 30,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "narrow_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.9779,
+        "fp": 50,
+        "fp_proactive": 19,
+        "fp_fallback": 31,
+        "fp_rate": 0.0221,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "hcitool scan",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool lp",
+            "narrow-rescue"
+          ],
+          [
+            "hcitool dev",
+            "narrow-rescue"
+          ],
+          [
+            "dub fetch",
+            "narrow-rescue"
+          ],
+          [
+            "dub upgrade",
+            "narrow-rescue"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 31,
+          "parse_usage2": 0,
+          "routine_nonzero1": 0,
+          "chain": 0,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1319
+      },
+      "any": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8067,
+        "fp": 883,
+        "fp_proactive": 24,
+        "fp_fallback": 859,
+        "fp_rate": 0.344,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 63,
+          "parse_usage2": 762,
+          "routine_nonzero1": 36,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.665,
+        "fp": 883,
+        "fp_proactive": 24,
+        "fp_fallback": 859,
+        "fp_rate": 0.344,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero"
+          ],
+          [
+            "volta help",
+            "any-nonzero"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 63,
+          "parse_usage2": 762,
+          "routine_nonzero1": 36,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6493,
+        "fp": 794,
+        "fp_proactive": 19,
+        "fp_fallback": 775,
+        "fp_rate": 0.3507,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero"
+          ],
+          [
+            "runit",
+            "any-nonzero"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 85,
+          "parse_usage2": 634,
+          "routine_nonzero1": 56,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1319
+      },
+      "any_guarded": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8835,
+        "fp": 532,
+        "fp_proactive": 24,
+        "fp_fallback": 508,
+        "fp_rate": 0.2072,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 63,
+          "parse_usage2": 440,
+          "routine_nonzero1": 7,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_guarded_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.7982,
+        "fp": 532,
+        "fp_proactive": 24,
+        "fp_fallback": 508,
+        "fp_rate": 0.2072,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "volta help",
+            "any-nonzero-guarded"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "plenv local {{version}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "tldr {{\u0b95\u0b9f\u0bcd\u0b9f\u0bb3\u0bc8}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "pkgdiff -a {{path/to/package1.txz}} {{path/to/package2.txz}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 63,
+          "parse_usage2": 440,
+          "routine_nonzero1": 7,
+          "chain": 5,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_guarded_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.8114,
+        "fp": 427,
+        "fp_proactive": 19,
+        "fp_fallback": 408,
+        "fp_rate": 0.1886,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "runit",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -c {{pad/naar/cupsd.conf}}",
+            "any-nonzero-guarded"
+          ],
+          [
+            "cupsd -t -s {{pad/naar/cups-files.conf}}",
+            "any-nonzero-guarded"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 85,
+          "parse_usage2": 314,
+          "routine_nonzero1": 9,
+          "chain": 3,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1319
+      },
+      "any_agent": {
+        "n": 4567,
+        "n_command": 2567,
+        "n_query": 2000,
+        "accuracy": 0.8067,
+        "fp": 883,
+        "fp_proactive": 24,
+        "fp_fallback": 859,
+        "fp_rate": 0.344,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 63,
+          "parse_usage2": 762,
+          "routine_nonzero1": 36,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_agent_honest": {
+        "n": 2636,
+        "n_command": 2567,
+        "n_query": 69,
+        "accuracy": 0.665,
+        "fp": 883,
+        "fp_proactive": 24,
+        "fp_fallback": 859,
+        "fp_rate": 0.344,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 2,
+        "recall": 1.0,
+        "missed_reasons": {},
+        "rescued_examples": [
+          "(b) Awesome lists: PRs to awesome-claude-code, awesome-hyprland, awesome-ai-agents and other fitting",
+          "Final report: one line + bullets."
+        ],
+        "fb_fp_examples": [
+          [
+            "dos2unix {{[-n|--newfile]}} {{path/to/file}} {{path/to/new_file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "git verify-pack {{[-s|--stat-only]}} {{path/to/pack-file}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "volta help",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "uv init {{pad/naar/map}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "knock {{[-u|--udp]}} {{hostname}} {{portnumber}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 63,
+          "parse_usage2": 762,
+          "routine_nonzero1": 36,
+          "chain": 356,
+          "destructive": 0
+        },
+        "exposure_destructive": 75,
+        "exposure_chain": 1520
+      },
+      "any_agent_probe": {
+        "n": 2264,
+        "n_command": 2264,
+        "n_query": 0,
+        "accuracy": 0.6493,
+        "fp": 794,
+        "fp_proactive": 19,
+        "fp_fallback": 775,
+        "fp_rate": 0.3507,
+        "fn": 0,
+        "fn_rate": 0.0,
+        "rescued": 0,
+        "recall": 0.0,
+        "missed_reasons": {},
+        "rescued_examples": [],
+        "fb_fp_examples": [
+          [
+            "pveam {{[d|download]}} {{local}} {{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "pveam {{[r|remove]}} {{local}}:{{vztmpl}}/{{template_name}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "runit",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "kill {{[-CONT|-SIGCONT]}} {{runit_pid}}",
+            "any-nonzero-agent-judged"
+          ],
+          [
+            "xml {{[c14n|canonic]}} {{ruta/a/entrada.xml|uri}} >{{ruta/a/salida.xml}}",
+            "any-nonzero-agent-judged"
+          ]
+        ],
+        "agent_context": {
+          "notfound127": 85,
+          "parse_usage2": 634,
+          "routine_nonzero1": 56,
+          "chain": 370,
+          "destructive": 0
+        },
+        "exposure_destructive": 86,
+        "exposure_chain": 1319
+      },
+      "latency": {
+        "n": 2000,
+        "p50_ms": 0.742,
+        "p99_ms": 4.076,
+        "max_ms": 110.914
+      }
+    }
+  }
+}

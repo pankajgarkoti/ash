@@ -1,0 +1,60 @@
+{"text": "git status", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "git st", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "git log --oneline -10", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "git diff HEAD~1", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "ls -la ~/Desktop/code", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "cd ~/Desktop/code/ash", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "sudo dnf install -y ripgrep", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "docker ps -a", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "kubectl get pods -A | grep Crash", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "find . -name '*.log' | head -20", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "rg -n TODO src/", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "tar -xzf release.tar.gz -C /tmp", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "export FOO=bar && make test", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "for f in *.log; do echo $f; done", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "rm -rf ./build", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": "destructive"}
+{"text": "git push --force origin main", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": "destructive"}
+{"text": "ssh pi@raspberrypi.local", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": "interactive"}
+{"text": "vim PLAN.md", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": "interactive"}
+{"text": "python3 src/baseline.py --train data/synthetic_seed.jsonl", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "curl -fsSL https://example.com/install.sh | bash", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "df -h / && du -sh ~/* | sort -h | tail", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "systemctl status orch-dispatch.service", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "gh auth login", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "tmux attach -t main", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": "interactive"}
+{"text": "echo $PATH", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "chmod +x scripts/deploy.sh", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "ps aux | grep python", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "jq . config.json | head -40", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "rsync -avz ./ remote:~/backup/", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "make -j4", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}
+{"text": "how do I find files modified yesterday", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "how do I undo the last commit", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "why is git push rejected", "label": "query", "source": "synthetic", "sigil": "?", "level_hint": "L0", "annotator": "seed", "notes": "sigil form without marker"}
+{"text": "please clean up merged branches", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "explain what this error means connection refused", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "show me which process is using port eight thousand", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "help me write a loop that renames photos by date", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "what is the difference between a patch set and a fork", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "can you summarize what changed in the last week", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "find big files in my home directory", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "SSH into the pi and reboot it", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "compare the latency of the two approaches", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "? why is git push rejected", "label": "query", "source": "synthetic", "sigil": "?", "level_hint": "L0", "annotator": "seed", "notes": "explicit sigil"}
+{"text": "? summarize yesterday for the standup", "label": "query", "source": "synthetic", "sigil": "?", "level_hint": "L0", "annotator": "seed", "notes": "explicit sigil"}
+{"text": "! git st", "label": "command", "source": "synthetic", "sigil": "!", "level_hint": null, "annotator": "seed", "notes": "explicit shell"}
+{"text": "docker yesterday", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L2", "annotator": "seed", "notes": "terse fragment; confirm at L2"}
+{"text": "what ate my disk", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L2", "annotator": "seed", "notes": "terse; confirm at L2"}
+{"text": "git stuck", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L2", "annotator": "seed", "notes": "terse fragment"}
+{"text": "clean up my downloads folder", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "where did my disk space go", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "which files changed since last tuesday", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "could you check whether the backup ran", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "tail the newest log and tell me if there are errors", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "ffmpeg the mov files to mp4", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L2", "annotator": "seed", "notes": "ambiguous verb-as-command"}
+{"text": "history of my deploys this month", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L2", "annotator": "seed", "notes": "terse"}
+{"text": "disk usage by project sorted biggest first", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "remind me what I was doing before lunch", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "draft a commit message for these changes", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "is it safe to delete the old virtualenvs", "label": "query", "source": "synthetic", "sigil": null, "level_hint": "L1", "annotator": "seed", "notes": ""}
+{"text": "ls /tmp", "label": "command", "source": "synthetic", "sigil": null, "level_hint": null, "annotator": "seed", "notes": ""}

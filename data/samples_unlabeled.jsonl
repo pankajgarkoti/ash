@@ -1,0 +1,93 @@
+{"text": "ls", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd Desktop/", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd code/", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd Switch-app/", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo apt", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo dnf upgrade", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo dnf install google-chrome-stable", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "curl -fsSL https://claude.ai/install.sh | bash", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude auth login", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "clear", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "tm", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo dnf install gh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "gh auth", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "gh auth login", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "exec bash", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cls", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "htop", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "top", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "mkdir .config.setup.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "rm .config.setup.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "rm -r .config.setup.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "touch  .config.setup.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "nvim", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo dnf install pi", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "dnf search pi", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "dnf search \"pi agent\"", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd Switch-app", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo dnf upgrade alacritty", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "monitor bg", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/.local/share/hud-listen && systemd-inhibit --what=idle:sleep:handle-lid-switch --who=hud-listen --why=listening ./venv/bin/python listen.py", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "ping www.google.com", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd dotfiles/", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ..", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "git clone https://github.com/pankajgarkoti/notes", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "gh clone https://github.com/pankajgarkoti/notes", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd notes", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "nvim notes", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "opencode", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "curl -fsSL https://opencode.ai/v2/install | bash", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "oc", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude --[REDACTED] \"$(cat /[REDACTED].md)\"", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "lazyai", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd switch", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "git status", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude --[REDACTED] --resume [REDACTED].", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude --resume [REDACTED]", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/.local/share/hud-numbers && [REDACTED]/.env.all ./venv/bin/python numbers.py", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "tmux respawn-pane -k -t '=code-1:=orchestrator' -c ~/Desktop/code 'claude --[REDACTED] --resume [REDACTED]; exec bash'", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo bootc switch ghcr.io/pankajgarkoti/magi:latest", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude doctor", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude --resume", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "ping google.com", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ../switch", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ../code/switch", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "claude --[REDACTED] --resume [REDACTED]", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "l", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ../code", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "nvim /[REDACTED].txt a", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "alsa", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "alsaplay", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "which alsa-info.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "ed /usr/bin/alsa-info.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "vi /usr/bin/alsa-info.sh", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "chrome-debug", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "reboot", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd Downloads/", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "rm -rf *", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "fprintd-verify pankajgarkoti", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cat >> /[REDACTED].log", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "fwupdmgr get-bios-setting LidSensor", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "opencode -s [REDACTED]", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/Desktop/code/hmi-esp && . ~/export-esp.sh && git -C .[REDACTED].5.3 submodule update --init --recursive && ./scripts/build-firmware.sh && if [ -e /dev/ttyACM0 ]; then sh scripts/flash-rlcd.sh /dev/ttyACM0; else echo NO_DEVICE; fi; echo EXIT:$?", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/Desktop/code/hmi-esp && git -C .[REDACTED].5.3 submodule update --init --recursive 2>&1 | tail -5; . ~/export-esp.sh && ./scripts/build-firmware.sh 2>&1 | tail -20; echo EXIT:$?; if [ -e /dev/ttyACM0 ]; then sh scripts/flash-rlcd.sh /dev/ttyACM0; fi", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/Desktop/code/hmi-esp && git -C .[REDACTED].5.3 submodule update --init --recursive && . ~/export-esp.sh && ./scripts/build-firmware.sh && [ -e /dev/ttyACM0 ] && sh scripts/flash-rlcd.sh /dev/ttyACM0; echo EXIT:$?", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "rm -rf ~/Desktop/code/hmi-esp/.[REDACTED].5.3 && cd ~/Desktop/code/hmi-esp && . ~/export-esp.sh && ./scripts/build-firmware.sh && [ -e /dev/ttyACM0 ] && sh scripts/flash-rlcd.sh /dev/ttyACM0; echo EXIT:$?", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "which opencode", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo dnf upgrade opencode", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "opencode --upgrade", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "opencode upgrade", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "which uv", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/Desktop/code/hmi-esp && . ~/export-esp.sh && sudo sh scripts/flash-rlcd.sh /dev/ttyACM0", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "sudo env \"PATH=$PATH\" sh scripts/flash-rlcd.sh /dev/ttyACM0", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "cd ~/Desktop/code/hmi-esp && . ~/export-esp.sh && sudo env \"PATH=$PATH\" sh scripts/flash-rlcd.sh /dev/ttyACM0", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "/models", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "spark", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "Flash completed manually from the shell pane (hashes verified, hard reset done). Verify: /dev/ttyACM0 re-enumerates and the board boots into your new build (pinned clock toggle + top-bar time). Then run orch done hmi-display with the result. Do not re-flash.", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "opencode --auto -s [REDACTED]", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "opencode -s", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "GLM-5.3", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "Read /[REDACTED].md and do it end to end. Overleaf credentials are in the brief. Verify visible text unchanged, push cv.pdf, verify hosted URL, orch-bus emit cv-project-links \"result\".", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}
+{"text": "Read /[REDACTED].md and do it end to end. Owner word: release goes out regardless of traction gate. Do not merge unrelated PRs. Report via orch-bus emit magi-release-031 \"result\".", "label": null, "source": "history", "sigil": null, "level_hint": null, "annotator": null, "notes": "from .bash_history"}

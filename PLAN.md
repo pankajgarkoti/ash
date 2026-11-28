@@ -1,0 +1,158 @@
+# ash — plan: tiny local router/classifier to deployable v1 and beyond
+
+Independent project (NOT a mAGI feature). First milestone: prove the router.
+Hard part is the router; transcript is not expected to be a problem.
+Model policy for this repo's own dev process: local CPU work only for v1.
+
+Owner corrections applied (28 Nov 2026): configurable intervention levels
+(default conservative shell-first); turn-by-turn transcript with internal tool
+calls redacted at turn end (output = command output or agent reply, no
+tool-call log); config = `.zshrc` + a few `ash_*` additions (no separate DSL);
+prompt always includes cwd, agent gets a broader-than-usual view, unified
+transcript/history may make extra state sharing unnecessary; interactive
+programs = agent only learns started/finished; e2e unexpected-behaviour counts
+come later, don't over-invest now; agent session/loop/tool-calling is custom to
+ash, session lives in a standard Unix dir under `~`.
+
+## 1. What "done" means for the router v1
+
+1. `src/baseline.py` (or its successor) trains on a labeled corpus and emits a
+   versioned artifact in `models/` (<5 MB) plus an eval report.
+2. Held-out eval on real local history (not just synthetic) meets the budget:
+   **overall accuracy >98%, false-positive rate (real command routed to agent)
+   <0.5%**, false-negative rate (real query sent to shell) <5%.
+   False positives are the binding constraint: one `git st` hijacked by the
+   agent destroys trust; a missed query just prints a shell error and is
+   recoverable. Threshold is tuned for FP, not for raw accuracy.
+3. Latency: **p99 routing decision <50 ms on CPU**, measured by `src/bench.py`
+   on this machine. Target is actually <5 ms; 50 ms is the ceiling.
+4. Shadow-mode log: router runs beside the real shell, classifies, logs
+   confidence, takes NO agent action. A week of real typing with zero
+   complaints + FP budget holding = ship.
+5. No shell patching, no agent execution, no network calls in v1.
+   Router is fully local and never sends typed text anywhere.
+
+## 2. Recommended approach: rules + classical classifier first, tiny LM only if needed
+
+**Recommendation: classical, not a fine-tuned LM, for v1.**
+Concretely: deterministic rules (sigils, shell-shape tests) in front of a
+linear / Naive-Bayes bag-of-words classifier, TF features, trained on CPU in
+seconds. This repo's `src/baseline.py` is that pipeline running end-to-end
+today on a tiny synthetic seed (stdlib only, no dependencies).
+
+Why, in one paragraph each:
+
+- *Classical classifier.* A command/query decision on a single short line is a
+  shallow lexical problem (`sudo apt install` vs `how do I…`). Linear models
+  hit high-90s accuracy with a few thousand labels, train in seconds on CPU,
+  infer in <1 ms, serialize to kilobytes of JSON, and expose per-feature
+  weights so a false positive is debuggable. Data need: ~2–5k labeled lines
+  (majority real local history) to clear the FP budget.
+- *Fine-tuned tiny model (e.g. 10–30M-param quantized transformer exported to
+  ONNX).* Better only at genuinely ambiguous lines ("mixed" cases, terse
+  fragments like `docker yesterday`). Costs: needs 10–50k labels to beat the
+  linear baseline reliably, needs GPU time for training/eval sweeps, and lands
+  at ~15–40 ms/line on CPU even quantized — inside the 50 ms budget but with
+  no headroom for speculative-per-keystroke use. Keep as the fallback if the
+  classical model plateaus below the FP budget on the ambiguous slice.
+- *Hybrid (recommended path if classical plateaus).* Rules → classical model →
+  tiny LM only on low-confidence lines (the ~3–5% the linear model is unsure
+  about). Pays LM latency only where it helps, keeps p99 under budget, and
+  bounds how much labeled data the LM needs (disagreement mining on the
+  uncertain slice). Decision point: after shadow-mode eval (section 3, step 4).
+
+Training/eval setup (same for all three options):
+
+- Corpus: `data/*.jsonl` in the schema in `src/schema.py`
+  (`text`, `label` ∈ {command, query, mixed}, `source`, redacted before write).
+- Split: stratified 80/10/10 train/dev/test, plus a **held-out real-history
+  set never used in training** as the FP gate.
+- Metrics: accuracy, FP rate (command→query), FN rate, calibration of
+  confidence (low-confidence mass must route to the one-line confirm, never
+  silently to the agent), and p50/p99 latency from `src/bench.py`.
+- Rule: never train on unredacted text; `src/redact.py` runs before any write
+  to `data/`.
+
+## 3. Realistic chronology: data collection → deployable v1
+
+| Step | What | Duration (active / elapsed) | Depends on |
+|------|------|-----------------------------|------------|
+| 0. Scaffold (THIS commit) | repo, schema, redact, ingest (read-only history inventory), labeling guide, stdlib baseline + eval + bench on synthetic seed | 0.5 day | — |
+| 1. Labeling | label ~500-line real-history sample using `LABELING.md` levels; double-pass the ambiguous ~10% | 4–6 h active over 3–5 days | step 0 |
+| 2. Baseline + threshold tuning | train classical model on synthetic + labeled real lines; tune threshold for FP <0.5%; eval on held-out history | 1–2 days active | step 1 |
+| 3. Shadow mode | router classifies live typing, logs only (no agent action); collect disagreements/corrections | ~1 h setup, then 1–2 weeks passive | step 2 |
+| 4. Harden or hybridize | fix FP clusters with rules/features; if FP budget still missed on ambiguous slice, distil tiny-LM head for low-confidence lines only | 3–5 days | step 3 |
+| 5. Package v1 | versioned `models/router-v1.json`, eval report, latency report, rollback to shell-only (`L0`) | 1–2 days | step 4 |
+
+Total: **~2–4 days active work spread over 2–4 weeks elapsed** (shadow mode
+dominates elapsed time). No step needs a GPU; the only GPU/cloud spend in the
+entire plan is the optional step-4 tiny-LM training sweep (a few dollars of
+spot GPU, or free-tier Colab/Kaggle), and even that artifact still infers on CPU.
+
+## 4. Patch set vs fork (plain version), and which to use
+
+- A **fork** = you copy the entire zsh source into your own repo and develop
+  it there. You own everything forever: every upstream bugfix and security fix
+  has to be merged into your copy by hand. Easy to start, expensive to keep.
+- A **patch set** = you keep a small stack of diff files (your changes only)
+  that apply cleanly on top of each official zsh release. When upstream
+  releases a new version, you re-apply ("rebase") your small stack and run
+  both upstream's tests and yours in CI. Your code stays small and visible;
+  upstream does the maintenance.
+
+**Use the patch set.** It is the path with least upstream-integration effort,
+which is what the owner asked for. Keep the delta to ~5 seams: ZLE
+accept-line hook, output capture, structured history sink, `ash_*` builtins,
+router IPC. Everything else (router, agent loop, transcript store) lives in
+external processes outside zsh. First milestone of patch work: build upstream
+zsh + patches, pass upstream tests + ash tests, write structured JSONL, log
+router confidence, take no agent action.
+
+## 5. Phases beyond the router (rough estimates)
+
+All after router v1 holds its numbers. Ordered by dependency:
+
+1. **Structured transcript sink** (JSONL events: ts, cwd, command, exit code,
+   output ref; large/binary by reference; secrets redacted per config;
+   turn-by-turn, tool calls redacted at turn end). ~3–5 days. Expected easy.
+2. **Config in `.zshrc`** (`ash_*` builtins for router level, agent, inference
+   provider, transcript window, waterfall; project-local inheritance with
+   explicit merge rules). ~2–4 days + docs.
+3. **Custom agent loop + session** (built for ash, not mAGI ledger; session dir
+   under `~`, e.g. `~/.local/state/ash/sessions/`; cwd always in prompt;
+   unified transcript as context; agent proposes state changes, never
+   silently mutates shell). ~1–2 weeks. Biggest phase after the router.
+4. **Waterfall/fallbacks per level** (syntax/not-found → agent; no silent
+   semantic retries; cap 2 attempts; confirm destructive/outward actions).
+   ~3–5 days, mostly policy + tests.
+5. **Interactive programs** (detect vim/ssh/REPL/pager; record opaque
+   session: start/end, command, exit code; agent sees started/finished only).
+   ~2–3 days.
+6. **E2E unexpected-behaviour harness** (automated scenarios counting
+   surprising behaviour; per owner note, later, don't over-invest now). ~1 week
+   when scheduled.
+
+## 6. What runs on local CPU vs what needs GPU/cloud money
+
+- **Local CPU, no budget (all of v1):** ingestion, redaction, labeling,
+  classical training (seconds), eval, bench, shadow logging, transcript sink,
+  config, agent-loop dev against a remote inference provider configured in
+  `.zshrc`, all tests.
+- **GPU/cloud only if step 4 triggers:** fine-tuning/disilling a 10–30M-param
+  head for the uncertain slice. Trainable on a few dollars of spot GPU or a
+  free notebook tier; inference stays local CPU via quantized ONNX. Nothing in
+  v1 requires buying hardware or a standing cloud bill.
+- **Privacy boundary (unchanged):** the router never sends keystrokes
+  anywhere. Only the agent's (redacted, bounded) transcript window may go to
+  the configured remote provider, and `ASH_OFFLINE=1` disables even that
+  (shell-only fallback).
+
+## 7. Risks and stop rules
+
+- FP budget missed after shadow week → stop, add rules/features or trigger the
+  hybrid step; do not add agent execution on a router that fights the user.
+- Latency p99 >50 ms → stop, shrink features/quantize; speculative
+  per-keystroke classification is the stretch goal, Enter-time decision is the
+  requirement.
+- Transcript scope creep (storing full outputs verbatim) → enforce the
+  bounded/by-reference policy; raw firehose helps nobody.

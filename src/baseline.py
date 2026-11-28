@@ -29,7 +29,7 @@ less more grep rg fd find awk sed jq yq curl wget ssh scp rsync tmux vim nvim na
 code claude gh glab stow systemctl journalctl dmesg ps kill top htop df du mount
 tar zip unzip chmod chown export alias unalias source echo printf test true false
 pwd whoami hostname env history fc jobs bg fg trap terraform ansible ffmpeg convert
-podman just task make conda mamba sqlite3 psql mysql redis-cli ffmpegffprobe""".split()
+podman just task make conda mamba sqlite3 psql mysql redis-cli ffmpeg ffprobe""".split()
 
 _SHAPE_RES = [
     re.compile(r"[|<>]"),                       # pipes / redirects

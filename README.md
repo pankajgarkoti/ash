@@ -24,7 +24,9 @@ What exists today:
 cd ~/Desktop/code/ash
 python3 src/ingest.py --inventory            # read-only: counts history lines
 python3 src/ingest.py --sample 200           # writes redacted data/samples_unlabeled.jsonl
+python3 src/ingest_voice.py                  # builds data/voice_queries.jsonl from voice transcripts
 python3 src/baseline.py --train data/synthetic_seed.jsonl --eval-split 0.25
+python3 src/stress.py --hours 24 --rate 5000 # simulated 24h campaign -> data/stress-report.md
 python3 src/bench.py --model models/router-v0.json --n 500
 python3 -m unittest discover -s tests -v
 ```

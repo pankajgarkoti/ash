@@ -8,7 +8,8 @@ Record: {"text","label","source","sigil","level_hint","annotator","notes"}
 import json
 
 LABELS = ("command", "query", "mixed", None)
-SOURCES = ("synthetic", "history")
+SOURCES = ("synthetic", "history", "agent-opencode", "agent-claude",
+           "voice", "adversarial")
 SIGILS = (None, "?", "!")
 
 

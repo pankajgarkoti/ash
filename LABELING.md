@@ -59,5 +59,5 @@ intervention level at which it would route to the agent.
 ```
 
 - `label` ∈ {command, query, mixed, null} (`null` = unlabeled sample awaiting review).
-- `source` ∈ {synthetic, history}. `sigil` ∈ {null, "?", "!"}. Keep `text` redacted.
+- `source` ∈ {synthetic, history, agent-opencode, agent-claude, voice, adversarial}. `sigil` ∈ {null, "?", "!"}. Keep `text` redacted.
 - See `src/schema.py` for validation.

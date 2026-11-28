@@ -80,7 +80,7 @@ Training/eval setup (same for all three options):
 | 0. Scaffold (THIS commit) | repo, schema, redact, ingest (read-only history inventory), labeling guide, stdlib baseline + eval + bench on synthetic seed | 0.5 day | — |
 | 1. Labeling | label ~500-line real-history sample using `LABELING.md` levels; double-pass the ambiguous ~10% | 4–6 h active over 3–5 days | step 0 |
 | 2. Baseline + threshold tuning | train classical model on synthetic + labeled real lines; tune threshold for FP <0.5%; eval on held-out history | 1–2 days active | step 1 |
-| 3. Shadow mode | router classifies live typing, logs only (no agent action); collect disagreements/corrections | ~1 h setup, then 1–2 weeks passive | step 2 |
+| 3. Agent-driven stress campaign | DONE 28 Nov (local sim, no wall-clock wait): `src/stress.py` replays 42,247 agent tool-call commands + 5,783 voice queries + 140 adversarial hard cases through the router; `--hours 24 --rate 5000` = SIMULATED 120k lines in ~3s. Report: `data/stress-report.md`. Result: FP 5/105,428 (0.005%, budget PASS), FN 94.5% (Hindi voice OOV — needs real multilingual labels, step 1–2). 1–2 day real-typing sanity remains. | 1–2 days active + 1–2 days real sanity | step 2 |
 | 4. Harden or hybridize | fix FP clusters with rules/features; if FP budget still missed on ambiguous slice, distil tiny-LM head for low-confidence lines only | 3–5 days | step 3 |
 | 5. Package v1 | versioned `models/router-v1.json`, eval report, latency report, rollback to shell-only (`L0`) | 1–2 days | step 4 |
 
@@ -88,6 +88,19 @@ Total: **~2–4 days active work spread over 2–4 weeks elapsed** (shadow mode
 dominates elapsed time). No step needs a GPU; the only GPU/cloud spend in the
 entire plan is the optional step-4 tiny-LM training sweep (a few dollars of
 spot GPU, or free-tier Colab/Kaggle), and even that artifact still infers on CPU.
+
+### Step 3 findings (28 Nov, `data/stress-report.md`, seed 7)
+
+Simulated 24h @ 5000 lines/h = 120,000 scored lines in 2.6s wall-clock, router
+trained on the 60-line synthetic seed only (eval sources disjoint: no leakage).
+FP 5/105,428 (0.005%) — budget holds on real command shapes. FN 13,734/14,535
+(94.5%), driven by Hindi voice utterances the English-only NB has no features
+for (low-conf bucket acc 0.0045 — correctly uncertain, but wrong side of the
+threshold). Hard-case errors worth step-4 work: `find files modified yesterday`
+(LABELING ex 6 says query, known-cmd rule says command — guide and code
+disagree), bare `date` (missing from KNOWN_CMDS, NB guesses query), and
+hint-less imperatives (`remove all stopped containers`, `is the backup service
+still running`). Mixed->query 10/37. Latency p99 0.044 ms (budget 50 ms).
 
 ## 4. Patch set vs fork (plain version), and which to use
 

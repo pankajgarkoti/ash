@@ -52,16 +52,21 @@ def main() -> int:
                 if not text or len(text) > 500 or text in seen:
                     skipped += 1
                     continue
+                lang = (d.get("lang") or "?").lower()
+                # English-only router (owner, 28 Nov): non-English stays in the
+                # corpus as out_of_scope, never trains and never counts as a miss.
+                english = lang.startswith("en")
+                label = "query" if english else "out_of_scope"
                 seen.add(text)
                 out.append({
                     "text": text,
-                    "label": "query",
+                    "label": label,
                     "source": "voice",
                     "session": session,
                     "sigil": None,
-                    "level_hint": "L1",
+                    "level_hint": "L1" if english else None,
                     "annotator": "ingest_voice",
-                    "notes": f"lang={d.get('lang', '?')}",
+                    "notes": f"lang={lang}" + ("" if english else "; english-only router"),
                 })
                 if args.limit and len(out) >= args.limit:
                     break

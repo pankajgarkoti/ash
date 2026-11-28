@@ -1,8 +1,12 @@
 # ash labeling guide — shell lines → labels + levels
 
 Label each line with one of **command** (runs in shell), **query** (goes to the
-agent), or **mixed** (ambiguous; needs confirm or rewrite). Then note the lowest
-intervention level at which it would route to the agent.
+agent), **mixed** (ambiguous; needs confirm or rewrite), or **out_of_scope**
+(non-English — owner decision 28 Nov: the router is English-only). Then note the
+lowest intervention level at which it would route to the agent.
+
+`out_of_scope` lines stay in the corpus for audit but are excluded from training
+and from false-negative metrics. They are not model errors.
 
 ## Levels
 

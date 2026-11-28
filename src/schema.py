@@ -1,13 +1,17 @@
 """JSONL data schema for router training data.
 
 Record: {"text","label","source","sigil","level_hint","annotator","notes"}
-  label: command | query | mixed | null (null = unlabeled, awaiting review)
-  source: synthetic | history
+  label: command | query | mixed | out_of_scope | null (null = unlabeled)
+  source: synthetic | history | agent-opencode | agent-claude | voice | adversarial
   sigil: null | "?" | "!"
+
+Owner decision (28 Nov): the router is ENGLISH-ONLY. Non-English lines are
+`out_of_scope`: they stay in the corpus for audit but never train the model and
+never count as false negatives in eval.
 """
 import json
 
-LABELS = ("command", "query", "mixed", None)
+LABELS = ("command", "query", "mixed", "out_of_scope", None)
 SOURCES = ("synthetic", "history", "agent-opencode", "agent-claude",
            "voice", "adversarial")
 SIGILS = (None, "?", "!")

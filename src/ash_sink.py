@@ -33,6 +33,17 @@ def append(session, event):
         fcntl.flock(f.fileno(), fcntl.LOCK_UN)
 
 
+def _redact_obj(obj):
+    """Redact every string in a parsed JSON value before it is written."""
+    if isinstance(obj, str):
+        return clean_and_redact(obj)[:2000]
+    if isinstance(obj, dict):
+        return {k: _redact_obj(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_obj(v) for v in obj]
+    return obj
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--session", default=os.environ.get("ASH_SESSION", "ash-default"))
@@ -46,13 +57,13 @@ def main():
     event = {
         "ts": dt.datetime.now().astimezone().isoformat(timespec="milliseconds"),
         "kind": args.kind,
-        "cwd": os.getcwd(),
+        "cwd": clean_and_redact(os.getcwd())[:500],
         "session": args.session,
         "text": clean_and_redact(args.text)[:2000],
     }
     if args.decision:
         try:
-            event["router"] = json.loads(args.decision)
+            event["router"] = _redact_obj(json.loads(args.decision))
         except ValueError:
             event["router_raw"] = clean_and_redact(args.decision)[:500]
     if args.kind == "command_end":

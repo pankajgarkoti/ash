@@ -2,7 +2,9 @@
 
 A shell that knows when to stop being a shell.
 
-`ash` is my attempt at a zsh/bash-like shell with a tiny local router in front of it. You type a line. If it looks like a command, it runs — immediately, with no model in the way. If it looks like something you *mean* rather than something you *type*, it goes to a coding agent instead. Everything you type, every command's output, and every agent reply land in one turn-by-turn transcript, so the agent sees what actually happened on the machine instead of a sanitised summary.
+> **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. **No keystroke capture, no command-output capture, no agent routing, no agent execution, and no `?`/`!` handling yet.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
+
+`ash` is my attempt at a zsh/bash-like shell with a tiny local router in front of it. You type a line. If it looks like a command, it runs — immediately, with no model in the way. The intended design sends lines you *mean* rather than *type* to a coding agent, and lands accepted commands and agent replies in one turn-by-turn transcript.
 
 This is an independent experiment, not a feature of mAGI. If it turns out good, it may become mAGI's default shell. If it doesn't, it stays a separate repo with a good idea in it.
 
@@ -10,22 +12,22 @@ This is an independent experiment, not a feature of mAGI. If it turns out good, 
 
 The terminal is where I do real work, but the moment I need an agent I have to change modes: explain context, paste output, restate what I already ran. Warp, Copilot CLI, ShellGPT, aichat and Atuin each cover a piece of this, but none of them make shell history the agent's transcript with a tiny local router deciding per line.
 
-The shape I want:
+The shape I want (agent-facing bullets are planned, not live in phase 1):
 
-- A **very small, very fast model runs locally** and classifies each line as `command`, `query`, or `mixed`. It sees every keystroke, so it never leaves the machine.
+- A **very small, very fast model runs locally** and in phase 1 classifies each accepted line as `command` or `query`. It sees **accepted commands only** — no keystrokes, no output — and never leaves the machine.
 - Commands take the **fast path**. No latency, no model call, no surprise.
-- Natural language goes to an agent with full, unrestricted access to the base shell. It can run commands, or answer with text that appears as a tagged reply.
+- Planned: natural language goes to an agent with full, unrestricted access to the base shell. It can run commands, or answer with text that appears as a tagged reply.
 - Nothing is silent. If a command fails on syntax or isn't found, the agent can propose the intended version. Semantic failures don't get auto-retried — I ask for those.
 - A `.ashrc` — really `.zshrc` plus a few `ash_*` additions — controls the router level, the agent, the inference provider, the transcript window, and the waterfall. Different intervention levels make it useful to people who want different amounts of help.
 - The transcript is turn-by-turn. Tool calls are redacted once the turn finishes. What remains is either a command's output or an agent's reply. The agent always sees the current directory and enough state to work with, but it can't silently mutate my shell.
 
-The hard part is the router. If it hijacks `git st` once, the whole thing is dead. So the design bias is: default to the shell, route to the agent only when the line is unmistakably natural language or explicitly marked with `?`. `!` forces the shell. Low confidence asks, never guesses.
+The hard part is the router. If it hijacks `git st` once, the whole thing is dead. So the planned design bias is: default to the shell, route to the agent only when the line is unmistakably natural language or explicitly marked with `?`. `!` forces the shell. Low confidence asks, never guesses. Phase 1 logs the decision but does not act on it.
 
 The router is **English-only**. Non-English lines are labelled `out_of_scope`: kept for audit, never trained on, never counted as misses.
 
 ## Where it is right now
 
-Still early: no shell patch, no agent execution. The router pipeline is now much stronger, and the history of that strength matters.
+Still early: no shell patch, no agent execution. Phase 1 of the shell layer is in place using stock zsh hooks only (no ZLE widget or keybinding overrides); it logs the router decision and a redacted JSONL transcript. **Phase 1 does not route to an agent yet** — every accepted line still runs normally. The router pipeline is now much stronger, and the history of that strength matters.
 
 First I widened the corpus far beyond voice: agent tool calls, opencode user/assistant/tool text, bus traffic, briefs, man pages, public English prose and command datasets. That produced ~344k lines, but it also exposed the real problem — most of it was not user-typed input. Six parallel labellers then went through 3,300 lines and kept only 260 real queries and 172 real commands; 2,482 lines were excluded as assistant prose, logs, stage dialogue and generated text.
 
@@ -80,6 +82,8 @@ Everything runs on CPU, with no dependencies for the core path. Nothing here exe
 
 ## Intervention levels
 
+Planned behaviour — phase 1 only logs the route and never intervenes; `ASH_LEVEL` is config-reserved and not read yet.
+
 | Level | Name | Behaviour |
 |-------|------|-----------|
 | L0 | shell-only | Router off. Sigils still pass through literally. |
@@ -87,7 +91,7 @@ Everything runs on CPU, with no dependencies for the core path. Nothing here exe
 | L2 | balanced | L1 plus syntax/not-found fallback to the agent. Destructive actions confirm. |
 | L3 | adventurous | L2 plus up to two repair attempts, including semantic misses. |
 
-`? something` forces the agent. `! something` forces the shell.
+`? something` forces the agent. `! something` forces the shell. **Planned, not implemented in phase 1** — today these are passed through literally as ordinary shell text.
 
 ## Layout
 
@@ -98,7 +102,8 @@ LABELING.md     how to label lines and levels
 docs/tinylm.md  tiny-model research and measured comparison
 src/            schema, redaction, ingest, router, tiny model, stress harness,
                 local router daemon/client + redacted transcript sink
-zsh/            phase-1 zsh hooks: router confidence + structured transcript
+zsh/            phase-1 stock zsh preexec/precmd hooks: router confidence +
+                structured transcript (no ZLE widget / keybinding changes)
 docs/shell.md   shell-layer install and verification
 data/           redacted corpora and stress report
 models/         versioned router artifacts

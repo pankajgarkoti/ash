@@ -118,6 +118,7 @@ def main():
     if p.exists():
         p.unlink()
     srv = Server(str(p), Handler)
+    os.chmod(str(p), 0o600)  # Unix socket inherits umask (0755) without this.
     srv.state = RouterState()
     print(f"ash-router listening on {p}", flush=True)
     srv.serve_forever()

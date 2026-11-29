@@ -1,0 +1,9 @@
+{
+  "choice": [
+    "hybrid",
+    "cnn"
+  ],
+  "train_n": 103454,
+  "train_query": 1914,
+  "seed": 7
+}

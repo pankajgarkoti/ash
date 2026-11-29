@@ -204,6 +204,9 @@ def run_bert(tr, ev, low_ev, probe):
             out.loss.backward()
             opt.step()
             opt.zero_grad()
+            if (i // 32) % 25 == 0:
+                print(f"[bert] ep {ep+1}/2 batch {i//32}/250 "
+                      f"loss={out.loss.item():.4f} elapsed={time.time()-t0:.0f}s", flush=True)
     info["train_s"] = round(time.time() - t0, 1)
     model.eval()
 

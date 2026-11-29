@@ -1,7 +1,9 @@
-# ash example additions for ~/.zshrc (NOT active in phase 0/1 — reference only)
+# ash additions for ~/.zshrc — phase 1 is observability only (no agent action).
 #
 # Config is .zshrc with a few custom additions (no separate DSL).
 # The real ash_* builtins arrive with the shell patch set (phase 2+).
+export ASH_ROOT="$HOME/Desktop/code/ash"
+source "$ASH_ROOT/zsh/ash.zsh"
 # This file documents the intended surface so router/config stay consistent.
 
 # Router intervention level: L0 | L1 (default) | L2 | L3. See LABELING.md.

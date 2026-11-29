@@ -96,7 +96,10 @@ README.md       this file
 PLAN.md         chronology, gates, phases beyond the router
 LABELING.md     how to label lines and levels
 docs/tinylm.md  tiny-model research and measured comparison
-src/            schema, redaction, ingest, baseline, tiny model, stress harness
+src/            schema, redaction, ingest, router, tiny model, stress harness,
+                local router daemon/client + redacted transcript sink
+zsh/            phase-1 zsh hooks: router confidence + structured transcript
+docs/shell.md   shell-layer install and verification
 data/           redacted corpora and stress report
 models/         versioned router artifacts
 tests/          unittest suite
@@ -112,4 +115,4 @@ config/         example .zshrc additions
 - The agent proposes state changes; it does not silently mutate the shell.
 - Upstream zsh stays integrable: this should be a small rebaseable patch set, not a fork I have to maintain forever.
 
-The current phase is router validation. Once the numbers hold on real typing, the next work is the transcript sink, the `.zshrc` additions, and the custom agent loop/session.
+The router numbers now hold on a session-disjoint eval with real agent inputs (hybrid+CNN, FP 0.36% eval / 0.41% probe, honest recall 69.88%). Phase 1 of the shell layer is in place: zsh hooks log router confidence and a redacted JSONL transcript; no agent action yet. Next: `ash_*` builtins/patch set, then the custom agent loop/session.

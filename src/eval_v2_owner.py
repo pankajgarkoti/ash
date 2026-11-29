@@ -133,13 +133,6 @@ def build_eval(seed=SEED):
 
     held_q = [r for r in held if r["label"] == "query"
               and r["text"] not in veto and is_english_ok(r["text"])]
-    mined = read_jsonl(os.path.join(ROOT, "data", "real-query-labels.jsonl"))
-    owner = read_jsonl(os.path.join(ROOT, "data", "opencode-user-prompts.jsonl"))
-    held_texts_q = {r["text"] for r in held_q}
-    for extra in (mined, owner):
-        held_q += [r for r in extra if r["text"] not in veto
-                   and r["text"] not in held_texts_q and is_english_ok(r["text"])]
-        held_texts_q = {r["text"] for r in held_q}
     held_c = [r for r in held if r["label"] == "command"]
 
     pq = read_jsonl(os.path.join(ROOT, "data", "public_queries.jsonl"))

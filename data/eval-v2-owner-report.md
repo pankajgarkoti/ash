@@ -1,4 +1,8 @@
-# Owner-prompt eval — 29 Nov 2026
+# Owner-prompt eval — 29 Nov 2026 (SUPERSEDED by owner-retrain-report.md)
+
+This eval force-added all owner lines to the query side; the scrub then removed those
+sessions from train. The corrected session-disjoint split and retrain are in
+`data/owner-retrain-report.md`.
 
 Ground-truth change: every line from `session_message WHERE type='user'` in the local
 `opencode.db` is a `query` **by definition**, even when it looks like a shell command.

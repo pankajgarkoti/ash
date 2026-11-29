@@ -52,3 +52,19 @@ are partial numbers only.
 Conclusion unchanged: the low tier must not be used for training. No regression
 was demonstrated, but no improvement was either — it only inflates the query
 count with background speech.
+
+## Owner-prompt corpus (the actual definition)
+
+Owner corrected the framing on 29 Nov: every line typed into an agent prompt is a query
+by definition, even when it contains a command or code. The old `opencode_queries.jsonl`
+mixed user, assistant and tool text and was retired wholesale — that discarded the only
+unambiguous source.
+
+`src/mine_opencode_prompts.py` reads `session_message WHERE type='user'` from the local
+`opencode.db` and labels by source: **1,687 English query lines** plus 4 `out_of_scope`
+non-Latin lines, redacted, deduped, session-tagged. No shell-shape relabeling.
+
+A gates-only eval including this corpus expanded the honest query side from 69 to 1,798
+lines and exposed the real gap: hybrid recall ≈ 0.19, tiny ≈ 0.62, all FP still under
+budget. See `data/eval-v2-owner-report.md`. This is the first usable new supply of
+genuine query labels; the 93 low-tier voice lines remain audit-only.

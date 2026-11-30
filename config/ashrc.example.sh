@@ -12,6 +12,21 @@ export ASH_TRANSCRIPT_DIR="$HOME/.local/state/ash/sessions"
 # export ASH_ROUTER_SOCKET="/run/user/$(id -u)/ash-router.sock"
 source "$ASH_ROOT/zsh/ash.zsh"
 
+# --- NON-INTERACTIVE / PLAIN SSH -------------------------------------------
+# One-shot install links ash-ask and ash-run into ~/.local/bin, writes
+# ~/.config/ash/env and wires BASH_ENV for non-interactive bash:
+#   "$ASH_ROOT/bin/ash-install.sh"
+# sshd must allow PermitUserEnvironment for ~/.ssh/environment to be read.
+# The opt-in gate is still required; without it the shim exits 2.
+# export ASH_AGENT_ENABLED=1
+# export ASH_LEVEL=L1
+# export ASH_SESSION="ash-ni-$(date +%Y%m%d)"
+# Plain SSH, no PTY, no zsh function needed:
+#   ssh host 'ash-ask "? summarize the last command"'
+#   ssh host 'ash-run "ls ~/src/*.py | wc -l"; ash-ask "? what did it print?"'
+# ash-run captures bounded (4000 chars), redacted output only when the command
+# is policy-allowed; sensitive output is logged as omitted, never captured.
+
 # --- AGENT LOOP v0.1: READ BY src/ash_agent.py (merged in PR #4) ------------
 # The loop is reply-only and standalone; the phase-1 shell hooks above never
 # read these. See docs/agent-loop.md.

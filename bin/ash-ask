@@ -1,0 +1,26 @@
+#!/bin/sh
+# ash-ask shim: reachable as a plain command from any login shell, including
+# non-interactive bash over SSH. No zsh function, no PTY, no keybinding needed.
+# The opt-in gate is preserved: ASH_AGENT_ENABLED must be 1/true/yes.
+set -eu
+
+# Resolve symlinks so a shim installed in ~/.local/bin finds the repo config.
+_ash_src=$0
+while [ -L "$_ash_src" ]; do
+  _ash_dir=$(CDPATH= cd -- "$(dirname -- "$_ash_src")" && pwd)
+  _ash_target=$(readlink "$_ash_src")
+  case "$_ash_target" in
+    /*) _ash_src=$_ash_target ;;
+    *) _ash_src=$_ash_dir/$_ash_target ;;
+  esac
+done
+_ash_root=$(CDPATH= cd -- "$(dirname -- "$_ash_src")/.." && pwd)
+. "$_ash_root/config/ash-env.sh"
+
+case "$ASH_AGENT_ENABLED" in
+  1|true|TRUE|yes|YES|True) ;;
+  *) printf '%s\n' "ash agent path is disabled; set ASH_AGENT_ENABLED=1" >&2; exit 2 ;;
+esac
+
+exec python3 "$ASH_ROOT/src/ash_shell.py" --line "$*" \
+  --session "$ASH_SESSION" --level "$ASH_LEVEL"

@@ -189,11 +189,11 @@ class AgentLoopTest(unittest.TestCase):
 
     def test_prompt_char_cap_drops_oldest_turns(self):
         with mock.patch.dict(os.environ, {"ASH_CONTEXT_TURNS": "20",
-                                          "ASH_PROMPT_MAX_CHARS": "900"}):
+                                          "ASH_PROMPT_MAX_CHARS": "1300"}):
             for i in range(1, 21):
                 self.write("command_start", text=f"command-number-{i:02d}")
             prompt = ash_agent.build_prompt(self.session)
-        self.assertLessEqual(len(prompt), 900)
+        self.assertLessEqual(len(prompt), 1300)
         self.assertNotIn("TURN 1:", prompt)
         self.assertIn("TURN 20:", prompt)
         self.assertIn("cwd=", prompt)
@@ -204,6 +204,27 @@ class AgentLoopTest(unittest.TestCase):
         self.assertIn("ref ash://", prompt)
         self.assertIn("<omitted 5000 chars", prompt)
         self.assertNotIn("X" * 100, prompt)
+
+    def test_small_output_and_omission_marker_reach_prompt(self):
+        self.write("ni_command", text="ls src/*.py | wc -l")
+        self.write("command_end", text="ash-run 'ls src/*.py | wc -l'",
+                   output="32", output_risk="read-only",
+                   output_decision="allow")
+        self.write("command_end", text="rm -f /tmp/x",
+                   output_omitted="unconfirmed-sensitive",
+                   output_risk="destructive", output_decision="confirm")
+        prompt = ash_agent.build_prompt(self.session)
+        self.assertIn("ni_command", prompt)
+        self.assertIn("output=32", prompt)
+        self.assertIn("output_omitted=unconfirmed-sensitive", prompt)
+        self.assertIn("output_risk=destructive", prompt)
+        self.assertIn("omitted for unconfirmed sensitive commands", prompt)
+
+    def test_captured_output_is_redacted_in_prompt(self):
+        self.write("command_end", text="echo token", output=_FAKE_GH_TOKEN)
+        prompt = ash_agent.build_prompt(self.session)
+        self.assertNotIn(_FAKE_GH_TOKEN, prompt)
+        self.assertIn("[REDACTED_GH_TOKEN]", prompt)
 
     def test_session_is_resumable_by_id(self):
         for text in ("first answer", "second answer"):

@@ -2,7 +2,7 @@
 
 A shell that knows when to stop being a shell.
 
-> **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. **No keystroke capture, no command-output capture, no agent routing, no agent execution, and no `?`/`!` handling yet.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
+> **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. The opt-in agent path adds `ash-ask` (a shim usable from plain SSH) and `ash-run`, which records bounded, redacted command output for the next prompt. **No keystroke capture, no agent routing, no agent execution, and no `?`/`!` handling in the shell hooks.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
 >
 # Agent loop: reply-only v0 merged (PR #4); propose policy gate on `agent/policy-gate`
 `propose:` now gets a pure policy gate and an `ash_propose` event with
@@ -114,9 +114,12 @@ src/            schema, redaction, ingest, router, tiny model, stress harness,
                 ash_agent.py (reply-only agent loop + propose policy gate),
                 ash_policy.py (pure risk class / level / attempt policy),
                 ash_shell.py (explicit opt-in agent entry point),
+                ash_ni.py (non-interactive command log + bounded output),
                 e2e_harness.py (unexpected-behaviour replay harness)
+bin/            ash-ask shim, ash-run wrapper and the one-shot installer
 zsh/            phase-1 stock zsh preexec/precmd hooks: router confidence +
-                structured transcript (no ZLE widget / keybinding changes)
+                structured transcript + non-interactive TRAPDEBUG log
+                (no ZLE widget / keybinding changes)
 docs/shell.md   shell-layer install and verification
 docs/agent-loop.md  agent loop, protocol, policy gate and config
 docs/e2e.md     unexpected-behaviour taxonomy, fixtures and harness

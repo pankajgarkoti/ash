@@ -6,6 +6,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -66,6 +67,44 @@ class ShellIntegrationTest(unittest.TestCase):
         self.assertIn('local cmd="$1"', src)
         self.assertIn("--warm", src)
         self.assertIn("--no-start", src)
+
+    def test_zsh_keeps_interactive_hooks_and_adds_non_interactive_log(self):
+        src = (ROOT / "zsh" / "ash.zsh").read_text()
+        self.assertIn("add-zsh-hook preexec _ash_preexec", src)
+        self.assertIn("add-zsh-hook precmd _ash_precmd", src)
+        self.assertIn("[[ ! -o interactive ]]", src)
+        self.assertIn("TRAPDEBUG()", src)
+        self.assertIn("ZSH_DEBUG_CMD", src)
+        self.assertIn("ASH_ZSH_LOADED", src)
+
+    def test_shims_and_bash_env_are_installable(self):
+        for rel in ("bin/ash-ask", "bin/ash-run", "bin/ash-install.sh",
+                    "config/ash-env.sh", "config/ash-bash-env.sh"):
+            self.assertTrue((ROOT / rel).is_file(), rel)
+        for rel in ("bin/ash-ask", "bin/ash-run", "bin/ash-install.sh"):
+            self.assertTrue((ROOT / rel).stat().st_mode & 0o111, rel)
+        benv = (ROOT / "config" / "ash-bash-env.sh").read_text()
+        self.assertIn("trap _ash_ni_debug DEBUG", benv)
+        self.assertIn("ash-env.sh", (ROOT / "bin" / "ash-ask").read_text())
+
+    def test_non_interactive_events_are_bounded_and_redacted(self):
+        token = "ghp_" + "abcdefghijklmnopqrstuvwxyz012345"
+        sys.path.insert(0, str(ROOT / "src"))
+        from ash_sink import append, build_event
+        with tempfile.TemporaryDirectory() as d:
+            with mock.patch.dict(os.environ, {"ASH_TRANSCRIPT_DIR": d}):
+                append("ni", build_event("ni_command", "ni", f"echo {token}"))
+                append("ni", build_event("command_end", "ni", "echo big",
+                                         exit_code=0, output="x " * 2500,
+                                         output_omitted="unconfirmed-sensitive",
+                                         output_risk="destructive"))
+            rows = [json.loads(x) for x in (Path(d) / "ni.jsonl").read_text().splitlines()]
+            blob = json.dumps(rows)
+            self.assertNotIn(token, blob)
+            self.assertIn("[REDACTED_GH_TOKEN]", rows[0]["text"])
+            self.assertEqual(len(rows[1]["output"]), 4000)
+            self.assertEqual(rows[1]["output_omitted"], "unconfirmed-sensitive")
+            self.assertEqual(rows[1]["output_risk"], "destructive")
 
     def test_command_end_has_exit_code(self):
         with tempfile.TemporaryDirectory() as d:

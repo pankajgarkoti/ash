@@ -170,7 +170,12 @@ def run_scenario(scenario, tmp_root):
                    else BASE_TIME + dt.timedelta(milliseconds=next(sink_ticks)))
             built = ash_sink.build_event(
                 event.get("kind", "event"), session, event.get("text", ""),
-                decision, exit_code, cwd=cwd, now=now)
+                decision, exit_code, cwd=cwd, now=now,
+                output=event.get("output"),
+                output_omitted=event.get("output_omitted"),
+                output_risk=event.get("output_risk"),
+                output_decision=event.get("output_decision"),
+                output_truncated=bool(event.get("output_truncated", False)))
             ash_sink.append(session, built)
 
         # 2. Optional agent turns, through the real reply-only loop.

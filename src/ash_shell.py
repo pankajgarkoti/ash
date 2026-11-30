@@ -69,11 +69,14 @@ def main(argv=None):
     ap.add_argument("--level", default=None)
     ap.add_argument("--fake-reply", default=None, help="tests only: fixed reply")
     args = ap.parse_args(argv)
+    # ASH_FAKE_REPLY is a test hook (used by shim tests over plain SSH); the
+    # shim still checks the opt-in gate before it ever reaches this process.
+    fake = args.fake_reply or os.environ.get("ASH_FAKE_REPLY") or None
     if os.environ.get("ASH_AGENT_ENABLED", "").lower() not in ("1", "true", "yes") \
-            and not args.fake_reply:
+            and not fake:
         print("ash agent path is disabled; set ASH_AGENT_ENABLED=1", file=sys.stderr)
         return 2
-    provider = FakeProvider(args.fake_reply) if args.fake_reply else None
+    provider = FakeProvider(fake) if fake else None
     ask(args.line, args.session, decision=args.decision, level=args.level,
         provider=provider)
     return 0

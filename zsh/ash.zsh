@@ -11,6 +11,12 @@
 # ready when a command is accepted, the decision is skipped rather than waited
 # on, so the prompt stays fast.
 
+# Source guard: .zshenv and .zshrc can both reach this file.
+if [[ -n "${ASH_ZSH_LOADED:-}" ]]; then
+  return 0
+fi
+ASH_ZSH_LOADED=1
+
 ASH_ROOT="${ASH_ROOT:-$HOME/Desktop/code/ash}"
 ASH_SESSION="${ASH_SESSION:-ash-$(date +%Y%m%d)-$$}"
 ASH_SINK="$ASH_ROOT/src/ash_sink.py"
@@ -54,6 +60,25 @@ fi
 
 add-zsh-hook preexec _ash_preexec
 add-zsh-hook precmd _ash_precmd
+
+# Non-interactive zsh -c has no preexec/precmd. TRAPDEBUG is a stock zsh hook
+# that also fires without a PTY, so plain `ssh host 'zsh -c "..."'` still has a
+# command log for a later ash-ask. It is installed only for non-interactive
+# shells: the interactive preexec/precmd sink above stays untouched.
+if [[ ! -o interactive ]]; then
+  _ash_ni_debug() {
+    local cmd="${ZSH_DEBUG_CMD:-}"
+    case "$cmd" in
+      ash-run*|ash-ask*|_ash_ni*|*ash_sink.py*|*ash_ni.py*) return 0 ;;
+      *ash.zsh*|*ASH_ZSH_LOADED*|*ASH_AGENT_ENABLED*|*ash_shell.py*) return 0 ;;
+      return|return\ 0) return 0 ;;
+    esac
+    [[ -z "$cmd" ]] && return 0
+    python3 "$ASH_ROOT/src/ash_ni.py" log --session "$ASH_SESSION" \
+      --text "$cmd" 2>/dev/null
+  }
+  TRAPDEBUG() { _ash_ni_debug "$@"; }
+fi
 
 # Explicit opt-in agent path. No keybinding changes, no ZLE widget, no silent
 # rerouting. The command still runs normally; use `ash-ask <text>` for NL work.

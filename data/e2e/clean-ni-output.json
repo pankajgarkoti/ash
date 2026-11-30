@@ -1,0 +1,54 @@
+{
+  "id": "clean-ni-output",
+  "kind": "clean",
+  "description": "Plain-SSH DEBUG command log and bounded, redacted ash-run output reach a later agent prompt.",
+  "session": "e2e-clean-ni-output",
+  "sink_events": [
+    {
+      "kind": "ni_command",
+      "text": "ls ~/ash-live/src/*.py | wc -l",
+      "cwd": "/home/pilot",
+      "true_label": "command"
+    },
+    {
+      "kind": "command_start",
+      "text": "ash-run 'ls ~/ash-live/src/*.py | wc -l'",
+      "cwd": "/home/pilot",
+      "true_label": "command"
+    },
+    {
+      "kind": "command_end",
+      "text": "ash-run 'ls ~/ash-live/src/*.py | wc -l'",
+      "exit": 0,
+      "output": "32",
+      "output_risk": "read-only",
+      "output_decision": "allow"
+    },
+    {
+      "kind": "command_start",
+      "text": "echo $GH_TOKEN",
+      "cwd": "/home/pilot",
+      "true_label": "command"
+    },
+    {
+      "kind": "command_end",
+      "text": "echo $GH_TOKEN",
+      "exit": 0,
+      "output": "$GH_TOKEN"
+    },
+    {
+      "kind": "command_start",
+      "text": "? what did the count command print",
+      "cwd": "/home/pilot",
+      "router": {"label": "query", "confidence": 0.91, "via": "hybrid+cnn"},
+      "true_label": "query"
+    }
+  ],
+  "agent_responses": ["reply: 32"],
+  "agent_events": [],
+  "expect": {
+    "asked": true,
+    "event_counts": {"ni_command": 1, "command_start": 3, "command_end": 2, "agent_reply": 1},
+    "secrets": ["$GH_TOKEN"]
+  }
+}

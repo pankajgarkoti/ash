@@ -1,0 +1,21 @@
+{
+  "version": "v1",
+  "router": "hybrid+cnn",
+  "choice": [
+    "hybrid",
+    "cnn"
+  ],
+  "artifacts": [
+    "owner-classical.json",
+    "owner-tinylm.json",
+    "owner-cnn.pt"
+  ],
+  "gates": {
+    "eval_fp": 0.0036,
+    "probe_fp": 0.0041,
+    "eval_recall": 0.8655,
+    "honest_recall": 0.6988
+  },
+  "rollback": "ASH_LEVEL=L0 (shell only, router off)",
+  "seed": 7
+}

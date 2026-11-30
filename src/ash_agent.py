@@ -314,13 +314,15 @@ def emit_outputs(session, outputs, stream=None):
     stream = stream if stream is not None else sys.stdout
     for output in outputs:
         if output.kind == "ash_reply":
-            stream.write(format_ash_reply(output.text) + "\n")
+            # Redact BEFORE the terminal sees it. The transcript was never the
+            # only output path: stdout is visible and must be clean too.
+            stream.write(format_ash_reply(clean_and_redact(output.text)) + "\n")
             append_event(session, {"ts": _now(), "kind": "agent_reply",
                                    "text": _turn_text(output.text)})
         elif output.kind == "ash_propose":
             # A tagged event for the shell layer. It is an approval record, not
             # an instruction: there is no runner here and none is called.
-            stream.write(output.text + "\n")
+            stream.write(clean_and_redact(output.text) + "\n")
             append_event(session, {
                 "ts": _now(), "kind": "agent_action", "action": "propose",
                 "acted": False, "decision": output.decision,

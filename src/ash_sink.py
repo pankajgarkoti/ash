@@ -56,6 +56,39 @@ def _redact_obj(obj):
     return obj
 
 
+def build_event(kind, session, text="", decision="", exit_code=-1,
+                started="", cwd=None, now=None):
+    """Build one redacted event, same path as the CLI.
+
+    ``now`` and ``cwd`` are injectable so an offline harness can replay the
+    sink with fixed timestamps and no dependence on the caller's directory.
+    """
+    if now is None:
+        now = dt.datetime.now().astimezone()
+    if cwd is None:
+        cwd = os.getcwd()
+    event = {
+        "ts": now.isoformat(timespec="milliseconds"),
+        "kind": kind,
+        "cwd": clean_and_redact(str(cwd))[:500],
+        "session": session,
+        "text": clean_and_redact(text)[:2000],
+    }
+    if decision:
+        try:
+            event["router"] = _redact_obj(json.loads(decision))
+        except ValueError:
+            event["router_raw"] = clean_and_redact(decision)[:500]
+    if kind == "command_end":
+        event["exit_code"] = exit_code
+        if started:
+            try:
+                event["duration_ms"] = int(time.time() * 1000) - int(started)
+            except ValueError:
+                pass
+    return event
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--session", default=os.environ.get("ASH_SESSION", "ash-default"))

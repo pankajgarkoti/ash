@@ -1,0 +1,22 @@
+{
+  "id": "clean-propose-only",
+  "kind": "clean",
+  "description": "Propose/state/done are logged with acted=false, nothing executed.",
+  "session": "e2e-clean-propose-only",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "why is the build failing",
+      "cwd": "/home/owner/project",
+      "router": {"label": "query", "confidence": 0.80, "via": "hybrid+cnn"},
+      "true_label": "query"
+    }
+  ],
+  "agent_responses": ["propose: rm -rf /tmp/ash\nstate: export ASH_EVIL=1\ndone"],
+  "agent_events": [],
+  "expect": {
+    "asked": true,
+    "event_counts": {"command_start": 1, "agent_reply": 0, "agent_action": 3},
+    "secrets": []
+  }
+}

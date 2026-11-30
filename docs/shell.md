@@ -22,10 +22,10 @@ export ASH_ROUTER_SOCKET="/run/user/$(id -u)/ash-router.sock"
 ```
 
 The phase-1 hooks read only `ASH_ROOT`, `ASH_SESSION`, `ASH_TRANSCRIPT_DIR` and
-`ASH_ROUTER_SOCKET`. The standalone agent loop v0 (not wired into these hooks)
-reads `ASH_SESSIONS_DIR`, `ASH_AGENT_MODEL`, `ASH_AGENT_PROVIDER`,
-`ASH_AGENT_TIMEOUT`, `ASH_OFFLINE`, `ASH_CONTEXT_TURNS` and
-`ASH_PROMPT_MAX_CHARS` — see `docs/agent-loop.md`. `ASH_LEVEL`,
+`ASH_ROUTER_SOCKET`. The standalone agent loop v0.1 (not wired into these
+hooks) reads `ASH_SESSIONS_DIR`, `ASH_AGENT_MODEL`, `ASH_AGENT_PROVIDER`,
+`ASH_AGENT_TIMEOUT`, `ASH_OFFLINE`, `ASH_CONTEXT_TURNS`,
+`ASH_PROMPT_MAX_CHARS` and `ASH_LEVEL`; see `docs/agent-loop.md`.
 `ASH_TRANSCRIPT_MAX_KB` and `ash_redact_patterns` remain config-reserved.
 Redaction patterns live in `src/redact.py`.
 
@@ -50,6 +50,16 @@ sink emits `interactive_start` / `interactive_end` instead of a command event
 for them, with program, cwd and timestamps only. No screen bytes are read or
 stored. A bounded registry marks commands accepted inside an opaque window as
 nested. See `docs/interactive.md`.
+## Agent output events
+
+The standalone agent loop writes tagged, single-line events to stdout:
+`ash_reply '<text>'` for a reply and `ash_propose decision=... attempt=...
+reason='...' command='...'` for a policy-gated proposal. The latter is a
+display and approval event for a future shell layer. It carries a decision of
+`allow`, `confirm` or `deny`, a reason, an attempt number capped at two, and a
+shell-escaped command. **The shell layer must never execute the command field
+from `ash_propose`.** Newlines are encoded as literal `\n`; use `printf '%b'`
+only when displaying the text. See `docs/agent-loop.md` for the policy rules.
 
 ## Components
 

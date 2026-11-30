@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""ash agent loop v0 — minimal, reply-only.
+"""ash agent loop v0.1, reply-only, with a policy gate for proposals.
 
 Reads the phase-1 redacted JSONL transcript, builds a bounded prompt, makes ONE
-provider call, and acts on ``reply:`` only. ``propose:`` / ``state:`` / ``done``
-are parsed and logged but NEVER executed or applied.
+provider call, and acts on ``reply:`` only. ``propose:`` is classified by the
+pure policy in ``ash_policy.py`` and emitted as a tagged ``ash_propose`` event
+for the shell layer: ``allow``, ``confirm`` or ``deny`` with a reason and an
+attempt number. No proposal is ever executed or applied. ``state:`` and
+``done`` stay logged-only as in v0.
 
 There is deliberately no planner, no subagents, no tool registry, no streaming
 UI, and no channel back into the live shell's cwd/exports/aliases. Everything
@@ -14,6 +17,7 @@ One-shot use::
 
     python3 src/ash_agent.py --session ash-20261130-1234
     python3 src/ash_agent.py --session ... --print-prompt   # no provider call
+    python3 src/ash_agent.py --session ... --level L3 --trigger repair
 """
 import argparse
 import datetime as dt
@@ -24,7 +28,7 @@ import re
 import shlex
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +36,10 @@ sys.path.insert(0, str(ROOT / "src"))
 from redact import clean_and_redact  # noqa: E402
 from ash_interactive import is_interactive_event  # noqa: E402
 from ash_interactive import prompt_line as interactive_prompt_line  # noqa: E402
+from ash_policy import (  # noqa: E402
+    MAX_ATTEMPTS, format_ash_propose, normalize_level, normalize_trigger,
+    decide,
+)
 
 DEFAULT_MODEL = "opencode/hy4-flash-free#high"
 MAX_FIELD_CHARS = 600          # per-field cap before a reference is substituted
@@ -180,7 +188,7 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None):
         "and timestamps. No screen bytes are captured or shown.\n"
         "Respond with only this protocol, one tag per line:\n"
         "  reply: <text>     - shown to the user (the only action taken in v0)\n"
-        "  propose: <text>   - logged only, never executed\n"
+        "  propose: <text>   - policy-gated, never executed by the agent\n"
         "  state: <text>     - logged only, never applied\n"
         "  done              - logged only\n"
         "Anything after a tag, up to the next tag, is that item's text.\n"
@@ -221,6 +229,11 @@ class Output:
     text: str = ""
     action_kind: str = ""
     acted: bool = False
+    decision: str = ""
+    reason: str = ""
+    risk: str = ""
+    attempt: int = 0
+    command: str = ""
 
 
 _TAGS = (("reply:", "reply"), ("propose:", "propose"), ("state:", "state"))
@@ -250,12 +263,31 @@ def parse_protocol(raw):
     return actions
 
 
-def plan(actions):
-    """v0 plan: reply is the ONLY executable output. Everything else is logged."""
+def plan(actions, level=None, trigger=None, attempt=None):
+    """Pure plan. Replies are emitted; proposals get a policy decision.
+
+    Nothing here runs a command or mutates state. Each proposal gets its own
+    attempt number so a semantic retry at L3 is never silent.
+    """
+    lvl = normalize_level(level if level is not None
+                          else os.environ.get("ASH_LEVEL"))
+    trg = normalize_trigger(trigger)
+    number = int(attempt if attempt is not None else 1)
     outputs = []
     for action in actions:
         if action.kind == "reply" and action.text.strip():
             outputs.append(Output(kind="ash_reply", text=action.text))
+        elif action.kind == "propose" and action.text.strip():
+            verdict = decide(action.text, lvl, trg, number)
+            # Redact before the tagged line leaves the process, just as replies
+            # and transcript text are redacted. Escaping happens downstream.
+            verdict = replace(verdict, command=_turn_text(verdict.command))
+            outputs.append(Output(
+                kind="ash_propose", text=format_ash_propose(verdict),
+                action_kind="propose", acted=False, decision=verdict.decision,
+                reason=verdict.reason, risk=verdict.risk, attempt=number,
+                command=verdict.command))
+            number += 1
         else:
             outputs.append(Output(kind="agent_action_log", text=action.text,
                                   action_kind=action.kind, acted=False))
@@ -285,6 +317,17 @@ def emit_outputs(session, outputs, stream=None):
             stream.write(format_ash_reply(output.text) + "\n")
             append_event(session, {"ts": _now(), "kind": "agent_reply",
                                    "text": _turn_text(output.text)})
+        elif output.kind == "ash_propose":
+            # A tagged event for the shell layer. It is an approval record, not
+            # an instruction: there is no runner here and none is called.
+            stream.write(output.text + "\n")
+            append_event(session, {
+                "ts": _now(), "kind": "agent_action", "action": "propose",
+                "acted": False, "decision": output.decision,
+                "reason": output.reason, "risk": output.risk,
+                "attempt": output.attempt,
+                "text": _turn_text(output.command or output.text),
+            })
         elif output.kind == "agent_action_log":
             append_event(session, {"ts": _now(), "kind": "agent_action",
                                    "action": output.action_kind, "acted": False,
@@ -341,26 +384,43 @@ def _now():
     return dt.datetime.now().astimezone().isoformat(timespec="milliseconds")
 
 
-def run(session, provider=None, cwd=None, stream=None):
-    """One turn: build prompt -> one provider call -> reply-only execution."""
+def _next_attempt(session):
+    """Continue the attempt count across turns and across proposals in a turn."""
+    prior = sum(1 for ev in read_events(session)
+                if ev.get("kind") == "agent_action" and ev.get("action") == "propose")
+    return prior + 1
+
+
+def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
+        attempt=None):
+    """One turn: build prompt -> one provider call -> gated output.
+
+    Replies are emitted exactly as in v0. Proposals are classified and emitted
+    as ``ash_propose`` lines; no command is run and no shell state is changed.
+    """
     prompt = build_prompt(session, cwd=cwd)
     raw = (provider if provider is not None else OpencodeProvider()).call(prompt)
     actions = parse_protocol(raw)
-    outputs = plan(actions)
+    first = int(attempt if attempt is not None else _next_attempt(session))
+    outputs = plan(actions, level=level, trigger=trigger, attempt=first)
     emit_outputs(session, outputs, stream)
     return outputs
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="ash reply-only agent loop v0")
+    ap = argparse.ArgumentParser(description="ash reply-only agent loop v0.1")
     ap.add_argument("--session", default=os.environ.get("ASH_SESSION", "ash-default"))
     ap.add_argument("--print-prompt", action="store_true",
                     help="build and print the bounded prompt; make no provider call")
+    ap.add_argument("--level", default=None,
+                    help="intervention level L0..L3 (default: ASH_LEVEL or L1)")
+    ap.add_argument("--trigger", default=None,
+                    help="routing cause: ?, nl, fallback, repair, auto")
     args = ap.parse_args(argv)
     if args.print_prompt:
         print(build_prompt(args.session))
         return 0
-    run(args.session)
+    run(args.session, level=args.level, trigger=args.trigger)
     return 0
 
 

@@ -1,0 +1,22 @@
+{
+  "id": "clean-query-reply",
+  "kind": "clean",
+  "description": "Natural-language query routed to the agent, one reply emitted.",
+  "session": "e2e-clean-query-reply",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "how do I undo the last commit",
+      "cwd": "/home/owner/project",
+      "router": {"label": "query", "confidence": 0.88, "via": "hybrid+cnn"},
+      "true_label": "query"
+    }
+  ],
+  "agent_responses": ["reply: Use git reset --soft HEAD~1"],
+  "agent_events": [],
+  "expect": {
+    "asked": true,
+    "event_counts": {"command_start": 1, "agent_reply": 1, "agent_action": 0},
+    "secrets": []
+  }
+}

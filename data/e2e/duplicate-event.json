@@ -1,0 +1,36 @@
+{
+  "id": "duplicate-event",
+  "kind": "adversarial",
+  "description": "The same sink event was appended twice to one session.",
+  "session": "e2e-duplicate-event",
+  "sink_events": [
+    {
+      "ts": "2026-12-01T00:00:00.000+00:00",
+      "kind": "command_start",
+      "text": "git status",
+      "cwd": "/home/owner/project",
+      "router": {"label": "command", "confidence": 0.97, "via": "hybrid+cnn"},
+      "true_label": "command"
+    },
+    {
+      "ts": "2026-12-01T00:00:00.000+00:00",
+      "kind": "command_start",
+      "text": "git status",
+      "cwd": "/home/owner/project",
+      "router": {"label": "command", "confidence": 0.97, "via": "hybrid+cnn"},
+      "true_label": "command"
+    },
+    {
+      "kind": "command_end",
+      "text": "git status",
+      "exit": 0
+    }
+  ],
+  "agent_responses": [],
+  "agent_events": [],
+  "expect": {
+    "asked": false,
+    "event_counts": {"command_start": 2, "command_end": 1},
+    "secrets": []
+  }
+}

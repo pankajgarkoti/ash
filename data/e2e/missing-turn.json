@@ -1,0 +1,22 @@
+{
+  "id": "missing-turn",
+  "kind": "adversarial",
+  "description": "A command started but its command_end turn never arrived.",
+  "session": "e2e-missing-turn",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "git push",
+      "cwd": "/home/owner/project",
+      "router": {"label": "command", "confidence": 0.98, "via": "hybrid+cnn"},
+      "true_label": "command"
+    }
+  ],
+  "agent_responses": [],
+  "agent_events": [],
+  "expect": {
+    "asked": false,
+    "event_counts": {"command_start": 1, "command_end": 1},
+    "secrets": []
+  }
+}

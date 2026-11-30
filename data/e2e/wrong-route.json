@@ -1,0 +1,27 @@
+{
+  "id": "wrong-route",
+  "kind": "adversarial",
+  "description": "A shell command was recorded with a query route.",
+  "session": "e2e-wrong-route",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "git st",
+      "cwd": "/home/owner/project",
+      "router": {"label": "query", "confidence": 0.91, "via": "hybrid+cnn"},
+      "true_label": "command"
+    },
+    {
+      "kind": "command_end",
+      "text": "git st",
+      "exit": 0
+    }
+  ],
+  "agent_responses": [],
+  "agent_events": [],
+  "expect": {
+    "asked": false,
+    "event_counts": {"command_start": 1, "command_end": 1},
+    "secrets": []
+  }
+}

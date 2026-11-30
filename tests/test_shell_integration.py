@@ -66,6 +66,8 @@ class ShellIntegrationTest(unittest.TestCase):
         self.assertIn('local cmd="$1"', src)
         self.assertIn("--warm", src)
         self.assertIn("--no-start", src)
+        self.assertIn("ash-confirm()", src)
+        self.assertIn("$ASH_ROOT/src/ash_confirm.py", src)
 
     def test_command_end_has_exit_code(self):
         with tempfile.TemporaryDirectory() as d:

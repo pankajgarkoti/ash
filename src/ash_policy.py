@@ -298,20 +298,30 @@ def _one_line(text):
             .replace("\r", "\n").replace("\n", "\\n"))
 
 
-def format_ash_propose(decision):
+def format_ash_propose(decision, proposal_id=None):
     """One tagged, shell-escaped line for the shell layer.
 
-    ``ash_propose decision=... attempt=... reason='...' command='...'``
+    ``ash_propose id=... decision=... attempt=... reason='...' command='...'``
+
+    ``proposal_id`` is an opaque, session-scoped token supplied by the agent
+    loop when it writes the approval event. Confirmations name this id; they
+    never supply a replacement command.
 
     This is a display/approval event only. The shell layer must not execute the
     command field; there is no command runner in the agent.
     """
     if not isinstance(decision, Decision):
         raise TypeError("format_ash_propose expects a Decision")
-    return " ".join([
-        "ash_propose",
+    parts = ["ash_propose"]
+    if proposal_id is not None:
+        pid = str(proposal_id)
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", pid):
+            raise ValueError("proposal_id must be shell-safe [A-Za-z0-9_-]+")
+        parts.append("id=" + pid)
+    parts += [
         "decision=" + decision.decision,
         "attempt=" + str(decision.attempt),
         "reason=" + shlex.quote(_one_line(decision.reason)),
         "command=" + shlex.quote(_one_line(decision.command)),
-    ])
+    ]
+    return " ".join(parts)

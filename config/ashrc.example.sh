@@ -12,10 +12,26 @@ export ASH_TRANSCRIPT_DIR="$HOME/.local/state/ash/sessions"
 # export ASH_ROUTER_SOCKET="/run/user/$(id -u)/ash-router.sock"
 source "$ASH_ROOT/zsh/ash.zsh"
 
-# --- PHASE 2 / CONFIG-RESERVED: NOT READ BY PHASE 1 -------------------------
-# Everything below documents the intended surface only. Setting it today has
-# no effect: phase 1 never intervenes, never calls an agent, and has no output
-# capture or transcript window. Do not rely on these until the patch set ships.
+# --- AGENT LOOP v0: READ BY src/ash_agent.py (branch agent/loop-v0) ---------
+# The loop is reply-only and standalone; the phase-1 shell hooks above never
+# read these. See docs/agent-loop.md.
+
+# Session storage. The phase-1 sink writes ASH_TRANSCRIPT_DIR/<session>.jsonl;
+# the agent also keeps ~/.local/state/ash/sessions/<session-id>/transcript.jsonl.
+# export ASH_SESSIONS_DIR="$HOME/.local/state/ash/sessions"
+
+# One provider call per turn (default: opencode/hy4-flash-free#high).
+# export ASH_AGENT_MODEL="opencode/hy4-flash-free#high"
+# export ASH_AGENT_TIMEOUT=120
+# export ASH_OFFLINE=1          # refuse every remote provider call
+
+# Bounded prompt window: last N turns, hard char cap.
+# export ASH_CONTEXT_TURNS=20
+# export ASH_PROMPT_MAX_CHARS=12000
+
+# --- PHASE 2 / STILL CONFIG-RESERVED ---------------------------------------
+# Everything below documents the intended surface only. Phase 1 never
+# intervenes and has no output capture; these do not change execution today.
 
 # Router intervention level: L0 | L1 (default) | L2 | L3. See LABELING.md.
 # RESERVED (phase 2). Phase 1 only logs the route; it never changes execution.
@@ -25,15 +41,13 @@ source "$ASH_ROOT/zsh/ash.zsh"
 #   '? <text>' forces agent,  '! <cmd>' forces shell.
 # RESERVED (phase 2): these are currently plain shell text, not interpreted.
 
-# Inference provider for the (future) agent path; the router itself is local.
-# RESERVED (phase 2).
+# Legacy short provider alias: used by agent loop v0 only when ASH_AGENT_MODEL
+# is unset (produces opencode/<provider>#high). The router itself is local.
 # export ASH_AGENT_PROVIDER=hy4-flash-free
 
-# Transcript window cap. RESERVED (phase 2); phase 1 appends unbounded JSONL.
+# Transcript window cap in KB. RESERVED (phase 2); v0 caps chars, not KB, and
+# phase 1 still appends unbounded JSONL.
 # export ASH_TRANSCRIPT_MAX_KB=8
-
-# Offline mode (refuse remote calls). RESERVED (phase 2); no remote calls exist.
-# export ASH_OFFLINE=1
 
 # Secret redaction is implemented in src/redact.py (source of truth), not here.
 # The list below mirrors its current _PATTERNS for documentation only; editing

@@ -3,6 +3,8 @@
 A shell that knows when to stop being a shell.
 
 > **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. **No keystroke capture, no command-output capture, no agent routing, no agent execution, and no `?`/`!` handling yet.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
+>
+> **New: agent loop v0** (branch `agent/loop-v0`, not merged) is a standalone, reply-only loop: one bounded redacted prompt, one provider call, one `ash_reply` event. `propose:`/`state:` are logged but never executed. It is not wired into the shell hooks yet. See `docs/agent-loop.md`.
 
 `ash` is my attempt at a zsh/bash-like shell with a tiny local router in front of it. You type a line. If it looks like a command, it runs — immediately, with no model in the way. The intended design sends lines you *mean* rather than *type* to a coding agent, and lands accepted commands and agent replies in one turn-by-turn transcript.
 
@@ -27,7 +29,7 @@ The router is **English-only**. Non-English lines are labelled `out_of_scope`: k
 
 ## Where it is right now
 
-Still early: no shell patch, no agent execution. Phase 1 of the shell layer is in place using stock zsh hooks only (no ZLE widget or keybinding overrides); it logs the router decision and a redacted JSONL transcript. **Phase 1 does not route to an agent yet** — every accepted line still runs normally. The router pipeline is now much stronger, and the history of that strength matters.
+Still early: no shell patch, no shell-side agent execution. Phase 1 of the shell layer is in place using stock zsh hooks only (no ZLE widget or keybinding overrides); it logs the router decision and a redacted JSONL transcript. **Phase 1 does not route to an agent yet** — every accepted line still runs normally. On a separate branch there is now a minimal, reply-only agent loop (`src/ash_agent.py`): it reads the phase-1 transcript, makes one configurable provider call, and acts on `reply:` only. The router pipeline is now much stronger, and the history of that strength matters.
 
 First I widened the corpus far beyond voice: agent tool calls, opencode user/assistant/tool text, bus traffic, briefs, man pages, public English prose and command datasets. That produced ~344k lines, but it also exposed the real problem — most of it was not user-typed input. Six parallel labellers then went through 3,300 lines and kept only 260 real queries and 172 real commands; 2,482 lines were excluded as assistant prose, logs, stage dialogue and generated text.
 
@@ -76,6 +78,10 @@ python3 src/tinylm.py --benchmark                    # classical vs tiny fallbac
 python3 src/stress.py --hours 24 --rate 5000         # simulated campaign -> data/stress-report.md
 python3 src/bench.py --model models/router-v0.json --n 500
 python3 -m unittest discover -s tests -v
+
+# agent loop v0 (reply-only; branch agent/loop-v0, not merged):
+python3 src/ash_agent.py --session demo --print-prompt   # no provider call
+python3 -m unittest tests.test_ash_agent -v             # fake provider, no network
 ```
 
 Everything runs on CPU, with no dependencies for the core path. Nothing here executes the commands it reads.
@@ -101,10 +107,12 @@ PLAN.md         chronology, gates, phases beyond the router
 LABELING.md     how to label lines and levels
 docs/tinylm.md  tiny-model research and measured comparison
 src/            schema, redaction, ingest, router, tiny model, stress harness,
-                local router daemon/client + redacted transcript sink
+                local router daemon/client + redacted transcript sink,
+                ash_agent.py (reply-only agent loop v0)
 zsh/            phase-1 stock zsh preexec/precmd hooks: router confidence +
                 structured transcript (no ZLE widget / keybinding changes)
 docs/shell.md   shell-layer install and verification
+docs/agent-loop.md  reply-only agent loop v0, protocol and config
 data/           redacted corpora and stress report
 models/         versioned router artifacts
 tests/          unittest suite

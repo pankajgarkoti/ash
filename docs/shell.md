@@ -21,10 +21,12 @@ export ASH_SESSION="ash-$(date +%Y%m%d)-$$"
 export ASH_ROUTER_SOCKET="/run/user/$(id -u)/ash-router.sock"
 ```
 
-Phase 1 reads only `ASH_ROOT`, `ASH_SESSION`, `ASH_TRANSCRIPT_DIR` and
-`ASH_ROUTER_SOCKET`. The other knobs in `config/ashrc.example.sh`
-(`ASH_LEVEL`, `ASH_AGENT_PROVIDER`, `ASH_TRANSCRIPT_MAX_KB`, `ASH_OFFLINE`,
-`ash_redact_patterns`) are phase-2 config-reserved and have no effect today.
+The phase-1 hooks read only `ASH_ROOT`, `ASH_SESSION`, `ASH_TRANSCRIPT_DIR` and
+`ASH_ROUTER_SOCKET`. The standalone agent loop v0 (not wired into these hooks)
+reads `ASH_SESSIONS_DIR`, `ASH_AGENT_MODEL`, `ASH_AGENT_PROVIDER`,
+`ASH_AGENT_TIMEOUT`, `ASH_OFFLINE`, `ASH_CONTEXT_TURNS` and
+`ASH_PROMPT_MAX_CHARS` — see `docs/agent-loop.md`. `ASH_LEVEL`,
+`ASH_TRANSCRIPT_MAX_KB` and `ash_redact_patterns` remain config-reserved.
 Redaction patterns live in `src/redact.py`.
 
 ## What it records

@@ -17,6 +17,8 @@ ASH_SINK="$ASH_ROOT/src/ash_sink.py"
 ASH_CLIENT="$ASH_ROOT/src/ash_router_client.py"
 ASH_STARTED_MS=""
 ASH_LAST_CMD=""
+ASH_PENDING_DECISION=""
+ASH_LEVEL="${ASH_LEVEL:-L1}"
 
 autoload -Uz add-zsh-hook
 
@@ -31,6 +33,7 @@ _ash_preexec() {
     decision="$(python3 "$ASH_CLIENT" --no-start "$cmd" 2>/dev/null)"
   fi
   ASH_LAST_CMD="$cmd"
+  ASH_PENDING_DECISION="$decision"
   ASH_STARTED_MS="$(date +%s%3N)"
   _ash_sink --kind command_start --text "$cmd" --decision "$decision"
 }
@@ -51,3 +54,12 @@ fi
 
 add-zsh-hook preexec _ash_preexec
 add-zsh-hook precmd _ash_precmd
+
+# Explicit opt-in agent path. No keybinding changes, no ZLE widget, no silent
+# rerouting. The command still runs normally; use `ash-ask <text>` for NL work.
+if [[ "${ASH_AGENT_ENABLED:-0}" == "1" ]]; then
+  ash-ask() {
+    python3 "$ASH_ROOT/src/ash_shell.py" --line "$*" --session "$ASH_SESSION" \
+      --decision "$ASH_PENDING_DECISION" --level "$ASH_LEVEL"
+  }
+fi

@@ -113,6 +113,7 @@ src/            schema, redaction, ingest, router, tiny model, stress harness,
                 local router daemon/client + redacted transcript sink,
                 ash_agent.py (reply-only agent loop + propose policy gate),
                 ash_policy.py (pure risk class / level / attempt policy),
+                ash_shell.py (explicit opt-in agent entry point),
                 e2e_harness.py (unexpected-behaviour replay harness)
 zsh/            phase-1 stock zsh preexec/precmd hooks: router confidence +
                 structured transcript (no ZLE widget / keybinding changes)
@@ -120,6 +121,7 @@ docs/shell.md   shell-layer install and verification
 docs/agent-loop.md  agent loop, protocol, policy gate and config
 docs/e2e.md     unexpected-behaviour taxonomy, fixtures and harness
 docs/interactive.md opaque interactive-program sessions
+docs/release-v1.md v1 gates, install and rollback
 data/           redacted corpora, stress report, e2e fixtures + report
 models/         versioned router artifacts
 tests/          unittest suite

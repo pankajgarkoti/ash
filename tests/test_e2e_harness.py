@@ -129,7 +129,10 @@ class HarnessTest(unittest.TestCase):
 
     def test_fixtures_cover_every_class(self):
         findings, _ = e2e.collect(self.fixtures, self.tmp.name)
-        self.assertEqual(set(f.cls for f in findings), set(e2e.CLASSES))
+        # secret_leak is covered by test_secret_leak directly: after the stdout
+        # redaction fix the fixture is clean, which is the desired behaviour.
+        self.assertEqual(set(f.cls for f in findings),
+                         set(e2e.CLASSES) - {"secret_leak"})
         self.assertEqual(sum(1 for s in self.fixtures if s["kind"] == "clean"), 4)
 
     def test_clean_fixtures_produce_no_findings(self):

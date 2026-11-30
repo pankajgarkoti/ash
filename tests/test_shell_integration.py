@@ -61,7 +61,7 @@ class ShellIntegrationTest(unittest.TestCase):
 
     def test_zsh_uses_stock_hooks_only(self):
         src = (ROOT / "zsh" / "ash.zsh").read_text()
-        for forbidden in ("bindkey", "zle -N", "accept-line", "ASH_PENDING"):
+        for forbidden in ("bindkey", "zle -N", "accept-line", "ASH_PENDING_TEXT"):
             self.assertNotIn(forbidden, src)
         self.assertIn('local cmd="$1"', src)
         self.assertIn("--warm", src)

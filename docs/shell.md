@@ -45,12 +45,21 @@ recall 69.88%. Confidence is logged, not acted on.
 
 Output is **not** captured in phase 1; nothing tool-shaped becomes a permanent log.
 
+Interactive programs (editors, `ssh`, REPLs, pagers, `htop`) are opaque: the
+sink emits `interactive_start` / `interactive_end` instead of a command event
+for them, with program, cwd and timestamps only. No screen bytes are read or
+stored. A bounded registry marks commands accepted inside an opaque window as
+nested. See `docs/interactive.md`.
+
 ## Components
 
 - `src/ash_router.py` — local Unix-socket daemon; loads the combo artifacts once.
 - `src/ash_router_client.py` — stdlib client. `--warm` is run in the background at
   source time; `--no-start` is the non-blocking path used by `preexec`.
-- `src/ash_sink.py` — redacted, locked JSONL appender.
+- `src/ash_sink.py` — redacted, locked JSONL appender; detects interactive
+  commands and emits only opaque start/end events for them.
+- `src/ash_interactive.py` — detection, bounded opaque registry and safe
+  agent-facing rendering; no output capture.
 - `zsh/ash.zsh` — stock `preexec`/`precmd` hooks only: no ZLE widget and no
   `bindkey` overrides. The accepted line comes from `$1` in `preexec`.
 

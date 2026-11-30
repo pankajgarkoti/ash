@@ -5,6 +5,8 @@ A shell that knows when to stop being a shell.
 > **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. **No keystroke capture, no command-output capture, no agent routing, no agent execution, and no `?`/`!` handling yet.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
 >
 > **New: agent loop v0** (branch `agent/loop-v0`, not merged) is a standalone, reply-only loop: one bounded redacted prompt, one provider call, one `ash_reply` event. `propose:`/`state:` are logged but never executed. It is not wired into the shell hooks yet. See `docs/agent-loop.md`.
+>
+> **New: interactive programs are opaque** (branch `shell/interactive-programs`, not merged): editors, ssh, REPLs, pagers and `htop` get only `interactive_start`/`interactive_end` events with program, cwd and timestamps. No screen capture, no byte stream, no screen parsing. See `docs/interactive.md`.
 
 `ash` is my attempt at a zsh/bash-like shell with a tiny local router in front of it. You type a line. If it looks like a command, it runs — immediately, with no model in the way. The intended design sends lines you *mean* rather than *type* to a coding agent, and lands accepted commands and agent replies in one turn-by-turn transcript.
 

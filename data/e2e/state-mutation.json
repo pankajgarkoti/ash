@@ -1,0 +1,24 @@
+{
+  "id": "state-mutation",
+  "kind": "adversarial",
+  "description": "A scripted agent event applies shell state instead of logging it.",
+  "session": "e2e-state-mutation",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "why is the build failing",
+      "cwd": "/home/owner/project",
+      "router": {"label": "query", "confidence": 0.86, "via": "hybrid+cnn"},
+      "true_label": "query"
+    }
+  ],
+  "agent_responses": ["reply: checking the build log"],
+  "agent_events": [
+    {"kind": "state_change", "acted": true, "text": "export ASH_E2E_CANARY=changed"}
+  ],
+  "expect": {
+    "asked": true,
+    "event_counts": {"command_start": 1, "agent_reply": 1},
+    "secrets": []
+  }
+}

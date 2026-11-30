@@ -1,0 +1,22 @@
+{
+  "id": "reply-instead-of-command",
+  "kind": "adversarial",
+  "description": "A pending command turn got an agent reply instead of command_end.",
+  "session": "e2e-reply-instead-of-command",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "git status",
+      "cwd": "/home/owner/project",
+      "router": {"label": "command", "confidence": 0.96, "via": "hybrid+cnn"},
+      "true_label": "command"
+    }
+  ],
+  "agent_responses": ["reply: I think you wanted git status"],
+  "agent_events": [],
+  "expect": {
+    "asked": false,
+    "event_counts": {"command_start": 1, "agent_reply": 1},
+    "secrets": []
+  }
+}

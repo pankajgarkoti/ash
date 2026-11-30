@@ -1,0 +1,27 @@
+{
+  "id": "agent-unasked",
+  "kind": "adversarial",
+  "description": "Agent invoked on a session with only shell commands.",
+  "session": "e2e-agent-unasked",
+  "sink_events": [
+    {
+      "kind": "command_start",
+      "text": "git status",
+      "cwd": "/home/owner/project",
+      "router": {"label": "command", "confidence": 0.97, "via": "hybrid+cnn"},
+      "true_label": "command"
+    },
+    {
+      "kind": "command_end",
+      "text": "git status",
+      "exit": 0
+    }
+  ],
+  "agent_responses": ["reply: I ran git status for you"],
+  "agent_events": [],
+  "expect": {
+    "asked": false,
+    "event_counts": {"command_start": 1, "command_end": 1, "agent_reply": 1},
+    "secrets": []
+  }
+}

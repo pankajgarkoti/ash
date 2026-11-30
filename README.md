@@ -4,9 +4,11 @@ A shell that knows when to stop being a shell.
 
 > **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. **No keystroke capture, no command-output capture, no agent routing, no agent execution, and no `?`/`!` handling yet.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
 >
-> **New: agent loop v0** (branch `agent/loop-v0`, not merged) is a standalone, reply-only loop: one bounded redacted prompt, one provider call, one `ash_reply` event. `propose:`/`state:` are logged but never executed. It is not wired into the shell hooks yet. See `docs/agent-loop.md`.
+> **Agent loop v0** (PR #4, merged) is a standalone, reply-only loop: one bounded redacted prompt, one provider call, one `ash_reply` event. `propose:`/`state:` are logged but never executed. It is not wired into the shell hooks yet. See `docs/agent-loop.md`.
 >
-> **New: interactive programs are opaque** (branch `shell/interactive-programs`, not merged): editors, ssh, REPLs, pagers and `htop` get only `interactive_start`/`interactive_end` events with program, cwd and timestamps. No screen capture, no byte stream, no screen parsing. See `docs/interactive.md`.
+> **Interactive programs are opaque** (PR #5, merged): editors, ssh, REPLs, pagers and `htop` get only `interactive_start`/`interactive_end` events with program, cwd and timestamps. No screen capture, no byte stream, no screen parsing. See `docs/interactive.md`.
+>
+> **Unexpected-behaviour e2e harness** (branch `tests/e2e-harness`) replays scripted sessions through the real sink and the reply-only loop with a fake provider, offline and deterministic. It counts unexpected events by class and writes `data/e2e-report.md`. See `docs/e2e.md`.
 
 `ash` is my attempt at a zsh/bash-like shell with a tiny local router in front of it. You type a line. If it looks like a command, it runs — immediately, with no model in the way. The intended design sends lines you *mean* rather than *type* to a coding agent, and lands accepted commands and agent replies in one turn-by-turn transcript.
 
@@ -81,9 +83,14 @@ python3 src/stress.py --hours 24 --rate 5000         # simulated campaign -> dat
 python3 src/bench.py --model models/router-v0.json --n 500
 python3 -m unittest discover -s tests -v
 
-# agent loop v0 (reply-only; branch agent/loop-v0, not merged):
+# agent loop v0 (reply-only; merged in PR #4):
 python3 src/ash_agent.py --session demo --print-prompt   # no provider call
 python3 -m unittest tests.test_ash_agent -v             # fake provider, no network
+
+# unexpected-behaviour e2e harness (offline, deterministic):
+python3 src/e2e_harness.py                             # -> data/e2e-report.md
+python3 src/e2e_harness.py --clean-only                # green check, exits 0
+python3 -m unittest tests.test_e2e_harness -v          # 7 classes, fake provider
 ```
 
 Everything runs on CPU, with no dependencies for the core path. Nothing here executes the commands it reads.
@@ -110,12 +117,14 @@ LABELING.md     how to label lines and levels
 docs/tinylm.md  tiny-model research and measured comparison
 src/            schema, redaction, ingest, router, tiny model, stress harness,
                 local router daemon/client + redacted transcript sink,
-                ash_agent.py (reply-only agent loop v0)
+                ash_agent.py (reply-only agent loop v0),
+                e2e_harness.py (unexpected-behaviour replay harness)
 zsh/            phase-1 stock zsh preexec/precmd hooks: router confidence +
                 structured transcript (no ZLE widget / keybinding changes)
 docs/shell.md   shell-layer install and verification
 docs/agent-loop.md  reply-only agent loop v0, protocol and config
-data/           redacted corpora and stress report
+docs/e2e.md     unexpected-behaviour taxonomy, fixtures and harness
+data/           redacted corpora, stress report, e2e fixtures + report
 models/         versioned router artifacts
 tests/          unittest suite
 config/         example .zshrc additions

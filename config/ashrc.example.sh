@@ -12,7 +12,7 @@ export ASH_TRANSCRIPT_DIR="$HOME/.local/state/ash/sessions"
 # export ASH_ROUTER_SOCKET="/run/user/$(id -u)/ash-router.sock"
 source "$ASH_ROOT/zsh/ash.zsh"
 
-# --- AGENT LOOP v0: READ BY src/ash_agent.py (branch agent/loop-v0) ---------
+# --- AGENT LOOP v0.1: READ BY src/ash_agent.py (merged in PR #4) ------------
 # The loop is reply-only and standalone; the phase-1 shell hooks above never
 # read these. See docs/agent-loop.md.
 
@@ -33,8 +33,10 @@ source "$ASH_ROOT/zsh/ash.zsh"
 # Everything below documents the intended surface only. Phase 1 never
 # intervenes and has no output capture; these do not change execution today.
 
-# Router intervention level: L0 | L1 (default) | L2 | L3. See LABELING.md.
-# RESERVED (phase 2). Phase 1 only logs the route; it never changes execution.
+# Intervention level: L0 | L1 (default) | L2 | L3. See LABELING.md.
+# Now read by src/ash_agent.py:propose policy gate (L0 denies every proposal,
+# L1 sigil/nl only, L2 adds syntax/not-found fallback, L3 adds two repairs).
+# Still RESERVED for the phase-1 zsh hooks, which only log the route.
 # export ASH_LEVEL=L1
 
 # Explicit per-line overrides are planned for every level:

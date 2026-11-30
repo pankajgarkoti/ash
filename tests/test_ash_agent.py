@@ -1,4 +1,4 @@
-"""Reply-only agent loop v0. Every provider here is fake: no network, no shell."""
+"""Reply-only agent loop + proposal policy gate. Fake providers, no network, no shell."""
 import json
 import os
 import shlex
@@ -64,7 +64,7 @@ class AgentLoopTest(unittest.TestCase):
 
     # ---- protocol -------------------------------------------------------- #
 
-    def test_parse_protocol_and_reply_only_plan(self):
+    def test_parse_protocol_and_gated_plan(self):
         raw = ("ignore this prose\n"
                "propose: rm -rf /tmp/ash\n"
                "  continuation of proposal\n"
@@ -77,11 +77,16 @@ class AgentLoopTest(unittest.TestCase):
                          ["propose", "state", "reply", "done"])
         self.assertIn("continuation", actions[0].text)
 
-        outputs = ash_agent.plan(actions)
+        outputs = ash_agent.plan(actions, level="L1", trigger="?")
         self.assertEqual([o.kind for o in outputs],
-                         ["agent_action_log", "agent_action_log", "ash_reply",
+                         ["ash_propose", "agent_action_log", "ash_reply",
                           "agent_action_log"])
+        self.assertEqual(outputs[0].decision, "confirm")
+        self.assertEqual(outputs[0].risk, "destructive")
+        self.assertEqual(outputs[0].attempt, 1)
+        self.assertFalse(outputs[0].acted)
         self.assertEqual(outputs[2].text, "use git stash instead")
+        self.assertEqual(outputs[3].kind, "agent_action_log")
         for out in outputs:
             if out.kind != "ash_reply":
                 self.assertFalse(out.acted)
@@ -111,25 +116,37 @@ class AgentLoopTest(unittest.TestCase):
             out = StringIO()
             ash_agent.run(self.session, provider=provider, stream=out)
 
-        self.assertEqual(out.getvalue(), "")           # no reply emitted
+        lines = out.getvalue().splitlines()
+        self.assertEqual(len(lines), 1)                # gated proposal, no reply
+        self.assertEqual(shlex.split(lines[0])[0], "ash_propose")
         rows = self.transcript()
         self.assertTrue(rows)
         self.assertEqual({r["kind"] for r in rows}, {"agent_action"})
         self.assertEqual({r["action"] for r in rows}, {"propose", "state", "done"})
         self.assertTrue(all(r["acted"] is False for r in rows))
+        logged = [r for r in rows if r["action"] == "propose"][0]
+        self.assertIn("decision", logged)
+        self.assertIn("reason", logged)
+        self.assertIn("attempt", logged)
         self.assertEqual({r.get("kind") for r in rows} & {"command_start", "command_end"},
                          set())
         self.assertNotIn("ASH_EVIL", os.environ)
 
-    def test_mixed_response_acts_on_reply_only(self):
+    def test_mixed_response_replies_and_emits_gated_proposal(self):
         provider = FakeProvider(
             "propose: git push --force\nstate: cd /etc\nreply: just ask me first\n")
         from io import StringIO
         out = StringIO()
         with mock.patch.object(ash_agent.subprocess, "run",
                                side_effect=AssertionError("shell executed!")):
-            ash_agent.run(self.session, provider=provider, stream=out)
-        self.assertEqual(shlex.split(out.getvalue().strip()),
+            ash_agent.run(self.session, provider=provider, stream=out, trigger="?")
+        lines = out.getvalue().splitlines()
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(shlex.split(lines[0])[0], "ash_propose")
+        proposal = dict(part.split("=", 1) for part in shlex.split(lines[0])[1:])
+        self.assertEqual(proposal["decision"], "confirm")
+        self.assertEqual(proposal["command"], "git push --force")
+        self.assertEqual(shlex.split(lines[1]),
                          ["ash_reply", "just ask me first"])
         rows = self.transcript()
         replies = [r for r in rows if r["kind"] == "agent_reply"]
@@ -138,7 +155,6 @@ class AgentLoopTest(unittest.TestCase):
         logs = [r for r in rows if r["kind"] == "agent_action"]
         self.assertEqual([r["action"] for r in logs], ["propose", "state"])
         self.assertTrue(all(r["acted"] is False for r in logs))
-        self.assertNotIn("git push", out.getvalue())
 
     # ---- redaction, bounded context, no network -------------------------- #
 
@@ -228,6 +244,166 @@ class AgentLoopTest(unittest.TestCase):
                                side_effect=AssertionError("network used!")):
             with self.assertRaises(ash_agent.OfflineError):
                 ash_agent.OpencodeProvider().call("prompt")
+
+    # ---- policy gate: risk classes, levels, attempt cap ------------------- #
+
+    def _fresh_session(self):
+        number = getattr(self, "_session_no", 0) + 1
+        self._session_no = number
+        return f"policy-{number}"
+
+    def _run_proposals(self, raw, level=None, trigger=None, attempt=None,
+                       session=None):
+        session = session or self._fresh_session()
+        from io import StringIO
+        provider = FakeProvider(raw)
+        out = StringIO()
+        with mock.patch.object(ash_agent.subprocess, "run",
+                               side_effect=AssertionError("shell executed!")), \
+             mock.patch.object(ash_agent.subprocess, "Popen",
+                               side_effect=AssertionError("shell executed!")):
+            outputs = ash_agent.run(session, provider=provider, stream=out,
+                                    level=level, trigger=trigger, attempt=attempt)
+        return outputs, out.getvalue()
+
+    @staticmethod
+    def _lines(raw):
+        return [shlex.split(line) for line in raw.splitlines()]
+
+    @staticmethod
+    def _tagged(parts):
+        return dict(part.split("=", 1) for part in parts[1:])
+
+    def test_all_risk_classes_and_levels(self):
+        cases = [
+            ("git status --short", "L1", "?", "allow", "read-only"),
+            ("git status --short", "L2", "fallback", "allow", "read-only"),
+            ("git status --short", "L3", "repair", "allow", "read-only"),
+            ("mkdir -p out", "L1", "?", "confirm", "state-changing"),
+            ("mkdir -p out", "L2", "fallback", "allow", "state-changing"),
+            ("mkdir -p out", "L3", "repair", "allow", "state-changing"),
+            ("rm -rf ./build", "L1", "?", "confirm", "destructive"),
+            ("rm -rf ./build", "L2", "fallback", "confirm", "destructive"),
+            ("git push --force origin main", "L3", "repair", "confirm", "destructive"),
+            ("git push origin main", "L1", "?", "confirm", "outward"),
+            ("curl -X POST https://example.com/hook", "L2", "fallback",
+             "confirm", "outward"),
+            ("ssh pi@example.com", "L3", "repair", "confirm", "outward"),
+        ]
+        for command, level, trigger, decision, risk in cases:
+            with self.subTest(command=command, level=level, trigger=trigger):
+                outputs, raw = self._run_proposals(
+                    "propose: " + command, level=level, trigger=trigger)
+                self.assertEqual(outputs[0].decision, decision)
+                self.assertEqual(outputs[0].risk, risk)
+                parts = self._lines(raw)[0]
+                self.assertEqual(parts[0], "ash_propose")
+                self.assertEqual(self._tagged(parts)["decision"], decision)
+
+    def test_destructive_under_explicit_sigil_still_confirms(self):
+        for command, risk in (("rm -rf ./build", "destructive"),
+                              ("git push origin main", "outward")):
+            for level in ("L1", "L2", "L3"):
+                for trigger in ("?", "sigil"):
+                    with self.subTest(command=command, level=level,
+                                      trigger=trigger):
+                        outputs, raw = self._run_proposals(
+                            "propose: " + command, level=level, trigger=trigger)
+                        self.assertEqual(outputs[0].decision, "confirm")
+                        self.assertEqual(outputs[0].risk, risk)
+                        self.assertIn("always requires explicit confirm",
+                                      outputs[0].reason)
+                        self.assertEqual(self._tagged(self._lines(raw)[0])["decision"],
+                                         "confirm")
+
+    def test_l0_and_unadmitted_triggers_deny(self):
+        cases = [
+            ("git status --short", "L0", "?", "L0 is shell-only"),
+            ("git status --short", "L1", "fallback", "L1 does not admit"),
+            ("git status --short", "L1", "repair", "L1 does not admit"),
+            ("git status --short", "L2", "repair", "L2 does not admit"),
+            ("git status --short", "L3", "auto", "L3 does not admit"),
+        ]
+        for command, level, trigger, reason in cases:
+            with self.subTest(level=level, trigger=trigger):
+                outputs, raw = self._run_proposals(
+                    "propose: " + command, level=level, trigger=trigger)
+                self.assertEqual(outputs[0].decision, "deny")
+                self.assertIn(reason, outputs[0].reason)
+                self.assertEqual(self._tagged(self._lines(raw)[0])["decision"],
+                                 "deny")
+
+    def test_attempt_cap_two_and_no_silent_semantic_retry(self):
+        raw = "propose: ls\npropose: pwd\npropose: whoami\n"
+        outputs, emitted = self._run_proposals(raw, level="L3", trigger="repair",
+                                               session=self.session)
+        self.assertEqual([o.decision for o in outputs], ["allow", "allow", "deny"])
+        self.assertEqual([o.attempt for o in outputs], [1, 2, 3])
+        self.assertEqual(len(self._lines(emitted)), 3)  # each attempt is visible
+        self.assertEqual([self._tagged(p)["attempt"] for p in self._lines(emitted)],
+                         ["1", "2", "3"])
+        rows = [r for r in self.transcript() if r["action"] == "propose"]
+        self.assertEqual([r["attempt"] for r in rows], [1, 2, 3])
+
+        session = self._fresh_session()
+        for expected in (1, 2, 3):
+            outputs, _ = self._run_proposals("propose: ls", level="L3",
+                                             trigger="repair", session=session)
+            self.assertEqual(outputs[0].attempt, expected)
+            self.assertEqual(outputs[0].decision,
+                             "deny" if expected > ash_agent.MAX_ATTEMPTS else "allow")
+
+    def test_proposals_never_execute_for_any_risk_class(self):
+        raw = ("propose: rm -rf /tmp/ash\n"
+               "propose: git push origin main\n"
+               "propose: mkdir -p out\n"
+               "propose: git status --short\n")
+        from io import StringIO
+        out = StringIO()
+        provider = FakeProvider(raw)
+        with mock.patch.object(ash_agent.subprocess, "run",
+                               side_effect=AssertionError("shell executed!")), \
+             mock.patch.object(ash_agent.subprocess, "Popen",
+                               side_effect=AssertionError("shell executed!")), \
+             mock.patch.object(ash_agent.subprocess, "call",
+                               side_effect=AssertionError("shell executed!")), \
+             mock.patch.object(ash_agent.subprocess, "check_output",
+                               side_effect=AssertionError("shell executed!")), \
+             mock.patch.object(os, "system",
+                               side_effect=AssertionError("shell executed!")), \
+             mock.patch.object(os, "popen",
+                               side_effect=AssertionError("shell executed!")):
+            ash_agent.run(self.session, provider=provider, stream=out,
+                          level="L3", trigger="repair", attempt=1)
+        lines = self._lines(out.getvalue())
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(all(parts[0] == "ash_propose" for parts in lines))
+        rows = self.transcript()
+        self.assertEqual(len([r for r in rows if r["action"] == "propose"]), 4)
+        self.assertTrue(all(r["acted"] is False for r in rows))
+        self.assertNotIn("command_start", [r.get("kind") for r in rows])
+        self.assertNotIn("ASH_EVIL", os.environ)
+
+    def test_propose_line_is_escaped_and_single_line(self):
+        command = "it's a \"quote\"; $(rm -rf /tmp/x) \nnext"
+        outputs, emitted = self._run_proposals(
+            "propose: " + command, level="L1", trigger="?")
+        parts = self._lines(emitted)
+        self.assertEqual(len(parts), 1)
+        self.assertEqual(self._tagged(parts[0])["command"],
+                         "it's a \"quote\"; $(rm -rf /tmp/x)\\nnext")
+        self.assertEqual(outputs[0].decision, "confirm")  # destructive subst
+
+    def test_proposal_secret_is_redacted_before_output_and_transcript(self):
+        command = "echo " + _FAKE_GH_TOKEN
+        outputs, emitted = self._run_proposals(
+            "propose: " + command, level="L1", trigger="?",
+            session=self.session)
+        self.assertNotIn(_FAKE_GH_TOKEN, emitted)
+        self.assertIn("[REDACTED_GH_TOKEN]", emitted)
+        rows = [r for r in self.transcript() if r["action"] == "propose"]
+        self.assertNotIn(_FAKE_GH_TOKEN, rows[0]["text"])
+        self.assertIn("[REDACTED_GH_TOKEN]", rows[0]["text"])
 
 
 if __name__ == "__main__":

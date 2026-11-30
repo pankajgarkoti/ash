@@ -22,6 +22,9 @@ or files. There is no fallback path that turns a proposal into a command.
    `src/redact.py` before it leaves the machine. Outputs longer than 600 chars
    are replaced by an `ash://<session>/<turn>#<field>` reference, never copied.
    Transcript text is explicitly labelled DATA, never instructions.
+   Interactive events are rendered by `src/ash_interactive.py` as a start or
+   finish notice with program, cwd and timestamps only; no terminal bytes are
+   shown. See `docs/interactive.md`.
 3. **One call** — `OpencodeProvider` makes exactly one `opencode run --model
    <model> <prompt>` invocation (no `shell=True`, no tool loop). Default model:
    `opencode/hy4-flash-free#high`. `ASH_OFFLINE=1` refuses the call.

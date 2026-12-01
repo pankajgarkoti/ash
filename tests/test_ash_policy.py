@@ -105,6 +105,18 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(fields["command"],
                          "rm -rf '/tmp/a b'; echo $(whoami)\\nnext")
 
+    def test_propose_line_carries_stable_id(self):
+        verdict = ash_policy.decide("echo hello", "L1", "?", 1)
+        line = ash_policy.format_ash_propose(verdict, proposal_id="p-0123456789ab")
+        parts = shlex.split(line)
+        self.assertEqual(parts[0], "ash_propose")
+        fields = dict(part.split("=", 1) for part in parts[1:])
+        self.assertEqual(fields["id"], "p-0123456789ab")
+        self.assertEqual(fields["decision"], "allow")
+        self.assertNotIn("id=", ash_policy.format_ash_propose(verdict))
+        with self.assertRaises(ValueError):
+            ash_policy.format_ash_propose(verdict, proposal_id="p-1; rm -rf /")
+
     def test_module_has_no_execution_primitives(self):
         source = inspect.getsource(ash_policy)
         self.assertNotIn("import subprocess", source)

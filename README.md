@@ -7,7 +7,10 @@ A shell that knows when to stop being a shell.
 # Agent loop: reply-only v0 merged (PR #4); propose policy gate on `agent/policy-gate`
 `propose:` now gets a pure policy gate and an `ash_propose` event with
 `allow`/`confirm`/`deny`, a reason and an attempt number. No proposed command is
-ever executed. Neither is wired into the shell hooks yet. See `docs/agent-loop.md`.
+ever executed by the agent. `agent/confirm-path` adds an opt-in `ash-confirm
+<id>` that re-checks policy and executes exactly one stored proposal, once.
+Neither is wired into the default shell hooks yet. See `docs/agent-loop.md` and
+`docs/confirm.md`.
 >
 # Interactive programs are opaque (PR #5, merged)
 editors, ssh, REPLs, pagers and `htop` get only `interactive_start`/`interactive_end`
@@ -80,6 +83,8 @@ python3 -m unittest discover -s tests -v
 python3 src/ash_agent.py --session demo --print-prompt   # no provider call
 python3 src/ash_agent.py --session demo --level L3 --trigger repair
 python3 -m unittest tests.test_ash_agent -v             # fake provider, no network
+python3 -m unittest tests.test_ash_confirm -v           # explicit confirm path
+python3 src/ash_confirm.py p-0123456789ab --session demo  # needs ASH_AGENT_ENABLED=1
 
 # unexpected-behaviour e2e harness (offline, deterministic):
 python3 src/e2e_harness.py                             # -> data/e2e-report.md

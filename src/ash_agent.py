@@ -243,8 +243,10 @@ def _event_line(ev, turn_no, session):
     if is_interactive_event(ev):
         return interactive_prompt_line(ev, turn_no, session)
     parts = [f"TURN {turn_no}: {ev.get('kind', 'event')}"]
-    for name in ("cwd", "text", "output", "exit_code", "duration_ms"):
-        if name in ev and ev[name] not in (None, ""):
+    for name in ("cwd", "text", "output", "output_omitted", "output_risk",
+                 "output_decision", "output_truncated", "exit_code",
+                 "duration_ms"):
+        if name in ev and ev[name] not in (None, "", False):
             parts.append(_field(name, ev[name], session, turn_no))
     if "router" in ev:
         router = json.dumps(_redact_obj(ev["router"]), ensure_ascii=False)
@@ -274,6 +276,8 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None):
         "Interactive programs (editors, ssh, REPLs, pagers, monitors) are "
         "opaque: for them you see only a start or finish notice with the cwd "
         "and timestamps. No screen bytes are captured or shown.\n"
+        "Non-interactive commands are logged as ni_command; ash-run output is "
+        "bounded, redacted and omitted for unconfirmed sensitive commands.\n"
         "Respond with only this protocol, one tag per line:\n"
         "  reply: <text>     - shown to the user (the only action taken in v0)\n"
         "  propose: <text>   - policy-gated, never executed by the agent\n"

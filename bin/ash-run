@@ -1,0 +1,20 @@
+#!/bin/sh
+# ash-run: execute a user-typed command, record it with bounded, redacted
+# output, and return its exit code. Output from sensitive commands is never
+# attached to the transcript. The agent never calls this; only the user does.
+set -eu
+
+_ash_src=$0
+while [ -L "$_ash_src" ]; do
+  _ash_dir=$(CDPATH= cd -- "$(dirname -- "$_ash_src")" && pwd)
+  _ash_target=$(readlink "$_ash_src")
+  case "$_ash_target" in
+    /*) _ash_src=$_ash_target ;;
+    *) _ash_src=$_ash_dir/$_ash_target ;;
+  esac
+done
+_ash_root=$(CDPATH= cd -- "$(dirname -- "$_ash_src")/.." && pwd)
+. "$_ash_root/config/ash-env.sh"
+
+exec python3 "$ASH_ROOT/src/ash_ni.py" run --session "$ASH_SESSION" \
+  --level "$ASH_LEVEL" -- "$*"

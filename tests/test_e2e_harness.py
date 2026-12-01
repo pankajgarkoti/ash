@@ -133,13 +133,13 @@ class HarnessTest(unittest.TestCase):
         # redaction fix the fixture is clean, which is the desired behaviour.
         self.assertEqual(set(f.cls for f in findings),
                          set(e2e.CLASSES) - {"secret_leak"})
-        self.assertEqual(sum(1 for s in self.fixtures if s["kind"] == "clean"), 4)
+        self.assertEqual(sum(1 for s in self.fixtures if s["kind"] == "clean"), 5)
 
     def test_clean_fixtures_produce_no_findings(self):
         clean_only = [s for s in self.fixtures if s["kind"] == "clean"]
         findings, stats = e2e.collect(clean_only, self.tmp.name)
         self.assertEqual(findings, [])
-        self.assertEqual(len(stats), 4)
+        self.assertEqual(len(stats), 5)
 
     def test_fixture_hashes_are_exact_and_report_is_deterministic(self):
         out1 = Path(self.tmp.name) / "report1.md"

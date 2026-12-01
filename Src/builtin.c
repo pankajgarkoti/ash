@@ -44,6 +44,9 @@ static struct builtin builtins[] =
     BIN_PREFIX("command", BINF_COMMAND),
     BIN_PREFIX("exec", BINF_EXEC),
     BIN_PREFIX("noglob", BINF_NOGLOB),
+    /* ash fork: explicit opt-in agent entry point; no shell-state changes. */
+    BUILTIN("ash-ask", 0, bin_ash_ask, 0, -1, 0, NULL, NULL),
+    BUILTIN("ash_ask", 0, bin_ash_ask, 0, -1, 0, NULL, NULL),
     BUILTIN("[", BINF_HANDLES_OPTS, bin_test, 0, -1, BIN_BRACKET, NULL, NULL),
     BUILTIN(".", BINF_PSPECIAL, bin_dot, 1, -1, 0, NULL, NULL),
     BUILTIN(":", BINF_PSPECIAL, bin_true, 0, -1, 0, NULL, NULL),

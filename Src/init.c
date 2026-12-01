@@ -188,6 +188,17 @@ loop(int toplevel, int justonce)
 	    enum lextok toksav = tok;
 
 	    non_empty = 1;
+	    /*
+	     * ash fork: native command_start.  This is unconditional at the
+	     * top level, so capture does not depend on a preexec function or
+	     * zsh/preexec hook array being installed by the user.
+	     */
+	    if (toplevel) {
+		char *ashcmd = getpermtext(prog, NULL, 0);
+
+		ash_native_cmd_start(ashcmd);
+		zsfree(ashcmd);
+	    }
 	    if (toplevel &&
 		(getshfunc("preexec") ||
 		 realparamtab->getnode2(realparamtab, "preexec" HOOK_SUFFIX))) {
@@ -231,6 +242,7 @@ loop(int toplevel, int justonce)
 	    execode(prog, 0, 0, toplevel ? "toplevel" : "file");
 	    tok = toksav;
 	    if (toplevel) {
+		ash_native_cmd_end(lastval);	/* ash fork: native command_end */
 		noexitct = 0;
 		if (interact && zle_load_state == 1)
 		    zleentry(ZLE_CMD_POSTEXEC);
@@ -1947,6 +1959,7 @@ zsh_main(UNUSED(int argc), char **argv)
     init_signals();
     init_bltinmods();
     init_builtins();
+    ash_native_init();		/* ash fork: session name and native hooks */
     run_init_scripts();
     setupshin(runscript);
     init_misc(cmd, zsh_name);

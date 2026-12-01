@@ -17,5 +17,8 @@
     "honest_recall": 0.6988
   },
   "rollback": "ASH_LEVEL=L0 (shell only, router off)",
-  "seed": 7
+  "seed": 7,
+  "release": "v0.1.0-beta",
+  "release_notes": "docs/release-beta.md",
+  "release_scope": "opt-in beta, no announcement; router artifact version remains v1"
 }

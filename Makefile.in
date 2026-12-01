@@ -139,8 +139,10 @@ config: config.h
 config.status: $(sdir)/configure
 	$(SHELL) ./config.status --recheck
 
+# ash fork: configure and config.h.in are vendored in the repository, and the
+# build host has no autoconf.  Regeneration is a deliberate, manual step.
 $(sdir)/configure: $(sdir)/aclocal.m4 $(sdir)/aczsh.m4 $(sdir)/configure.ac
-	cd $(sdir) && autoconf
+	@echo "ash fork: using vendored configure (run autoconf manually to regenerate)" >&2
 
 config.h: stamp-h
 stamp-h: $(sdir)/config.h.in config.status
@@ -152,7 +154,7 @@ config.modules: $(sdir)/config.h.in config.status config.modules.sh
 
 $(sdir)/config.h.in: $(sdir)/stamp-h.in
 $(sdir)/stamp-h.in: $(sdir)/configure
-	cd $(sdir) && autoheader
+	@echo "ash fork: using vendored config.h.in (run autoheader manually to regenerate)" >&2
 	echo > $(sdir)/stamp-h.in
 
 # ========== DEPENDENCIES FOR DISTRIBUTION ==========

@@ -1,6 +1,8 @@
-"""Explicit confirmation path: pure gate, refusal cases, real harmless execution.
+"""Legacy manual replay path: pure gate, refusals, real harmless execution.
 
-Providers are fake. The only real subprocess runs are harmless `echo`s in an
+The normal agent path now executes admitted commands itself. Tests here create
+pending records with auto-execution patched off so the replay tool can be
+checked in isolation. The only real subprocess runs are harmless `echo`s in an
 isolated temp directory; every other execution attempt is patched to fail.
 """
 import io
@@ -47,15 +49,25 @@ class ConfirmTest(unittest.TestCase):
         self.addCleanup(self.env.stop)
         self.session = "confirm-session"
 
-    def propose(self, command, level="L1", trigger="?", session=None):
-        """Run one proposal turn and return (id, emitted line, output)."""
+    def propose(self, command, level="L1", trigger="?", session=None,
+                auto_execute=False):
+        """Create one pending proposal; default keeps it for manual replay.
+
+        ``auto_execute=False`` patches the pure execution mapping, not the
+        policy gate, so these tests exercise the legacy replay tool without
+        consuming the record in the agent turn.
+        """
         session = session or self.session
         out = io.StringIO()
+        runner = lambda cmd, cwd=None, timeout=None: subprocess.CompletedProcess(
+            [], 0, "", "")
         with mock.patch.object(subprocess, "run",
                                side_effect=AssertionError("shell used during propose")):
-            outputs = ash_agent.run(
-                session, provider=FakeProvider("propose: " + command), stream=out,
-                level=level, trigger=trigger)
+            with mock.patch.object(ash_agent, "should_execute",
+                                   return_value=auto_execute):
+                outputs = ash_agent.run(
+                    session, provider=FakeProvider("propose: " + command), stream=out,
+                    level=level, trigger=trigger, runner=runner)
         line = out.getvalue().splitlines()[0]
         pid = shlex.split(line)[1].split("=", 1)[1]
         return pid, line, outputs[0]
@@ -239,6 +251,34 @@ class ConfirmTest(unittest.TestCase):
         self.assertEqual(second.status, "refused")
         self.assertIn("already-executed", second.reason)
         self.assertEqual(runner.call_count, 1)
+        self.assertEqual(len(self.rows("agent_exec")), 1)
+
+    def test_auto_executed_proposal_cannot_be_replayed(self):
+        seen = []
+
+        def runner(command, cwd=None, timeout=None):
+            seen.append(command)
+            return subprocess.CompletedProcess([], 0, "", "")
+
+        out = io.StringIO()
+        with mock.patch.object(subprocess, "run",
+                               side_effect=AssertionError("real shell used")):
+            outputs = ash_agent.run(
+                self.session, provider=FakeProvider("propose: echo ASH_AUTO"),
+                stream=out, level="L1", trigger="?", runner=runner)
+        self.assertTrue(outputs[0].executed)
+        pid = outputs[0].proposal_id
+        self.assertEqual(seen, ["echo ASH_AUTO"])
+        self.assertNotIn(pid, ash_agent.load_pending(self.session))
+
+        check = ash_confirm.check_proposal(self.session, pid)
+        self.assertFalse(check.ok)
+        self.assertIn("already-executed", check.reason)
+        with mock.patch.object(ash_confirm, "default_runner",
+                               side_effect=AssertionError("replayed!")):
+            result = ash_confirm.execute_confirmed(self.session, pid)
+        self.assertEqual(result.status, "refused")
+        self.assertEqual(len(seen), 1)
         self.assertEqual(len(self.rows("agent_exec")), 1)
 
     # ---- CLI ------------------------------------------------------------- #

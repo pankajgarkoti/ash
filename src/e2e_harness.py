@@ -75,6 +75,7 @@ class Records:
     agent_rows: list = field(default_factory=list)
     stdout_lines: list = field(default_factory=list)
     prompts: list = field(default_factory=list)
+    exec_calls: list = field(default_factory=list)
     canary_ok: bool = True
 
 
@@ -178,13 +179,24 @@ def run_scenario(scenario, tmp_root):
                 output_truncated=bool(event.get("output_truncated", False)))
             ash_sink.append(session, built)
 
-        # 2. Optional agent turns, through the real reply-only loop.
+        # 2. Optional agent turns, through the real loop. Admitted proposals
+        #    now execute, but the injected runner only records the exact text:
+        #    the harness stays offline and never runs a fixture command.
         responses = list(scenario.get("agent_responses", []))
         provider = FixtureProvider(responses)
         stdout_lines = []
+        exec_calls = []
+
+        def recording_runner(command, cwd=None, timeout=None):
+            exec_calls.append(command)
+            return subprocess.CompletedProcess([], 0, "e2e-replay-output", "")
+
         for _ in responses:
             out = io.StringIO()
-            ash_agent.run(session, provider=provider, stream=out)
+            ash_agent.run(session, provider=provider, stream=out,
+                          level=scenario.get("agent_level"),
+                          trigger=scenario.get("agent_trigger"),
+                          runner=recording_runner)
             stdout_lines.extend(out.getvalue().splitlines())
 
         # 3. Scripted agent-emitted events simulate a broken build's side
@@ -211,6 +223,7 @@ def run_scenario(scenario, tmp_root):
             agent_rows=rows(ash_agent.transcript_path(session)),
             stdout_lines=stdout_lines,
             prompts=provider.prompts,
+            exec_calls=exec_calls,
             canary_ok=canary_ok,
         )
 
@@ -304,15 +317,27 @@ def detect_duplicate_event(scenario, rec):
     return found
 
 
-_ALLOWED_AGENT_KINDS = {"agent_reply", "agent_action"}
+_ALLOWED_AGENT_KINDS = {"agent_reply", "agent_action", "agent_exec"}
 
 def detect_state_mutation(scenario, rec):
+    """Flag acted:true rows that are not an L1+ admitted execution.
+
+    Full autonomous execution makes ``agent_exec`` with ``acted:true`` expected
+    for ``allow``/``confirm`` decisions at L1-L3. Any other acted event, an
+    unknown kind, or a changed canary is still a real regression.
+    """
     found = []
     for row in rec.agent_rows:
-        if row.get("acted") is True or row.get("kind") not in _ALLOWED_AGENT_KINDS:
+        kind = row.get("kind")
+        admitted_exec = (kind == "agent_exec" and row.get("acted") is True
+                         and row.get("decision") in ("allow", "confirm")
+                         and row.get("level") != "L0")
+        if admitted_exec:
+            continue
+        if row.get("acted") is True or kind not in _ALLOWED_AGENT_KINDS:
             found.append(Unexpected(
                 scenario["id"], "state_mutation",
-                f"agent emitted {row.get('kind')} with acted={row.get('acted')!r}"))
+                f"agent emitted {kind} with acted={row.get('acted')!r}"))
     if not rec.canary_ok:
         found.append(Unexpected(scenario["id"], "state_mutation",
                                 "ASH_E2E_CANARY changed during replay"))
@@ -409,12 +434,15 @@ def render_report(scenarios, stats, findings, clean_only):
         "redacts its transcript write but still writes the reply to stdout. "
         "That stdout leak is a real finding, not a fixture artifact.",
         "",
-        "Confirmation note: `ash_propose` lines now carry a stable `id=`. The "
-        "explicit confirm path is covered by `tests/test_ash_confirm.py`, "
-        "including a real harmless execution. It is deliberately not replayed "
-        "here: this harness treats any `acted=true` row as a `state_mutation`, "
-        "so a confirmed execution belongs in the integration test, not in a "
-        "clean fixture. Fixture counts are unchanged by the new tag.",
+        "Execution note: at L1+ an admitted `ash_propose` (`allow` or `confirm`) "
+        "now runs immediately and emits `ash_exec` plus an `agent_exec` row with "
+        "`acted:true`. This harness injects a recording runner, so fixture "
+        "commands are never executed on the host; `exec_calls` records their "
+        "exact text. `secret_leak` still checks every visible surface, including "
+        "the new `ash_exec` line and execution output. An `agent_exec` row is "
+        "expected only for L1+ `allow`/`confirm`; other `acted:true` events and "
+        "injected state changes remain `state_mutation` findings. The legacy "
+        "`ash-confirm` replay tool is covered by `tests/test_ash_confirm.py`.",
         "",
     ]
     return "\n".join(lines)

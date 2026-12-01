@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""ash agent loop v0.1, reply-only, with a policy gate for proposals.
+"""ash agent loop v0.2, with full autonomous execution at L1+.
 
-Reads the phase-1 redacted JSONL transcript, builds a bounded prompt, makes ONE
-provider call, and acts on ``reply:`` only. ``propose:`` is classified by the
-pure policy in ``ash_policy.py`` and emitted as a tagged ``ash_propose`` event
-for the shell layer: ``allow``, ``confirm`` or ``deny`` with a reason and an
-attempt number. No proposal is ever executed or applied. ``state:`` and
-``done`` stay logged-only as in v0.
+Reads the phase-1 redacted JSONL transcript, builds a bounded prompt and makes
+ONE provider call. ``propose:`` is classified by the pure policy in
+``ash_policy.py``. At L1/L2/L3 an ``allow`` or ``confirm`` verdict executes the
+exact proposed command immediately, with no confirmation step; ``deny`` never
+executes and L0 is deny-all. ``state:`` and ``done`` stay logged-only. The
+owner explicitly accepted the risk of full execution authority, including
+destructive and outward commands.
 
 There is deliberately no planner, no subagents, no tool registry, no streaming
 UI, and no channel back into the live shell's cwd/exports/aliases. Everything
@@ -127,9 +128,9 @@ def read_events(session):
 # Redaction is mandatory on every visible surface, but a redacted command is
 # not executable: `rm -rf /[REDACTED].txt` is not the command the model proposed.
 # The unredacted command is kept only in this 0600 side-car, keyed by the same
-# stable id that appears in the tagged line and the transcript. Confirmation
-# reads it back, checks that its redacted form still matches the stored record,
-# then consumes it. Nothing here executes a command.
+# stable id that appears in the tagged line and the transcript. At L1+ the
+# exact command is consumed and executed in this turn; the side-car remains as
+# the id trace and as a source for legacy manual replay only.
 # --------------------------------------------------------------------------- #
 
 def pending_path(session):
@@ -278,9 +279,14 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None):
         "and timestamps. No screen bytes are captured or shown.\n"
         "Non-interactive commands are logged as ni_command; ash-run output is "
         "bounded, redacted and omitted for unconfirmed sensitive commands.\n"
+        "You have full execution authority at L1, L2 and L3: an admitted "
+        "proposal runs immediately, including state-changing, destructive "
+        "and outward commands, with no confirmation. L0 denies every "
+        "proposal. Do not propose a command you do not intend to run.\n"
         "Respond with only this protocol, one tag per line:\n"
-        "  reply: <text>     - shown to the user (the only action taken in v0)\n"
-        "  propose: <text>   - policy-gated, never executed by the agent\n"
+        "  reply: <text>     - shown to the user\n"
+        "  propose: <text>   - policy-gated; at L1+ allow and confirm both "
+        "execute the exact command immediately\n"
         "  state: <text>     - logged only, never applied\n"
         "  done              - logged only\n"
         "Anything after a tag, up to the next tag, is that item's text.\n"
@@ -330,6 +336,7 @@ class Output:
     level: str = ""
     trigger: str = ""
     proposal_id: str = ""       # filled in by emit_outputs, where session is known
+    executed: bool = False      # set when the admitted command actually ran
 
 
 _TAGS = (("reply:", "reply"), ("propose:", "propose"), ("state:", "state"))
@@ -407,8 +414,81 @@ def _turn_text(text):
     return clean_and_redact(text)[:MAX_FIELD_CHARS]
 
 
-def emit_outputs(session, outputs, stream=None):
-    """Apply the plan. No command runner: proposals only write a pending record."""
+# --------------------------------------------------------------------------- #
+# Decision-to-execution mapping. The pure policy gate stays the decision point;
+# these helpers only decide what an admitted decision means for execution.
+# --------------------------------------------------------------------------- #
+
+@dataclass(frozen=True)
+class ExecOutcome:
+    """Result of one admitted execution. Output is redacted before it is shown."""
+
+    status: str                    # ok | failed
+    reason: str
+    exit_code: int = None
+    output: str = ""
+
+    @property
+    def acted(self):
+        return True                # a command ran, even if it exited non-zero
+
+
+def should_execute(level, decision):
+    """Pure mapping: at L1+ allow and confirm execute; deny and L0 never do."""
+    return normalize_level(level) != "L0" and decision in ("allow", "confirm")
+
+
+def default_runner(command, cwd=None, timeout=30):
+    """Run the exact stored command via /bin/sh -c, shared with ash-confirm."""
+    return subprocess.run(command, shell=True, cwd=cwd, capture_output=True,
+                          text=True, timeout=timeout, check=False)
+
+
+def run_command(command, runner=None, cwd=None, timeout=30):
+    """Run one admitted command exactly once. Failures are recorded, not retried."""
+    try:
+        proc = (runner or default_runner)(command, cwd=cwd, timeout=timeout)
+        exit_code = proc.returncode
+        output = ((proc.stdout or "") + (proc.stderr or "")).strip()
+        status = "ok" if exit_code == 0 else "failed"
+        reason = ("admitted command ran" if status == "ok"
+                  else "admitted command exited non-zero")
+    except Exception as exc:                      # noqa: BLE001 - outcome is logged
+        exit_code = None
+        output = f"{type(exc).__name__}: {exc}"
+        status = "failed"
+        reason = "admitted command could not run"
+    return ExecOutcome(status, reason, exit_code, output)
+
+
+def _one_line(text):
+    """Encode newlines as literal \\n so a tagged event stays one line."""
+    return (text.replace("\\", "\\\\").replace("\r\n", "\n")
+            .replace("\r", "\n").replace("\n", "\\n"))
+
+
+def format_ash_exec(outcome, pid, decision, attempt, command):
+    """One tagged, redacted, shell-escaped line: ash_exec id=... outcome=..."""
+    parts = ["ash_exec", "id=" + str(pid), "decision=" + str(decision),
+             "attempt=" + str(attempt), "outcome=" + outcome.status]
+    if outcome.exit_code is not None:
+        parts.append("exit_code=" + str(outcome.exit_code))
+    parts += [
+        "reason=" + shlex.quote(_one_line(_turn_text(outcome.reason))),
+        "command=" + shlex.quote(_one_line(_turn_text(command))),
+        "output=" + shlex.quote(_one_line(_turn_text(outcome.output))),
+    ]
+    return " ".join(parts)
+
+
+def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=30):
+    """Apply the plan: emit replies, execute admitted proposals, log everything.
+
+    ``allow`` and ``confirm`` both execute at L1+; ``deny`` and L0 run nothing.
+    Execution uses the exact proposal, never the redacted display form. The
+    runner is injectable so tests and the VM proof can observe the exact text
+    without running it on the host.
+    """
     stream = stream if stream is not None else sys.stdout
     for output in outputs:
         if output.kind == "ash_reply":
@@ -418,8 +498,6 @@ def emit_outputs(session, outputs, stream=None):
             append_event(session, {"ts": _now(), "kind": "agent_reply",
                                    "text": _turn_text(output.text)})
         elif output.kind == "ash_propose":
-            # A tagged event for the shell layer. It is an approval record, not
-            # an instruction: there is no runner here and none is called.
             stored = _turn_text(output.command or output.text)
             pid = proposal_id(session, output.attempt, stored)
             output.proposal_id = pid
@@ -437,17 +515,50 @@ def emit_outputs(session, outputs, stream=None):
                 decision=output.decision, reason=output.reason,
                 risk=output.risk, level=output.level, trigger=output.trigger,
                 attempt=output.attempt, command=stored)
+            # The display line comes first; execution of the exact command follows
+            # immediately for allow/confirm at L1+, with no confirmation step.
             stream.write(clean_and_redact(
                 format_ash_propose(verdict, proposal_id=pid)) + "\n")
+
+            executed = False
+            outcome = None
+            if should_execute(output.level, output.decision):
+                # Consume before running: an auto-executed id is single-use and
+                # cannot be replayed through the legacy ash-confirm tool.
+                if consume_pending(session, pid) is not None:
+                    outcome = run_command(output.raw_command, runner=runner,
+                                          cwd=cwd, timeout=timeout)
+                    executed = True
+                    output.acted = True
+
+            output.executed = executed
             append_event(session, {
                 "ts": _now(), "kind": "agent_action", "action": "propose",
-                "acted": False, "decision": output.decision,
-                "reason": output.reason, "risk": output.risk,
+                "acted": False, "executed": executed,
+                "decision": output.decision, "reason": output.reason,
+                "risk": output.risk, "level": output.level,
+                "trigger": output.trigger,
                 "attempt": output.attempt, "id": pid, "session": session,
                 "command": stored, "text": stored,
                 "command_sha256": hashlib.sha256(
                     output.raw_command.encode("utf-8")).hexdigest(),
             })
+            if outcome is not None:
+                stream.write(format_ash_exec(
+                    outcome, pid, output.decision, output.attempt,
+                    output.raw_command) + "\n")
+                append_event(session, {
+                    "ts": _now(), "kind": "agent_exec", "action": "auto",
+                    "acted": True, "id": pid, "session": session,
+                    "outcome": outcome.status, "reason": _turn_text(outcome.reason),
+                    "decision": output.decision, "attempt": output.attempt,
+                    "command": _turn_text(output.raw_command),
+                    "command_sha256": hashlib.sha256(
+                        output.raw_command.encode("utf-8")).hexdigest(),
+                    "exit_code": outcome.exit_code,
+                    "output": _turn_text(outcome.output),
+                    "level": output.level, "trigger": output.trigger,
+                })
         elif output.kind == "agent_action_log":
             append_event(session, {"ts": _now(), "kind": "agent_action",
                                    "action": output.action_kind, "acted": False,
@@ -512,23 +623,25 @@ def _next_attempt(session):
 
 
 def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
-        attempt=None):
-    """One turn: build prompt -> one provider call -> gated output.
+        attempt=None, runner=None, timeout=30):
+    """One turn: build prompt -> one provider call -> gated output and execution.
 
-    Replies are emitted exactly as in v0. Proposals are classified and emitted
-    as ``ash_propose`` lines; no command is run and no shell state is changed.
+    Exactly one provider call. Replies are emitted as before. Admitted proposals
+    are emitted as ``ash_propose`` lines and then executed once via ``runner``;
+    denied proposals and every L0 proposal run nothing.
     """
     prompt = build_prompt(session, cwd=cwd)
     raw = (provider if provider is not None else OpencodeProvider()).call(prompt)
     actions = parse_protocol(raw)
     first = int(attempt if attempt is not None else _next_attempt(session))
     outputs = plan(actions, level=level, trigger=trigger, attempt=first)
-    emit_outputs(session, outputs, stream)
+    emit_outputs(session, outputs, stream, runner=runner, cwd=cwd, timeout=timeout)
     return outputs
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="ash reply-only agent loop v0.1")
+    ap = argparse.ArgumentParser(
+        description="ash agent loop v0.2: full execution at L1+, deny-all at L0")
     ap.add_argument("--session", default=os.environ.get("ASH_SESSION", "ash-default"))
     ap.add_argument("--print-prompt", action="store_true",
                     help="build and print the bounded prompt; make no provider call")

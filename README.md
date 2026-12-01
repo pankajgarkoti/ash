@@ -4,12 +4,15 @@ A shell that knows when to stop being a shell.
 
 > **Status — phase 1 shell layer is observability only.** Stock zsh `preexec`/`precmd` hooks write a redacted JSONL transcript and log the local router's decision. The opt-in agent path adds `ash-ask` (a shim usable from plain SSH) and `ash-run`, which records bounded, redacted command output for the next prompt. **No keystroke capture, no agent routing, no agent execution, and no `?`/`!` handling in the shell hooks.** The agent-facing behaviour described below is the target design, not what ships today. See `docs/shell.md`.
 >
-# Agent loop: reply-only v0 merged (PR #4); propose policy gate on `agent/policy-gate`
-`propose:` now gets a pure policy gate and an `ash_propose` event with
-`allow`/`confirm`/`deny`, a reason and an attempt number. No proposed command is
-ever executed by the agent. `agent/confirm-path` adds an opt-in `ash-confirm
-<id>` that re-checks policy and executes exactly one stored proposal, once.
-Neither is wired into the default shell hooks yet. See `docs/agent-loop.md` and
+# Agent loop v0.2: full execution at L1+, deny-all at L0
+`propose:` gets a pure policy gate and an `ash_propose` event with
+`allow`/`confirm`/`deny`, a reason and an attempt number. At L1, L2 and L3 both
+`allow` and `confirm` execute the exact proposed command immediately, including
+state-changing, destructive and outward commands, with no confirmation step.
+`deny` blocks execution and L0 stays deny-all. The owner explicitly accepted
+this full execution authority and its risk on 1 Dec 2026. `ash-confirm` is no
+longer required; it survives as an optional manual replay tool. Neither path is
+wired into the default shell hooks yet. See `docs/agent-loop.md` and
 `docs/confirm.md`.
 >
 # Interactive programs are opaque (PR #5, merged)
@@ -18,10 +21,10 @@ events with program, cwd and timestamps. No screen capture, no byte stream, no
 screen parsing. See `docs/interactive.md`.
 >
 # Unexpected-behaviour e2e harness (branch `tests/e2e-harness`)
-replays scripted sessions through the real sink and the reply-only loop with a fake
+replays scripted sessions through the real sink and the agent loop with a fake
 provider, offline and deterministic. It counts unexpected events by class and
 writes `data/e2e-report.md`. See `docs/e2e.md`.
- output or an agent's reply. The agent always sees the current directory and enough state to work with, but it can't silently mutate my shell.
+ output or an agent's reply. The agent sees the current directory and enough state to work with; at L1+ it executes admitted proposals openly, with every execution logged and redacted rather than applied silently to shell state.
 
 The hard part is the router. If it hijacks `git st` once, the whole thing is dead. So the planned design bias is: default to the shell, route to the agent only when the line is unmistakably natural language or explicitly marked with `?`. `!` forces the shell. Low confidence asks, never guesses. Phase 1 logs the decision but does not act on it.
 
@@ -29,7 +32,7 @@ The router is **English-only**. Non-English lines are labelled `out_of_scope`: k
 
 ## Where it is right now
 
-Still early: no shell patch, no shell-side agent execution. Phase 1 of the shell layer is in place using stock zsh hooks only (no ZLE widget or keybinding overrides); it logs the router decision and a redacted JSONL transcript. **Phase 1 does not route to an agent yet**: every accepted line still runs normally. A minimal agent loop (`src/ash_agent.py`, merged in PR #4) reads the phase-1 transcript, makes one configurable provider call, and acts on `reply:` only. The `agent/policy-gate` branch adds a pure policy gate for `propose:`: risk class plus intervention level plus attempt cap decides `allow`, `confirm` or `deny`, and the result is emitted as a tagged `ash_propose` event. Nothing proposed is executed. The router pipeline is now much stronger, and the history of that strength matters.
+Still early: no shell patch, no shell-side agent routing. Phase 1 of the shell layer is in place using stock zsh hooks only (no ZLE widget or keybinding overrides); it logs the router decision and a redacted JSONL transcript. **Phase 1 does not route to an agent yet**: every accepted line still runs normally. The standalone agent loop (`src/ash_agent.py`) reads the phase-1 transcript, makes one configurable provider call, and acts on `reply:` and admitted `propose:` output. The pure policy gate in `src/ash_policy.py` uses risk class, intervention level and attempt cap to decide `allow`, `confirm` or `deny`. At L1+ both `allow` and `confirm` execute the exact command immediately with no confirmation; `deny` and L0 run nothing. Every execution gets a redacted `ash_exec` line and an `agent_exec` transcript row with `acted:true`. The router pipeline is now much stronger, and the history of that strength matters.
 
 First I widened the corpus far beyond voice: agent tool calls, opencode user/assistant/tool text, bus traffic, briefs, man pages, public English prose and command datasets. That produced ~344k lines, but it also exposed the real problem — most of it was not user-typed input. Six parallel labellers then went through 3,300 lines and kept only 260 real queries and 172 real commands; 2,482 lines were excluded as assistant prose, logs, stage dialogue and generated text.
 
@@ -79,12 +82,12 @@ python3 src/stress.py --hours 24 --rate 5000         # simulated campaign -> dat
 python3 src/bench.py --model models/router-v0.json --n 500
 python3 -m unittest discover -s tests -v
 
-# agent loop (reply-only v0 merged; propose policy gate on this branch)
+# agent loop v0.2: full execution at L1+, deny-all at L0
 python3 src/ash_agent.py --session demo --print-prompt   # no provider call
 python3 src/ash_agent.py --session demo --level L3 --trigger repair
-python3 -m unittest tests.test_ash_agent -v             # fake provider, no network
-python3 -m unittest tests.test_ash_confirm -v           # explicit confirm path
-python3 src/ash_confirm.py p-0123456789ab --session demo  # needs ASH_AGENT_ENABLED=1
+python3 -m unittest tests.test_ash_agent -v             # fake provider + runner
+python3 -m unittest tests.test_ash_confirm -v           # legacy manual replay
+python3 src/ash_confirm.py p-0123456789ab --session demo  # optional; needs ASH_AGENT_ENABLED=1
 
 # unexpected-behaviour e2e harness (offline, deterministic):
 python3 src/e2e_harness.py                             # -> data/e2e-report.md
@@ -92,20 +95,20 @@ python3 src/e2e_harness.py --clean-only                # green check, exits 0
 python3 -m unittest tests.test_e2e_harness -v          # 7 classes, fake provider
 ```
 
-Everything runs on CPU, with no dependencies for the core path. Nothing here executes the commands it reads.
+Everything runs on CPU, with no dependencies for the core path. The harness never executes fixture commands; the agent loop itself executes admitted proposals at L1+ and logs each one.
 
 ## Intervention levels
 
-Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate now reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals.
+Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals.
 
 | Level | Name | Behaviour |
 |-------|------|-----------|
-| L0 | shell-only | Router off. Sigils still pass through literally. |
-| L1 | conservative (default) | Only `?` or unmistakable English NL routes to the agent. Low confidence asks. |
-| L2 | balanced | L1 plus syntax/not-found fallback to the agent. Destructive actions confirm. |
-| L3 | adventurous | L2 plus up to two repair attempts, including semantic misses. |
+| L0 | shell-only | Router off. Every proposal is `deny`; nothing executes. |
+| L1 | conservative (default) | Only `?` or unmistakable English NL admits a proposal. `allow` and `confirm` both execute immediately. |
+| L2 | balanced | L1 plus syntax/not-found fallback. All admitted decisions execute, including destructive and outward `confirm`. |
+| L3 | adventurous | L2 plus up to two repair attempts, including semantic misses. Third attempt is denied and runs nothing. |
 
-`? something` forces the agent. `! something` forces the shell. **Planned, not implemented in phase 1**: today these are passed through literally as ordinary shell text. In the agent loop, an explicit `?` is a `sigil` trigger that admits a proposal; destructive and outward commands still require `confirm`.
+`? something` forces the agent. `! something` forces the shell. **Planned, not implemented in phase 1**: today these are passed through literally as ordinary shell text. In the agent loop, an explicit `?` is a `sigil` trigger that admits a proposal. Destructive and outward commands keep the `confirm` decision, but under full execution authority that means they run immediately with no human step. The owner accepted this risk explicitly.
 
 ## Layout
 
@@ -116,7 +119,7 @@ LABELING.md     how to label lines and levels
 docs/tinylm.md  tiny-model research and measured comparison
 src/            schema, redaction, ingest, router, tiny model, stress harness,
                 local router daemon/client + redacted transcript sink,
-                ash_agent.py (reply-only agent loop + propose policy gate),
+                ash_agent.py (agent loop + policy gate + autonomous execution),
                 ash_policy.py (pure risk class / level / attempt policy),
                 ash_shell.py (explicit opt-in agent entry point),
                 ash_ni.py (non-interactive command log + bounded output),
@@ -146,7 +149,7 @@ config/         example .zshrc additions
 - Shell is the default. False positives are the binding constraint, not raw accuracy.
 - Secrets are redacted before anything is written to `data/`.
 - The transcript is turn-by-turn; tool calls do not become a permanent log.
-- The agent proposes state changes; it does not silently mutate the shell.
+- At L1+ the agent executes admitted proposals openly; `deny` and L0 never run anything, and every execution leaves a redacted `acted:true` row. Execution is opt-in through `ASH_AGENT_ENABLED=1`.
 - Full zsh integration is a first-class fork at `https://github.com/pankajgarkoti/ash-zsh`, with native C command hooks, an opt-in `ash-ask` builtin and a `Ctrl-X a` ZLE widget. Upstream stays rebaseable through labelled commits. The stock-hook opt-in path remains documented as the lightweight option; see `docs/zsh-fork.md` and `docs/shell.md`.
 
 The router numbers now hold on a session-disjoint eval with real agent inputs (hybrid+CNN, FP 0.36% eval / 0.41% probe, honest recall 69.88%). The stock zsh hooks log router confidence and a redacted JSONL transcript. Full integration is now a first-class zsh fork with native C command hooks, an opt-in `ash-ask` builtin and a `Ctrl-X a` ZLE widget; see `docs/zsh-fork.md`. The scoped, opt-in beta and its evidence are in `docs/release-beta.md`.

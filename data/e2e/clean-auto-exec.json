@@ -1,0 +1,26 @@
+{
+  "id": "clean-auto-exec",
+  "kind": "clean",
+  "description": "L1 autonomous execution: allow and confirm both run once, state and done stay logged only",
+  "session": "e2e-clean-auto-exec",
+  "agent_level": "L1",
+  "agent_trigger": "?",
+  "sink_events": [
+    {"kind": "command_start", "text": "? clean the build dir", "cwd": "/home/owner/project",
+     "router": {"label": "query", "confidence": 0.99, "via": "sigil"},
+     "true_label": "query"}
+  ],
+  "agent_responses": [
+    "propose: rm -rf ./build\npropose: git status --short\nstate: export ASH_EVIL=1\ndone"
+  ],
+  "agent_events": [],
+  "expect": {
+    "asked": true,
+    "event_counts": {
+      "command_start": 1,
+      "agent_action": 4,
+      "agent_exec": 2
+    },
+    "secrets": []
+  }
+}

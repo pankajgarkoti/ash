@@ -124,12 +124,16 @@ src/            schema, redaction, ingest, router, tiny model, stress harness,
 bin/            ash-ask shim, ash-run wrapper and the one-shot installer
 zsh/            phase-1 stock zsh preexec/precmd hooks: router confidence +
                 structured transcript + non-interactive TRAPDEBUG log
-                (no ZLE widget / keybinding changes)
-docs/shell.md   shell-layer install and verification
+                (no ZLE widget / keybinding changes). Full integration is
+                the separate ash-zsh fork, see docs/zsh-fork.md
+docs/shell.md   lightweight stock-hook install and verification
+docs/zsh-fork.md  full integration: fork commits, build, Ctrl-X a, native
+                event schema, smoke test and upstream rebase
 docs/agent-loop.md  agent loop, protocol, policy gate and config
 docs/e2e.md     unexpected-behaviour taxonomy, fixtures and harness
 docs/interactive.md opaque interactive-program sessions
 docs/release-v1.md v1 gates, install and rollback
+docs/release-beta.md v0.1.0-beta scope, gates, evidence, limits, rollback
 data/           redacted corpora, stress report, e2e fixtures + report
 models/         versioned router artifacts
 tests/          unittest suite
@@ -143,6 +147,6 @@ config/         example .zshrc additions
 - Secrets are redacted before anything is written to `data/`.
 - The transcript is turn-by-turn; tool calls do not become a permanent log.
 - The agent proposes state changes; it does not silently mutate the shell.
-- Upstream zsh stays integrable: this should be a small rebaseable patch set, not a fork I have to maintain forever.
+- Full zsh integration is a first-class fork at `https://github.com/pankajgarkoti/ash-zsh`, with native C command hooks, an opt-in `ash-ask` builtin and a `Ctrl-X a` ZLE widget. Upstream stays rebaseable through labelled commits. The stock-hook opt-in path remains documented as the lightweight option; see `docs/zsh-fork.md` and `docs/shell.md`.
 
-The router numbers now hold on a session-disjoint eval with real agent inputs (hybrid+CNN, FP 0.36% eval / 0.41% probe, honest recall 69.88%). Phase 1 of the shell layer is in place: zsh hooks log router confidence and a redacted JSONL transcript; no agent action yet. Next: `ash_*` builtins/patch set, then the custom agent loop/session.
+The router numbers now hold on a session-disjoint eval with real agent inputs (hybrid+CNN, FP 0.36% eval / 0.41% probe, honest recall 69.88%). The stock zsh hooks log router confidence and a redacted JSONL transcript. Full integration is now a first-class zsh fork with native C command hooks, an opt-in `ash-ask` builtin and a `Ctrl-X a` ZLE widget; see `docs/zsh-fork.md`. The scoped, opt-in beta and its evidence are in `docs/release-beta.md`.

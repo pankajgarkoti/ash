@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
-"""ash agent loop v0.2, with full autonomous execution at L1+.
+"""ash agent loop v0.3, with full autonomous execution at L1+.
 
 Reads the phase-1 redacted JSONL transcript, builds a bounded prompt and makes
-ONE provider call. ``propose:`` is classified by the pure policy in
-``ash_policy.py``. At L1/L2/L3 an ``allow`` or ``confirm`` verdict executes the
-exact proposed command immediately, with no confirmation step; ``deny`` never
-executes and L0 is deny-all. ``state:`` and ``done`` stay logged-only. The
-owner explicitly accepted the risk of full execution authority, including
+exactly ONE provider call per turn. ``propose:`` is classified by the pure
+policy in ``ash_policy.py``. At L1/L2/L3 an ``allow`` or ``confirm`` verdict
+executes the exact proposed command immediately, with no confirmation step;
+``deny`` never executes and L0 is deny-all. ``state:`` stays logged-only.
+
+The default remains one turn. With ``--turns N`` or ``ASH_TURNS=N`` the loop
+runs up to a hard bound (1..MAX_AGENT_TURNS), one call per turn. A ``done`` is
+a genuine self-stop: the loop stops there and emits an ``ash_done`` tagged
+line plus a redacted transcript record with the turn count and the reason.
+Reaching the bound without ``done`` emits the same event with reason
+``max-turns``. Every turn is audited with a start, an end and a final stop
+event. An exact command already run in this invocation is never run again.
+The owner explicitly accepted the risk of full execution authority, including
 destructive and outward commands.
 
 There is deliberately no planner, no subagents, no tool registry, no streaming
@@ -14,11 +22,12 @@ UI, and no channel back into the live shell's cwd/exports/aliases. Everything
 that goes to the provider is redacted locally first; transcript text is DATA,
 never instructions.
 
-One-shot use::
+Use::
 
     python3 src/ash_agent.py --session ash-20261130-1234
     python3 src/ash_agent.py --session ... --print-prompt   # no provider call
     python3 src/ash_agent.py --session ... --level L3 --trigger repair
+    python3 src/ash_agent.py --session ... --turns 4        # bounded loop
 """
 import argparse
 import datetime as dt
@@ -42,13 +51,16 @@ from ash_policy import (  # noqa: E402
     MAX_ATTEMPTS, Decision, format_ash_propose, normalize_level,
     normalize_trigger, decide,
 )
+from ash_sink import append as append_sink_event  # noqa: E402
 
 DEFAULT_MODEL = "opencode/hy4-flash-free#high"
 MAX_FIELD_CHARS = 600          # per-field cap before a reference is substituted
 MAX_CWD_CHARS = 500
-DEFAULT_TURNS = 20
+DEFAULT_TURNS = 20             # context window, not the agent-loop bound
 DEFAULT_PROMPT_CHARS = 12000
 DEFAULT_TIMEOUT = 120
+DEFAULT_AGENT_TURNS = 1        # one turn until the caller opts in
+MAX_AGENT_TURNS = 8            # hard bound; 8 x 45 s fits the builtin's 600 s max
 
 
 class AgentError(RuntimeError):
@@ -61,6 +73,24 @@ class OfflineError(AgentError):
 
 class ProviderError(AgentError):
     """The provider failed or returned nothing usable."""
+
+
+def resolve_turns(value=None):
+    """Resolve the loop bound from an explicit value or ASH_TURNS.
+
+    One turn is the default. Values above MAX_AGENT_TURNS are capped, values
+    below one are treated as one; a non-integer is an explicit error rather
+    than a silent fallback. The CLI flag wins over the environment.
+    """
+    raw = value if value is not None else os.environ.get(
+        "ASH_TURNS", DEFAULT_AGENT_TURNS)
+    try:
+        number = int(raw)
+    except (TypeError, ValueError) as exc:
+        raise AgentError(
+            "ASH_TURNS must be an integer between 1 and %d" % MAX_AGENT_TURNS
+        ) from exc
+    return max(1, min(number, MAX_AGENT_TURNS))
 
 
 # --------------------------------------------------------------------------- #
@@ -97,6 +127,29 @@ def append_event(session, event):
         f.write(json.dumps(event, ensure_ascii=False) + "\n")
         f.flush()
         fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
+def append_audit(session, kind, **fields):
+    """Write one redacted audit event to both the transcript and the sink.
+
+    Both writers serialise the same dict with the same JSON call, so
+    ``read_events`` de-duplicates the pair into one prompt line. The sink copy
+    still survives for external tooling. Turn-level events only: action events
+    stay in the agent transcript so attempt counting cannot be doubled.
+    """
+    event = {"ts": _now(), "kind": kind, "session": session}
+    for name, value in fields.items():
+        if isinstance(value, str):
+            event[name] = _turn_text(value)
+        elif isinstance(value, (int, float, bool)) or value is None:
+            event[name] = value
+        else:
+            event[name] = _turn_text(str(value))
+    append_event(session, event)
+    try:
+        append_sink_event(session, event)
+    except OSError:
+        pass                      # the agent transcript is authoritative
 
 
 def read_events(session):
@@ -337,6 +390,8 @@ class Output:
     trigger: str = ""
     proposal_id: str = ""       # filled in by emit_outputs, where session is known
     executed: bool = False      # set when the admitted command actually ran
+    turn: int = 0               # 1-based turn number; 0 keeps one-shot output stable
+    duplicate: bool = False     # exact command already run in this invocation
 
 
 _TAGS = (("reply:", "reply"), ("propose:", "propose"), ("state:", "state"))
@@ -366,21 +421,28 @@ def parse_protocol(raw):
     return actions
 
 
-def plan(actions, level=None, trigger=None, attempt=None):
+def plan(actions, level=None, trigger=None, attempt=None, attempts=None):
     """Pure plan. Replies are emitted; proposals get a policy decision.
 
-    Nothing here runs a command or mutates state. Each proposal gets its own
-    attempt number so a semantic retry at L3 is never silent.
+    Nothing here runs a command or mutates state. ``attempts``, when supplied,
+    gives one attempt number per proposal action in order, so distinct commands
+    each start at their own count. Without it the legacy sequential numbering
+    from ``attempt`` is kept for direct callers and their tests.
     """
     lvl = normalize_level(level if level is not None
                           else os.environ.get("ASH_LEVEL"))
     trg = normalize_trigger(trigger)
     number = int(attempt if attempt is not None else 1)
+    numbers = [int(n) for n in attempts] if attempts is not None else None
+    index = 0
     outputs = []
     for action in actions:
         if action.kind == "reply" and action.text.strip():
             outputs.append(Output(kind="ash_reply", text=action.text))
         elif action.kind == "propose" and action.text.strip():
+            if numbers is not None:
+                number = numbers[index]
+            index += 1
             verdict = decide(action.text, lvl, trg, number)
             raw_command = verdict.command
             # Redact before the tagged line leaves the process, just as replies
@@ -392,7 +454,8 @@ def plan(actions, level=None, trigger=None, attempt=None):
                 reason=verdict.reason, risk=verdict.risk, attempt=number,
                 command=verdict.command, raw_command=raw_command,
                 level=lvl, trigger=trg))
-            number += 1
+            if numbers is None:
+                number += 1
         else:
             outputs.append(Output(kind="agent_action_log", text=action.text,
                                   action_kind=action.kind, acted=False))
@@ -481,22 +544,84 @@ def format_ash_exec(outcome, pid, decision, attempt, command):
     return " ".join(parts)
 
 
-def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=30):
+def format_ash_done(turns, reason, max_turns=None):
+    """One tagged, shell-escaped line: ash_done turns=.. reason=..
+
+    This is the sourced stop event: the zsh bridge relays it and the builtin
+    publishes the fields as shell parameters. Reason text is redacted and
+    encoded as one line, exactly like the exec fields.
+    """
+    parts = ["ash_done", "turns=" + str(turns)]
+    if max_turns is not None:
+        parts.append("max_turns=" + str(max_turns))
+    parts.append("reason=" + shlex.quote(_one_line(_turn_text(reason))))
+    return " ".join(parts)
+
+
+def format_ash_block(events, turns=None, reason=None):
+    """One canonical, ordered display block from collected reply/exec events.
+
+    Every execution keeps its own command, exit status and output. Only the
+    first line uses the ``[ash executed]`` header that the zsh bridge looks
+    for, so its duplicate-header guard cannot drop later commands. Output lines
+    are indented so the bridge's duplicate-detail guard cannot drop them.
+    """
+    execs = [payload for kind, payload in events if kind == "exec"]
+    parts = []
+    if execs:
+        parts.append("[ash executed] %d command(s), in order:" % len(execs))
+    number = 0
+    for kind, payload in events:
+        if kind == "reply":
+            for line in (payload or "").strip().splitlines():
+                if line.startswith(("[ash executed]", "ash: executed",
+                                    "[ash denied]", "ash: denied:")):
+                    line = "  " + line
+                parts.append(line)
+            continue
+        number += 1
+        parts.append("%d. %s" % (number, payload["command"]))
+        code = payload["exit_code"]
+        parts.append("   exit=%s (%s)" % (
+            "?" if code is None else code, payload["status"]))
+        output = payload["output"] or ""
+        for line in output.splitlines():
+            parts.append("   " + line)
+    if turns is not None and reason is not None:
+        parts.append("[ash done] turns=%d reason=%s" % (turns, reason))
+    return "\n".join(parts)
+
+
+def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=30,
+                 executed_commands=None, display_collector=None):
     """Apply the plan: emit replies, execute admitted proposals, log everything.
 
     ``allow`` and ``confirm`` both execute at L1+; ``deny`` and L0 run nothing.
     Execution uses the exact proposal, never the redacted display form. The
     runner is injectable so tests and the VM proof can observe the exact text
-    without running it on the host.
+    without running it on the host. ``executed_commands`` is a per-invocation
+    set: an exact command already run is never run a second time.
+    ``display_collector``, when given, receives redacted ("reply" | "exec",
+    payload) pairs in emission order so a multi-turn run can publish one
+    canonical display block instead of several unrelated tagged lines.
     """
     stream = stream if stream is not None else sys.stdout
+    if executed_commands is None:
+        executed_commands = set()
     for output in outputs:
         if output.kind == "ash_reply":
             # Redact BEFORE the terminal sees it. The transcript was never the
             # only output path: stdout is visible and must be clean too.
-            stream.write(format_ash_reply(clean_and_redact(output.text)) + "\n")
-            append_event(session, {"ts": _now(), "kind": "agent_reply",
-                                   "text": _turn_text(output.text)})
+            text = clean_and_redact(output.text)
+            if display_collector is not None:
+                display_collector.append(("reply", text))
+            else:
+                stream.write(format_ash_reply(text) + "\n")
+            row = {"ts": _now(), "kind": "agent_reply",
+                   "text": _turn_text(output.text)}
+            if output.turn:
+                row["turn"] = output.turn
+            append_event(session, row)
         elif output.kind == "ash_propose":
             stored = _turn_text(output.command or output.text)
             pid = proposal_id(session, output.attempt, stored)
@@ -511,6 +636,8 @@ def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=3
                 "risk": output.risk, "level": output.level,
                 "trigger": output.trigger,
             })
+            if output.duplicate:
+                output.reason += " (duplicate: already executed this invocation)"
             verdict = Decision(
                 decision=output.decision, reason=output.reason,
                 risk=output.risk, level=output.level, trigger=output.trigger,
@@ -522,7 +649,11 @@ def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=3
 
             executed = False
             outcome = None
-            if should_execute(output.level, output.decision):
+            if output.duplicate:
+                # A later turn repeated an exact command that already ran in
+                # this invocation. Drop the side-car so it cannot be replayed.
+                consume_pending(session, pid)
+            elif should_execute(output.level, output.decision):
                 # Consume before running: an auto-executed id is single-use and
                 # cannot be replayed through the legacy ash-confirm tool.
                 if consume_pending(session, pid) is not None:
@@ -530,9 +661,10 @@ def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=3
                                           cwd=cwd, timeout=timeout)
                     executed = True
                     output.acted = True
+                    executed_commands.add(output.raw_command)
 
             output.executed = executed
-            append_event(session, {
+            row = {
                 "ts": _now(), "kind": "agent_action", "action": "propose",
                 "acted": False, "executed": executed,
                 "decision": output.decision, "reason": output.reason,
@@ -542,12 +674,17 @@ def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=3
                 "command": stored, "text": stored,
                 "command_sha256": hashlib.sha256(
                     output.raw_command.encode("utf-8")).hexdigest(),
-            })
+            }
+            if output.turn:
+                row["turn"] = output.turn
+            if output.duplicate:
+                row["duplicate"] = True
+            append_event(session, row)
             if outcome is not None:
                 stream.write(format_ash_exec(
                     outcome, pid, output.decision, output.attempt,
                     output.raw_command) + "\n")
-                append_event(session, {
+                exec_row = {
                     "ts": _now(), "kind": "agent_exec", "action": "auto",
                     "acted": True, "id": pid, "session": session,
                     "outcome": outcome.status, "reason": _turn_text(outcome.reason),
@@ -558,11 +695,24 @@ def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=3
                     "exit_code": outcome.exit_code,
                     "output": _turn_text(outcome.output),
                     "level": output.level, "trigger": output.trigger,
-                })
+                }
+                if output.turn:
+                    exec_row["turn"] = output.turn
+                append_event(session, exec_row)
+                if display_collector is not None:
+                    display_collector.append(("exec", {
+                        "turn": output.turn, "attempt": output.attempt,
+                        "command": stored, "exit_code": outcome.exit_code,
+                        "output": _turn_text(outcome.output),
+                        "status": outcome.status,
+                    }))
         elif output.kind == "agent_action_log":
-            append_event(session, {"ts": _now(), "kind": "agent_action",
-                                   "action": output.action_kind, "acted": False,
-                                   "text": _turn_text(output.text)})
+            row = {"ts": _now(), "kind": "agent_action",
+                   "action": output.action_kind, "acted": False,
+                   "text": _turn_text(output.text)}
+            if output.turn:
+                row["turn"] = output.turn
+            append_event(session, row)
     stream.flush()
 
 
@@ -615,33 +765,125 @@ def _now():
     return dt.datetime.now().astimezone().isoformat(timespec="milliseconds")
 
 
-def _next_attempt(session):
-    """Continue the attempt count across turns and across proposals in a turn."""
-    prior = sum(1 for ev in read_events(session)
-                if ev.get("kind") == "agent_action" and ev.get("action") == "propose")
-    return prior + 1
+def _command_digest(command):
+    """Stable identity of a proposal, independent of redaction or display."""
+    return hashlib.sha256((command or "").strip().encode("utf-8")).hexdigest()
+
+
+def _prior_attempts(session, command):
+    """How many times this exact command was proposed before in the session."""
+    digest = _command_digest(command)
+    return sum(1 for ev in read_events(session)
+               if ev.get("kind") == "agent_action"
+               and ev.get("action") == "propose"
+               and ev.get("command_sha256") == digest)
+
+
+def _next_attempt(session, command=None):
+    """Next attempt for one proposal, not for the whole session.
+
+    Distinct commands each start at 1, including in later turns. Repeating the
+    exact same command advances 1, 2, 3 so the policy's two-attempt cap still
+    bounds semantic retries of that one proposal.
+    """
+    if command is None:
+        return sum(1 for ev in read_events(session)
+                   if ev.get("kind") == "agent_action"
+                   and ev.get("action") == "propose") + 1
+    return _prior_attempts(session, command) + 1
+
+
+def _attempts_for_actions(session, actions, override=None):
+    """One attempt number per proposal action, counted per exact command."""
+    if override is not None:
+        return [int(override) for action in actions
+                if action.kind == "propose" and action.text.strip()]
+    counts = {}
+    numbers = []
+    for action in actions:
+        if action.kind != "propose" or not action.text.strip():
+            continue
+        command = action.text.strip()
+        digest = _command_digest(command)
+        if digest not in counts:
+            counts[digest] = _prior_attempts(session, command)
+        counts[digest] += 1
+        numbers.append(counts[digest])
+    return numbers
 
 
 def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
-        attempt=None, runner=None, timeout=30):
-    """One turn: build prompt -> one provider call -> gated output and execution.
+        attempt=None, runner=None, timeout=30, turns=None):
+    """Bounded multi-turn loop: one provider call per turn.
 
-    Exactly one provider call. Replies are emitted as before. Admitted proposals
-    are emitted as ``ash_propose`` lines and then executed once via ``runner``;
-    denied proposals and every L0 proposal run nothing.
+    The default is one turn, which keeps every existing caller's output and
+    transcript unchanged. With ``turns > 1`` each turn is audited with a start
+    and end event, every proposal is gated again at the current level, and the
+    loop stops on ``done`` or at the hard bound. ``ash_done`` is emitted once
+    with the turn count and ``done`` / ``max-turns`` as the reason.
     """
-    prompt = build_prompt(session, cwd=cwd)
-    raw = (provider if provider is not None else OpencodeProvider()).call(prompt)
-    actions = parse_protocol(raw)
-    first = int(attempt if attempt is not None else _next_attempt(session))
-    outputs = plan(actions, level=level, trigger=trigger, attempt=first)
-    emit_outputs(session, outputs, stream, runner=runner, cwd=cwd, timeout=timeout)
-    return outputs
+    limit = resolve_turns(turns)
+    multi = limit > 1
+    stream = stream if stream is not None else sys.stdout
+    lvl = normalize_level(level if level is not None
+                          else os.environ.get("ASH_LEVEL"))
+    trg = normalize_trigger(trigger)
+    all_outputs = []
+    executed_commands = set()
+    display = [] if multi else None
+    reason = "max-turns"
+    completed = 0
+
+    for turn_no in range(1, limit + 1):
+        if multi:
+            append_audit(session, "agent_turn_start", turn=turn_no,
+                         max_turns=limit, level=lvl, trigger=trg or "")
+        prompt = build_prompt(session, cwd=cwd)
+        raw = (provider if provider is not None else OpencodeProvider()).call(prompt)
+        actions = parse_protocol(raw)
+        # Attempts count per exact proposal, not per session. A second distinct
+        # command in the same task starts at 1; only repeating that command
+        # advances toward the policy's two-attempt cap.
+        override = int(attempt) if attempt is not None and turn_no == 1 else None
+        numbers = _attempts_for_actions(session, actions, override=override)
+        outputs = plan(actions, level=level, trigger=trigger,
+                       attempts=numbers)
+        if multi:
+            for output in outputs:
+                output.turn = turn_no
+                if (output.kind == "ash_propose" and
+                        output.raw_command in executed_commands):
+                    output.duplicate = True
+        emit_outputs(session, outputs, stream, runner=runner, cwd=cwd,
+                     timeout=timeout, executed_commands=executed_commands,
+                     display_collector=display)
+        all_outputs.extend(outputs)
+        completed = turn_no
+        done = any(a.kind == "done" for a in actions)
+        if multi:
+            append_audit(session, "agent_turn_end", turn=turn_no,
+                         actions=len(actions), done=done)
+        if done:
+            reason = "done"
+            break
+
+    if multi:
+        # One persistent block for the shell widget: every reply and every
+        # execution in order, each with its own exit code and output. The
+        # bridge relays the first ash_reply verbatim when it contains
+        # "[ash executed]", so it cannot pair one command with another's output.
+        stream.write(format_ash_reply(
+            format_ash_block(display, turns=completed, reason=reason)) + "\n")
+        stream.write(format_ash_done(completed, reason, limit) + "\n")
+        stream.flush()
+        append_audit(session, "agent_done", turns=completed, reason=reason,
+                     max_turns=limit)
+    return all_outputs
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
-        description="ash agent loop v0.2: full execution at L1+, deny-all at L0")
+        description="ash agent loop v0.3: full execution at L1+, deny-all at L0")
     ap.add_argument("--session", default=os.environ.get("ASH_SESSION", "ash-default"))
     ap.add_argument("--print-prompt", action="store_true",
                     help="build and print the bounded prompt; make no provider call")
@@ -649,11 +891,18 @@ def main(argv=None):
                     help="intervention level L0..L3 (default: ASH_LEVEL or L1)")
     ap.add_argument("--trigger", default=None,
                     help="routing cause: ?, nl, fallback, repair, auto")
+    ap.add_argument("--turns", type=int, default=None,
+                    help="loop bound 1..%d (default: ASH_TURNS or 1)" %
+                    MAX_AGENT_TURNS)
     args = ap.parse_args(argv)
     if args.print_prompt:
         print(build_prompt(args.session))
         return 0
-    run(args.session, level=args.level, trigger=args.trigger)
+    try:
+        run(args.session, level=args.level, trigger=args.trigger, turns=args.turns)
+    except AgentError as exc:
+        print("ash: %s" % exc, file=sys.stderr)
+        return 2
     return 0
 
 

@@ -2,9 +2,11 @@
 """Shell-side agent entry point for ash.
 
 Explicit and opt-in. It never touches the live shell state and never executes a
-proposal. The zsh layer calls ``ash-ask <text>`` when the owner has enabled the
-agent path; the line is appended to the transcript, one agent turn runs, and
-tagged events are printed for the terminal.
+proposal itself. The zsh layer calls ``ash-ask <text>`` when the owner has
+enabled the agent path; the line is appended to the transcript, the bounded
+agent loop runs, and tagged events are printed for the terminal. ``ask()``
+passes ``ASH_TURNS`` (or an explicit ``turns`` argument) to the loop, so the
+fork bridge needs no change to select multiple turns.
 """
 import argparse
 import json
@@ -42,15 +44,25 @@ def should_invoke(line, decision=None, level=None):
     return True, "nl"
 
 
-def ask(line, session, decision=None, level=None, provider=None, stream=None):
-    """Append the user turn, run one agent turn, return its outputs."""
+def ask(line, session, decision=None, level=None, provider=None, stream=None,
+        turns=None):
+    """Append the user turn, run the bounded agent loop, return its outputs.
+
+    ``turns`` is the explicit pass-through from a caller such as the zsh fork
+    bridge. When it is omitted, ASH_TURNS (default 1) is resolved here so the
+    bridge's existing ``shell.ask(...)`` call picks up multi-turn without any
+    change to the fork or its C builtin. One provider call happens per turn and
+    the loop self-stops on ``done`` or at the hard bound.
+    """
     text = clean_and_redact(line)[:2000]
     invoke, trigger = should_invoke(line, decision, level)
     if not invoke:
         return []
-    append(session, {"kind": "agent_query", "text": text, "trigger": trigger})
+    bound = ash_agent.resolve_turns(turns)
+    append(session, {"kind": "agent_query", "text": text, "trigger": trigger,
+                     "turns": bound})
     return ash_agent.run(session, provider=provider, stream=stream,
-                         level=level, trigger=trigger)
+                         level=level, trigger=trigger, turns=bound)
 
 
 class FakeProvider:
@@ -67,6 +79,8 @@ def main(argv=None):
     ap.add_argument("--session", default=os.environ.get("ASH_SESSION", "ash-default"))
     ap.add_argument("--decision", default="", help="router decision JSON, optional")
     ap.add_argument("--level", default=None)
+    ap.add_argument("--turns", type=int, default=None,
+                    help="loop bound, overrides ASH_TURNS (default 1)")
     ap.add_argument("--fake-reply", default=None, help="tests only: fixed reply")
     args = ap.parse_args(argv)
     # ASH_FAKE_REPLY is a test hook (used by shim tests over plain SSH); the
@@ -78,7 +92,7 @@ def main(argv=None):
         return 2
     provider = FakeProvider(fake) if fake else None
     ask(args.line, args.session, decision=args.decision, level=args.level,
-        provider=provider)
+        provider=provider, turns=args.turns)
     return 0
 
 

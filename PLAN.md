@@ -1,5 +1,10 @@
 # ash — plan: tiny local router/classifier to deployable v1 and beyond
 
+This is a planning and history document. The current product state is in
+`README.md` and `docs/release-beta.md` (v0.1.1-beta); the router research
+chronology that used to sit at the top of the README is preserved at the end
+of this file.
+
 Independent project (NOT a mAGI feature). First milestone: prove the router.
 Hard part is the router; transcript is not expected to be a problem.
 Model policy (owner overrides 28 Nov 2026): data volume is the lever — mine
@@ -179,3 +184,90 @@ All after router v1 holds its numbers. Ordered by dependency:
   requirement.
 - Transcript scope creep (storing full outputs verbatim) → enforce the
   bounded/by-reference policy; raw firehose helps nobody.
+
+## History: router research and gate chronology
+
+This section records the experiments that led to the shipped router. It is
+history, not a description of the current beta. The standalone agent loop now
+executes admitted proposals at L1+ with no confirmation, while the stock shell
+hooks remain observability-only. See `README.md` and `docs/agent-loop.md`.
+
+The first corpus was widened well beyond voice: agent tool calls, opencode user,
+assistant and tool text, bus traffic, briefs, man pages, public English prose and
+command datasets. That produced roughly 344k lines, but most of it was not
+user-typed input. Six parallel labellers went through 3,300 lines and kept only
+260 real queries and 172 real commands; 2,482 lines were excluded as assistant
+prose, logs, stage dialogue and generated text.
+
+Retrained on the 3,300-line gold set plus clean corpora (128k lines, disjoint
+seed 7):
+
+- Hybrid held-out accuracy 99.66%.
+- False positives: held-out 0.25%, 2,000-line command probe 0.30%, 24h
+  simulated stress 0.36%, all under the 0.5% budget.
+- Latency p99: 0.04 ms classical, about 5 ms with the tiny head, against the
+  50 ms ceiling. All six model families cleared latency. On that command-heavy
+  eval, char-CNN and TF-IDF SVC also cleared standalone false positives, but
+  with 89% and 41% false negatives respectively. The hybrid remained the choice.
+- At that merge the suite had 46 tests; the ONNX artifacts were committed.
+
+Then the eval was fixed. `src/eval_v2.py` built a balanced, session-disjoint set
+of 2,000 queries and 2,567 commands, plus a 2,264-command probe. It also exposed
+how thin the honest query pool was: only 69 held-out real queries, so 1,931 of
+the 2,000 queries were SQuAD fill. Both the full balanced numbers and the honest
+69-query slice were reported.
+
+On the balanced eval the picture changed:
+
+- Hybrid false positives still held (0.08%, probe 0.22%), and low-band was
+  perfect on the tiny low-band slice, but query recall collapsed: 97.6% false
+  negatives overall, 60.9% on the honest slice. The hybrid was effectively a
+  shell with a `?` escape hatch.
+- The tiny head alone reached 90.3% query recall but 0.74% false positives,
+  over the 0.5% budget.
+- BERT/ONNX reached 99.6% accuracy with about 5 ms p99, but 0.51% to 0.55%
+  false positives, borderline over budget.
+- TF-IDF SVC was the only standalone head that cleared false positives on both
+  eval and probe (0.16%/0.13%), with 16.9% false negatives.
+- The earlier char-CNN "zero FP" result was vacuous: with a real query side it
+  predicted query 0% of the time (100% false negatives).
+
+Conclusion at that point: not calling the router finished. The false-positive
+budget was satisfied structurally, but finding natural-language queries was not.
+The binding failure was query recall, caused by not enough honest query labels.
+Full numbers and provenance: `data/eval-v2-report.md` and `docs/tinylm.md`.
+
+Router plus fallback was then benchmarked on false negatives, the intended
+architecture. Branch `bench/router-fallback` has five variants across four
+routers at `63f1b41`, with no merge to master.
+
+Result: ship no fallback yet. The only passing high-recall combination was
+TF-IDF SVC router-only: 0.16% false positives, 0.13% probe, recall 0.831 full
+and 0.609 honest, p99 1.2 ms. Hybrid router-only still passed on false
+positives but its recall was 0.024, a shell with a `?` escape hatch rather than
+a router.
+
+Every fallback variant missed the false-positive gate on the measured corpus:
+
+- narrow rescue: about 1.2% to 2.0%, converting rare or unknown command
+  failures into agent turns;
+- any non-zero exit: about 34%, because 32% of the eval commands were tldr
+  `{{ }}` templates that fail literally;
+- any-error with a hard guard: about 20%;
+- any-error with the agent judging side effects: the same firing rate, but with
+  full context (command, exit code, stdout/stderr, cwd, transcript). The
+  judgment load is real but bounded.
+
+The benchmark could not distinguish "tool missing on this machine" from "user
+meant something else", so the false-positive budget was not relaxed on corpus
+data. Full numbers: `data/router-fallback-report.md` and
+`docs/router-fallback.md` on that branch. The next move stayed the same: better
+real typing data and a double-pass over the uncertainty queue, not another
+architecture tweak.
+
+The combo that shipped in v0.1.1-beta is hybrid + CNN: eval false positives
+0.36%, probe false positives 0.41%, eval recall 86.55%, honest recall 69.88%,
+p99 0.04 ms classical and about 5 ms with the tiny head. These are the numbers
+in `docs/release-beta.md`, not the earlier research figures above. The full
+suite now has 154 tests (115 at the time of the launch film, 46 at the early
+merge).

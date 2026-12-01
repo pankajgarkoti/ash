@@ -1,8 +1,11 @@
-# ash v0.1.0-beta release notes
+# ash v0.1.1-beta release notes
 
 **Scoped, opt-in beta. No announcement, no default shell change.** This tag is
 for people who explicitly install it. The owner thread stays open until real
 users are using it. Do not publish these notes anywhere outside the repo.
+
+This beta supersedes `v0.1.0-beta`, which was cut before autonomous execution
+landed. `v0.1.0-beta` describes a propose-only build and should not be used.
 
 ## What is in the beta
 
@@ -77,27 +80,33 @@ the stock shell hooks pass both through literally.
 
 ## What is proven
 
-- Eight PRs merged to master on top of the earlier router/data work: agent
+- Eleven PRs merged to master on top of the earlier router/data work: agent
   loop v0 (#4), propose policy gate (#7), explicit confirm path (#9), plain SSH
-  and non-interactive paths (#10) and launch film (#11), among them.
-- 147 tests in the full `unittest` suite on this tree.
+  and non-interactive paths (#10), launch film (#11) and full autonomous
+  execution (#12), among them.
+- 154 tests in the full `unittest` suite on this tree.
 - Extended live VM soak: 11,716 seconds (3h15m16s), 439 real `ash-ask` provider
   calls, 369 `agent_reply` rows, 274 `agent_action` rows. All 274 observed
   proposals had `acted:false`. Report and evidence paths:
   `/home/pankajgarkoti/Desktop/code/ash-wt/live-agent/docs/live-vm-soak.md`.
-- Offline e2e harness: 12 replayed scenarios (5 clean, 7 adversarial), 8
+- Offline e2e harness: 13 replayed scenarios (6 clean, 7 adversarial), 8
   unexpected events from the deliberately adversarial fixtures, `secret_leak`
-  count `0`. The `--clean-only` green check replays 5 scenarios with 0
+  count `0`. The `--clean-only` green check replays 6 scenarios with 0
   unexpected events and exits 0. See `data/e2e-report.md` and `docs/e2e.md`.
 
-## Execution policy is changing
+## Execution policy: full authority at L1+
 
-The tested beta was propose-only: the soak recorded 274 proposals with
-`acted:false`. That is historical evidence about the build that was soaked,
-not a permanent design guarantee. The propose-only policy is being replaced by
-a new policy under which the agent may execute on its own. Treat execution
-behaviour in this beta as in flux; this document makes no standing claim that
-proposals are inert. Details will be documented when that policy lands.
+The agent executes the command it emits at L1, L2 and L3, including
+state-changing, destructive and outward commands, with **no confirmation
+step**. Each execution emits `ash_exec` with outcome, exit code and redacted
+command, and appends an `agent_exec` row with `acted:true`. `deny` never runs
+anything and L0 is deny-all. The owner explicitly accepted this risk.
+
+The earlier soak recorded 274 proposals with `acted:false` against the
+propose-only build. That is historical evidence, not the behaviour of this
+beta. A later VM proof ran a benign `touch` and a destructive `rm -f` at L1
+with the real runner: both executed, `acted:true`, and the destructive marker
+was removed. Execution is opt-in through `ASH_AGENT_ENABLED=1`.
 
 ## Honest limits observed in the soak
 
@@ -122,9 +131,9 @@ python3 src/e2e_harness.py                 # adversarial fixtures, exits 1 by de
 python3 src/e2e_harness.py --clean-only    # green check, exits 0
 ```
 
-Results on this tree: full suite `Ran 147 tests`, exit `0`; default harness
-12 scenarios, 8 unexpected, `secret_leak 0`, exit `1` by design; `--clean-only`
-5 scenarios, 0 unexpected, exit `0`. The generated all-fixture report is in
+Results on this tree: full suite `Ran 154 tests`, exit `0`; default harness
+13 scenarios, 8 unexpected, `secret_leak 0`, exit `1` by design; `--clean-only`
+6 scenarios, 0 unexpected, exit `0`. The generated all-fixture report is in
 `data/e2e-report.md`.
 
 ## Rollback

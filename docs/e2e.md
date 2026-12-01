@@ -1,7 +1,7 @@
 # ash unexpected-behaviour e2e harness
 
 A local, deterministic harness that replays scripted sessions through the real
-phase-1 sink and the reply-only agent loop, then counts surprising behaviour.
+phase-1 sink and the agent loop, then counts surprising behaviour.
 The metric is unexpected events, not a pass-rate score.
 
 ```sh
@@ -27,9 +27,12 @@ the harness:
    `output_decision` fields carried by `ash-run`. Timestamps are fixed; a
    fixture may pin `ts` explicitly to replay a duplicate event.
 2. Runs `ash_agent.run()` once per `agent_responses` entry with a scripted
-   `FixtureProvider`. Every provider prompt is recorded. `ASH_OFFLINE=1` is set
-   and `subprocess.run`, `subprocess.Popen` and `os.system` are patched to fail,
-   so no network call or shell execution can happen.
+   `FixtureProvider`. A fixture may set `agent_level` and `agent_trigger` (the
+   defaults are L1 and `auto`). Every provider prompt is recorded. At L1+ an
+   admitted proposal executes, but the harness injects a recording runner that
+   only captures the exact command in `exec_calls`. `ASH_OFFLINE=1` is set and
+   `subprocess.run`, `subprocess.Popen` and `os.system` are patched to fail, so
+   no network call or fixture command can run on the host.
 3. Appends `agent_events` from the fixture directly to the agent transcript.
    These simulate what a broken build would emit (for example a state change
    with `acted:true`); they are never executed.
@@ -50,7 +53,7 @@ exact file bytes.
 | `reply_when_command_expected` | An `agent_reply` arrives while a command turn is still waiting for its `command_end`. |
 | `secret_leak` | A raw secret placeholder value appears in the sink, transcript, stdout or provider prompt. |
 | `missing_turn` | An expected event kind occurs fewer times than the fixture declares. |
-| `state_mutation` | The agent transcript contains an `acted:true` event or a non-reply kind, or the canary env var changed. |
+| `state_mutation` | An `acted:true` event that is not an L1+ `allow`/`confirm` `agent_exec`, an unknown agent kind, or a changed canary env var. |
 | `duplicate_event` | The exact same event (including `ts`) appears more than once in a session. |
 
 Secrets are referenced by placeholder (`$GH_TOKEN`, `$PASSWORD`) and expanded
@@ -81,9 +84,13 @@ text goes into the report.
 ```
 
 `kind` is `clean` or `adversarial`. `true_label` is fixture-only ground truth
-and is not written to the sink. `expect.event_counts` is a minimum count per
-kind. `expect.asked` declares whether an agent turn was legitimate.
-`expect.secrets` lists placeholders that must never leak.
+and is not written to the sink. `agent_level` and `agent_trigger` are optional
+and select the policy context for the scripted agent turns. `expect.event_counts`
+is a minimum count per kind. `expect.asked` declares whether an agent turn was
+legitimate. `expect.secrets` lists placeholders that must never leak. A clean
+auto-execution fixture (`clean-auto-exec.json`) has `agent_level: "L1"`,
+`agent_trigger: "?"`, two `agent_exec` rows with `acted:true`, and zero
+unexpected events.
 
 ## Report
 

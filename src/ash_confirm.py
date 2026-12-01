@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Explicit confirmation path for ash proposals.
+"""Legacy manual replay tool for ash proposals (no longer the main execution path).
 
-A proposal is an approval record, never an instruction. This module is the only
-place that can turn one specific proposal into a command execution, and it does
-so only when a caller names the proposal's stable id. No new command text is
-accepted from the caller: the exact command is read back from the 0600 pending
-store written by ``ash_agent.emit_outputs``.
+The agent now executes admitted commands itself at L1+, with no confirmation.
+This module remains as an optional, manual replay tool for pending records that
+were never auto-executed. It refuses ids that were auto-executed or already
+confirmed. No new command text is accepted from the caller: the exact command is
+read back from the 0600 pending store written by ``ash_agent.emit_outputs``.
 
-Before every execution the policy gate is re-run against the stored command and
+Before every replay the policy gate is re-run against the stored command and
 the stored session context (level, trigger, attempt). Execution is refused if
 the command changed, the session differs, the id is unknown or spent, or the
-policy no longer returns the stored decision. A proposal is consumed before it
-runs, so a confirmed action is never silently retried.
+policy no longer returns the stored decision. A record is consumed before it
+runs, so a replay is never silently repeated.
 
 One-shot use::
 
@@ -23,7 +23,6 @@ import hashlib
 import json
 import os
 import shlex
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -91,10 +90,10 @@ def check_record(record, session, pid, expected_command=None, executed=False):
     command: it must equal the exact stored command byte for byte.
     """
     pid = str(pid)
+    if executed:
+        return ConfirmCheck(False, "already-executed: proposal ran in the agent turn",
+                            proposal_id=pid)
     if record is None:
-        if executed:
-            return ConfirmCheck(False, "already-executed: proposal was confirmed",
-                                proposal_id=pid)
         return ConfirmCheck(False, "unknown-id: no pending proposal", proposal_id=pid)
 
     if record.get("session") != session:
@@ -171,10 +170,8 @@ def check_proposal(session, pid, expected_command=None):
 
 
 def default_runner(command, cwd=None, timeout=30):
-    """Run the exact stored command via /bin/sh -c. No shell=True shortcuts
-    outside this one function, and no access to caller-supplied command text."""
-    return subprocess.run(command, shell=True, cwd=cwd, capture_output=True,
-                          text=True, timeout=timeout, check=False)
+    """Shared runner, defined in ash_agent so both execution paths use one path."""
+    return ash_agent.default_runner(command, cwd=cwd, timeout=timeout)
 
 
 def format_ash_confirm(result):

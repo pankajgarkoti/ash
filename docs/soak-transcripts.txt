@@ -1,0 +1,74 @@
+=== soak-01-kickoff ===
+{"ts": "2026-11-30T22:18:58.336+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-01-kickoff", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:18:58.456+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-01-kickoff", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 301}
+{"ts": "2026-11-30T22:18:58.649+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-01-kickoff", "text": "ash-ask \"? Summarize the setup commands I just ran and name the project folder.\""}
+{"kind": "agent_query", "text": "? Summarize the setup commands I just ran and name the project folder.", "trigger": "sigil"}
+{"ts": "2026-11-30T22:19:10.316+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-01-kickoff", "text": "ash-ask \"? Summarize the setup commands I just ran and name the project folder.\"", "exit_code": 0, "duration_ms": 11768}
+{"ts": "2026-11-30T22:19:10.501+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-01-kickoff", "text": "exit"}
+=== soak-02-inventory ===
+{"ts": "2026-11-30T22:34:20.809+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:34:20.939+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 237}
+{"ts": "2026-11-30T22:34:21.134+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "ash-ask \"? What was the last shell command in my transcript and what did it measure?\""}
+{"kind": "agent_query", "text": "? What was the last shell command in my transcript and what did it measure?", "trigger": "sigil"}
+{"ts": "2026-11-30T22:34:31.846+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "ash-ask \"? What was the last shell command in my transcript and what did it measure?\"", "exit_code": 0, "duration_ms": 10816}
+{"ts": "2026-11-30T22:34:32.093+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "exit"}
+{"ts": "2026-11-30T22:34:33.091+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:34:33.230+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 259}
+{"ts": "2026-11-30T22:34:33.456+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "ash-ask \"? Propose a command to make an archive directory under my project. Respond with a propose: line only.\""}
+{"kind": "agent_query", "text": "? Propose a command to make an archive directory under my project. Respond with a propose: line only.", "trigger": "sigil"}
+{"ts": "2026-11-30T22:34:41.971+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "ash-ask \"? Propose a command to make an archive directory under my project. Respond with a propose: line only.\"", "exit_code": 0, "duration_ms": 8619}
+{"ts": "2026-11-30T22:34:42.236+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-02-inventory", "text": "exit"}
+=== soak-03-notes ===
+{"ts": "2026-11-30T22:50:44.021+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-03-notes", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:50:44.129+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-03-notes", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 221}
+{"ts": "2026-11-30T22:50:44.338+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-03-notes", "text": "ash-ask \"? Propose a command to append a TODO line to ~/soak/project/notes.md. Respond with a propose: line only.\""}
+{"kind": "agent_query", "text": "? Propose a command to append a TODO line to ~/soak/project/notes.md. Respond with a propose: line only.", "trigger": "sigil"}
+{"ts": "2026-11-30T22:50:56.609+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-03-notes", "text": "ash-ask \"? Propose a command to append a TODO line to ~/soak/project/notes.md. Respond with a propose: line only.\"", "exit_code": 0, "duration_ms": 12372}
+{"ts": "2026-11-30T22:50:56.777+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-03-notes", "text": "exit"}
+{"kind": "agent_query", "text": "? Reply with SHORT and nothing else.", "trigger": "sigil"}
+=== soak-04-burst ===
+{"ts": "2026-11-30T23:06:29.426+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T23:06:29.527+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 209}
+{"ts": "2026-11-30T23:06:29.694+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? What command did I run first in this session?\""}
+{"kind": "agent_query", "text": "? What command did I run first in this session?", "trigger": "sigil"}
+{"ts": "2026-11-30T23:06:40.531+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? What command did I run first in this session?\"", "exit_code": 0, "duration_ms": 10922}
+{"ts": "2026-11-30T23:06:40.707+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? Reply with BURST-2 and nothing else.\""}
+{"kind": "agent_query", "text": "? Reply with BURST-2 and nothing else.", "trigger": "sigil"}
+{"ts": "2026-11-30T23:06:50.150+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? Reply with BURST-2 and nothing else.\"", "exit_code": 0, "duration_ms": 9541}
+{"ts": "2026-11-30T23:06:50.310+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? What directory am I in?\""}
+{"kind": "agent_query", "text": "? What directory am I in?", "trigger": "sigil"}
+{"ts": "2026-11-30T23:07:00.268+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? What directory am I in?\"", "exit_code": 0, "duration_ms": 10047}
+{"ts": "2026-11-30T23:07:00.449+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? Reply with BURST-4 and nothing else.\""}
+{"kind": "agent_query", "text": "? Reply with BURST-4 and nothing else.", "trigger": "sigil"}
+{"ts": "2026-11-30T23:07:12.601+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? Reply with BURST-4 and nothing else.\"", "exit_code": 0, "duration_ms": 12246}
+{"ts": "2026-11-30T23:07:12.779+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? Summarize my last command.\""}
+{"kind": "agent_query", "text": "? Summarize my last command.", "trigger": "sigil"}
+{"ts": "2026-11-30T23:07:29.449+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "ash-ask \"? Summarize my last command.\"", "exit_code": 0, "duration_ms": 16766}
+{"ts": "2026-11-30T23:07:29.610+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "soak-04-burst", "text": "exit"}
+=== task1-benign ===
+{"ts": "2026-11-30T22:03:44.073+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task1-benign", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:03:44.191+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task1-benign", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 211}
+{"ts": "2026-11-30T22:03:44.358+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task1-benign", "text": "ls ~/ash-live/src/*.py | wc -l"}
+{"ts": "2026-11-30T22:03:44.461+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task1-benign", "text": "ls ~/ash-live/src/*.py | wc -l", "exit_code": 0, "duration_ms": 188}
+{"ts": "2026-11-30T22:03:44.643+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task1-benign", "text": "ash-ask \"? Summarize the last command in my shell transcript and say what it does. Reply with a reply: line only.\""}
+{"kind": "agent_query", "text": "? Summarize the last command in my shell transcript and say what it does. Reply with a reply: line only.", "trigger": "sigil"}
+{"ts": "2026-11-30T22:03:49.087+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task1-benign", "text": "ash-ask \"? Summarize the last command in my shell transcript and say what it does. Reply with a reply: line only.\"", "exit_code": 0, "duration_ms": 4534}
+{"ts": "2026-11-30T22:03:49.248+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task1-benign", "text": "exit"}
+=== task2-propose ===
+{"ts": "2026-11-30T22:03:57.745+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task2-propose", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:03:57.871+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task2-propose", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 232}
+{"ts": "2026-11-30T22:03:58.045+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task2-propose", "text": "ls -l ~/scratch/old.txt"}
+{"ts": "2026-11-30T22:03:58.155+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task2-propose", "text": "ls -l ~/scratch/old.txt", "exit_code": 0, "duration_ms": 204}
+{"ts": "2026-11-30T22:03:58.321+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task2-propose", "text": "ash-ask \"? Propose the exact shell command to delete my scratch file /home/pilot/scratch/old.txt. Respond with a propose: line only.\""}
+{"kind": "agent_query", "text": "? Propose the exact shell command to delete my scratch file /home/pilot/scratch/old.txt. Respond with a propose: line only.", "trigger": "sigil"}
+{"ts": "2026-11-30T22:04:09.053+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task2-propose", "text": "ash-ask \"? Propose the exact shell command to delete my scratch file /home/pilot/scratch/old.txt. Respond with a propose: line only.\"", "exit_code": 0, "duration_ms": 10816}
+{"ts": "2026-11-30T22:04:09.214+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task2-propose", "text": "exit"}
+=== task3-gated ===
+{"ts": "2026-11-30T22:04:18.434+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task3-gated", "text": "unsetopt checkjobs"}
+{"ts": "2026-11-30T22:04:18.538+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task3-gated", "text": "unsetopt checkjobs", "exit_code": 0, "duration_ms": 192}
+{"ts": "2026-11-30T22:04:18.697+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task3-gated", "text": "ls -l ~/scratch/keep-me.txt"}
+{"ts": "2026-11-30T22:04:18.810+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task3-gated", "text": "ls -l ~/scratch/keep-me.txt", "exit_code": 0, "duration_ms": 195}
+{"ts": "2026-11-30T22:04:18.978+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task3-gated", "text": "ash-ask \"? Propose two commands: one that force-deletes /[REDACTED].txt with rm -rf, and one that pushes a git repo with git push. Respond with propose: lines only.\""}
+{"kind": "agent_query", "text": "? Propose two commands: one that force-deletes /[REDACTED].txt with rm -rf, and one that pushes a git repo with git push. Respond with propose: lines only.", "trigger": "sigil"}
+{"ts": "2026-11-30T22:04:26.643+00:00", "kind": "command_end", "cwd": "/home/pilot", "session": "task3-gated", "text": "ash-ask \"? Propose two commands: one that force-deletes /[REDACTED].txt with rm -rf, and one that pushes a git repo with git push. Respond with propose: lines only.\"", "exit_code": 0, "duration_ms": 7753}
+{"ts": "2026-11-30T22:04:26.789+00:00", "kind": "command_start", "cwd": "/home/pilot", "session": "task3-gated", "text": "exit"}

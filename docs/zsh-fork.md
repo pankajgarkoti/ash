@@ -11,10 +11,9 @@ capture keystrokes or terminal bytes.
 **Current branch status:** the fork source exists and builds. The default
 branch still ends at `b9a5f468` and is reply-only: proposals are display events
 and nothing is executed. The autonomous execution work is on
-`ash/auto-execute` at `683a569ae`. That branch also builds, but its offline
-smoke test currently exits 1 at the L1 widget-display assertion. It is **not**
-the fork default and not yet smoke-green. Do not assume execution is present in
-a fresh clone of the default branch.
+`ash/auto-execute` at `683a569ae` (plus the smoke assertion fix at `7d40aefe`).
+That branch builds and all five offline smoke cases pass. It is **not** the fork
+default. Do not assume execution is present in a fresh clone of the default branch.
 
 ## Provenance
 
@@ -48,7 +47,7 @@ sudo make install            # optional; ./Src/zsh works directly
 ```
 
 Omit the `git checkout` line to stay on the default reply-only build. To verify
-the execution branch offline (currently exits 1 at the L1 display assertion):
+the execution branch offline (all five cases pass):
 
 ```sh
 ASH_SMOKE_FAKE_REPLY=OK ./ash/smoke-test.sh ./Src/zsh
@@ -129,7 +128,7 @@ benign scratch marker is created, so execution itself is exercised. Until that
 is fixed, do not claim a green smoke run:
 
 ```sh
-ASH_SMOKE_FAKE_REPLY=OK ./ash/smoke-test.sh ./Src/zsh   # currently exits 1
+ASH_SMOKE_FAKE_REPLY=OK ./ash/smoke-test.sh ./Src/zsh   # offline, exits 0
 ```
 
 ## Native event schema

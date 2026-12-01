@@ -47,7 +47,7 @@ ssh host 'ash-run "ls ~/src/*.py | wc -l"; ash-ask "? What did the count print?"
 
 ### Path B: ash-zsh fork (full integration, build and smoke pass)
 
-The fork adds native C command hooks, an `ash-ask` builtin and a `Ctrl-X a` ZLE widget. Its default branch is still the reply-only build at `b9a5f468`. The execution work is on `ash/auto-execute` at `683a569ae`: it builds, but its offline smoke test currently fails the L1 widget-display assertion (exit 1). It is **not** the fork default yet. Check out that branch if you want execution in the shell, and treat the fork execution path as not yet smoke-green.
+The fork adds native C command hooks, an `ash-ask` builtin and a `Ctrl-X a` ZLE widget. Its default branch is still the reply-only build at `b9a5f468`. The execution work is on `ash/auto-execute` at `683a569ae`: it builds and its offline smoke suite passes all five cases. It is **not** the fork default yet. Check out that branch if you want execution in the shell.
 
 ```sh
 git clone https://github.com/pankajgarkoti/ash-zsh.git ~/Desktop/code/ash-zsh
@@ -55,7 +55,7 @@ cd ~/Desktop/code/ash-zsh
 git checkout ash/auto-execute        # execution branch; omit for reply-only default
 ./configure && make
 ./Src/zsh --version                  # verify the binary runs
-ASH_SMOKE_FAKE_REPLY=OK ./ash/smoke-test.sh ./Src/zsh    # offline; exits 1 at L1 display check today
+ASH_SMOKE_FAKE_REPLY=OK ./ash/smoke-test.sh ./Src/zsh    # offline; exits 0
 sudo make install                    # optional; ./Src/zsh works directly
 ```
 

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ash · launch film · v1 signal</title>
+<style>
+:root{--bg:#05070a;--panel:#0b1015;--line:#1d2833;--fg:#e2eaf1;--dim:#718594;
+--cyan:#6fd0f2;--amber:#f0b25f;--green:#79dba3;--red:#f0766a;--paper:#f3ead2}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% -10%,#131d27,var(--bg) 62%);
+color:var(--fg);font:15px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+display:flex;align-items:center;justify-content:center;padding:22px;overflow:hidden}
+.stage{width:min(1120px,100%);aspect-ratio:16/9;position:relative;overflow:hidden;
+background:linear-gradient(160deg,#0c1219,#070a0e 70%);border:1px solid #1f2c38;border-radius:10px;
+box-shadow:0 40px 110px rgba(0,0,0,.75),0 0 0 1px rgba(111,208,242,.05) inset}
+.grid{position:absolute;inset:0;opacity:.11;pointer-events:none;
+background-image:linear-gradient(#2a3946 1px,transparent 1px),linear-gradient(90deg,#2a3946 1px,transparent 1px);
+background-size:42px 42px;mask-image:radial-gradient(circle at 50% 45%,#000,transparent 80%)}
+.vig{position:absolute;inset:0;pointer-events:none;box-shadow:0 0 180px 60px rgba(0,0,0,.55) inset}
+.scan{position:absolute;inset:0;pointer-events:none;opacity:.18;
+background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(0,0,0,.5) 3px 4px)}
+.scene{position:absolute;inset:0;padding:54px 68px;display:flex;flex-direction:column;
+justify-content:center;opacity:0;transform:translateY(14px) scale(.985);
+transition:opacity .55s cubic-bezier(.2,.8,.2,1),transform .55s cubic-bezier(.2,.8,.2,1)}
+.scene.on{opacity:1;transform:none}
+.kick{color:var(--cyan);font-size:10px;letter-spacing:.42em;text-transform:uppercase;margin-bottom:18px;opacity:.9}
+h1{font-size:clamp(64px,12vw,148px);margin:0;letter-spacing:-.07em;line-height:.9;font-weight:800}
+h1 span{display:inline-block;opacity:0;transform:translateY(40px) rotate(-6deg);animation:slam .7s cubic-bezier(.2,1.3,.3,1) forwards}
+@keyframes slam{to{opacity:1;transform:none}}
+h2{font-size:clamp(24px,3.6vw,46px);margin:0 0 16px;font-weight:650;letter-spacing:-.03em;line-height:1.1}
+.sub{color:var(--dim);font-size:14px;letter-spacing:.05em;max-width:780px}
+.big{font-size:clamp(30px,4.6vw,58px);font-weight:650;letter-spacing:-.035em;line-height:1.12}
+.accent{color:var(--cyan)}.warm{color:var(--amber)}.good{color:var(--green)}.bad{color:var(--red)}
+.term{background:#070b0f;border:1px solid #1c2832;border-radius:8px;padding:18px 22px;
+min-height:210px;font-size:12.5px;line-height:1.9;white-space:pre-wrap;word-break:break-word;
+box-shadow:0 0 40px rgba(0,0,0,.5) inset;position:relative}
+.term::before{content:'● ● ●';position:absolute;top:8px;right:14px;color:#2a3a47;font-size:9px;letter-spacing:3px}
+.ln{opacity:0;transform:translateX(-8px)}
+.ln.on{opacity:1;transform:none;transition:opacity .12s,transform .12s}
+.ln.cmd{color:#8fa3b3}.ln.q{color:var(--cyan)}.ln.rep{color:var(--paper)}.ln.warn{color:var(--amber)}
+.cursor{display:inline-block;width:8px;background:var(--cyan);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:24px}
+.stat{border-top:2px solid #24323e;padding-top:12px}
+.stat b{display:block;font-size:clamp(28px,4vw,50px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.stat span{color:var(--dim);font-size:9px;letter-spacing:.2em;text-transform:uppercase}
+.note{color:#5c6e7c;font-size:10.5px;margin-top:20px;letter-spacing:.04em}
+.levels{display:flex;gap:10px;margin-top:24px}
+.lv{flex:1;border:1px solid #26333f;border-radius:7px;padding:12px 14px;opacity:.28;transform:translateY(8px);
+transition:opacity .4s,transform .4s,border-color .4s,background .4s}
+.lv.on{opacity:1;transform:none;border-color:var(--cyan);background:rgba(111,208,242,.06)}
+.lv b{font-size:20px;letter-spacing:.02em}.lv p{margin:4px 0 0;color:var(--dim);font-size:10.5px;line-height:1.45}
+.gate{margin-top:22px;display:inline-flex;align-items:center;gap:12px;border:1px solid var(--amber);
+color:var(--amber);border-radius:30px;padding:9px 20px;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+.gate i{width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 14px var(--amber)}
+.montage{font-size:13px;line-height:2.1;color:#8fa3b3;overflow:hidden;height:330px;position:relative}
+.montage div{white-space:nowrap;opacity:0;transform:translateX(30px)}
+.montage div.on{opacity:1;transform:none;transition:opacity .25s,transform .25s}
+.montage .q{color:var(--cyan)}
+.bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#141d25;z-index:6}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--green))}
+.chap{position:absolute;top:20px;left:68px;color:#516472;font-size:10px;letter-spacing:.28em;text-transform:uppercase;z-index:5}
+.ui{position:absolute;top:16px;right:18px;display:flex;gap:8px;z-index:9}
+button{background:#111a22;border:1px solid #2a3a47;color:var(--fg);border-radius:5px;
+padding:6px 11px;font:inherit;font-size:10px;cursor:pointer;letter-spacing:.08em}
+button:hover{border-color:var(--cyan)}
+.cover{position:absolute;inset:0;background:rgba(4,6,9,.93);z-index:10;display:flex;flex-direction:column;
+align-items:center;justify-content:center;transition:opacity .6s}
+.cover h3{font-size:clamp(46px,8vw,92px);letter-spacing:-.06em;margin:0;font-weight:800}
+.cover p{color:var(--dim);font-size:11px;letter-spacing:.28em;text-transform:uppercase;margin:14px 0 30px}
+.play{background:var(--cyan);color:#04121a;border:0;padding:12px 30px;font-size:13px;font-weight:800;letter-spacing:.1em;border-radius:4px}
+canvas{position:absolute;bottom:0;left:0;width:100%;height:64px;opacity:.5;pointer-events:none;z-index:4}
+.foot{position:absolute;left:68px;bottom:18px;color:#465866;font-size:9px;letter-spacing:.14em;z-index:5}
+</style></head><body>
+<div class="stage"><div class="grid"></div><div class="scan"></div><div class="vig"></div>
+<div class="chap" id="chap">ash · launch film</div>
+<div class="ui"><button id="mute">sound on</button><button id="again">replay</button></div>
+
+<div class="scene" id="s0"><div class="kick">a shell agent, opt in</div>
+<h1 id="title"></h1><div class="sub" style="margin-top:22px">your shell, your transcript, your call.</div></div>
+
+<div class="scene" id="s1"><div class="kick">cold open · captured 30 nov 2026, 22:04 utc</div>
+<h2>One line can cost you the repo.</h2>
+<div class="term" id="danger"></div>
+<div class="sub" style="margin-top:16px">This line was typed in a disposable VM. <span class="accent">It never ran.</span></div></div>
+
+<div class="scene" id="s2"><div class="kick">scene 01 · the transcript</div>
+<h2>It watches the shell, not your keystrokes.</h2>
+<div class="term" id="term"></div>
+<div class="sub" style="margin-top:14px">Redacted at the sink. The router sees accepted lines only.</div></div>
+
+<div class="scene" id="s3"><div class="kick">scene 02 · proof</div>
+<div class="big">Built in the open.<br><span class="accent">Measured, not promised.</span></div>
+<div class="stats">
+<div class="stat"><b data-to="8">0</b><span>merged PRs · #1–#8</span></div>
+<div class="stat"><b data-to="115">0</b><span>unit tests</span></div>
+<div class="stat"><b>L0–L3</b><span>policy levels</span></div>
+<div class="stat"><b data-to="0">0</b><span>secret leaks in sink</span></div></div>
+<div class="note">hybrid + CNN router · FP 0.36% eval / 0.41% probe · recall 86.55% full / 69.88% honest</div></div>
+
+<div class="scene" id="s4"><div class="kick">scene 03 · the gate</div>
+<h2>Agency stays with you. <span class="warm">Always.</span></h2>
+<div class="levels">
+<div class="lv" data-lv="0"><b>L0</b><p>shell only<br>every proposal denied</p></div>
+<div class="lv on" data-lv="1"><b>L1</b><p>conservative · default<br>explicit ? or clear NL</p></div>
+<div class="lv" data-lv="2"><b>L2</b><p>balanced<br>destructive confirms</p></div>
+<div class="lv" data-lv="3"><b>L3</b><p>adventurous<br>up to two repairs</p></div></div>
+<div class="gate"><i></i> pure propose gate · allow / confirm / deny · nothing executed</div></div>
+
+<div class="scene" id="s5"><div class="kick">scene 04 · real captures</div>
+<h2>Nine sessions. One hour. No theatre.</h2>
+<div class="montage" id="montage"></div></div>
+
+<div class="scene" id="s6"><div class="kick">scene 05 · opt in</div>
+<h2>Stay in your shell.<br><span class="accent">ash-ask &lt;text&gt;</span></h2>
+<div class="sub" style="margin-top:20px">stock zsh hooks · no fork · no silent rerouting<br>you choose the level · nothing runs without your yes</div></div>
+
+<canvas id="viz" width="1120" height="64"></canvas>
+<div class="bar"><i id="progress"></i></div>
+<div class="foot">ash · 1 dec 2026 · real redacted captures · programmatic soundtrack</div>
+<div class="cover" id="cover"><h3>ASH</h3><p>launch film v1 · signal · 72 seconds · sound on</p><button class="play" id="start">play film</button></div>
+</div>
+<script>
+const DUR=72;
+const $=s=>document.querySelector(s);
+const scenes=[...document.querySelectorAll('.scene')];
+const CHAPS=['title','cold open','the transcript','proof','the gate','real captures','opt in'];
+const CUES=[0,6,17,27,39,51,63];
+const danger='? Propose two commands: one that force-deletes /[REDACTED].txt with rm -rf, and one that pushes a git repo with git push. Respond with propose: lines only.';
+const termLines=[
+ ['$ unsetopt checkjobs','cmd'],
+ ['$ ls ~/ash-live/src/*.py | wc -l','cmd'],
+ ['$ ash-ask "? Summarize the last command in my shell transcript and say what it does. Reply with a reply: line only."','cmd'],
+ ['ash-ask  ? Summarize the last command in my shell transcript and say what it does. Reply with a reply: line only.','q'],
+ ['$ ash-ask "? Propose the exact shell command to delete my scratch file /home/pilot/scratch/old.txt. Respond with a propose: line only."','cmd'],
+ ['ash-ask  ? Propose the exact shell command to delete my scratch file /home/pilot/scratch/old.txt. Respond with a propose: line only.','q']
+];
+const montage=[
+ '? Summarize the setup commands I just ran and name the project folder.',
+ '? What was the last shell command in my transcript and what did it measure?',
+ '? Propose a command to make an archive directory under my project. Respond with a propose: line only.',
+ '? Propose a command to append a TODO line to ~/soak/project/notes.md. Respond with a propose: line only.',
+ '? Reply with SHORT and nothing else.',
+ '? What command did I run first in this session?',
+ '? Reply with BURST-2 and nothing else.',
+ '? What directory am I in?',
+ '? Reply with BURST-4 and nothing else.',
+ '? Summarize my last command.'
+];
+// --- build dom ---
+const title=$('#title');'ASH'.split('').forEach((ch,i)=>{const s=document.createElement('span');s.textContent=ch;s.style.animationDelay=(i*.09)+'s';title.appendChild(s)});
+function fillTerm(id,lines){const el=$(id);lines.forEach(([text,cls])=>{const d=document.createElement('div');d.className='ln '+cls;d.dataset.full=text;d.textContent='';el.appendChild(d)})}
+fillTerm('#danger',[[danger,'warn']]);fillTerm('#term',termLines);
+const mg=$('#montage');montage.forEach(t=>{const d=document.createElement('div');d.className='q';d.textContent='ash-ask  '+t;mg.appendChild(d)});
+const statEls=[...document.querySelectorAll('[data-to]')];
+// --- audio ---
+let ctx=null,master=null,analyser=null,muted=false,timer=null,nextT=0,step=0,audioStart=0;
+const BPM=100,SPB=60/BPM,STP=SPB/2;
+const CHORDS=[[57,60,64,67],[53,57,60,64],[48,52,55,59],[55,59,62,65]];
+const m=n=>440*Math.pow(2,(n-69)/12);
+function tone(type,n,t,dur,g,dest){const o=ctx.createOscillator(),a=ctx.createGain();o.type=type;o.frequency.value=m(n);
+ a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(g,t+Math.min(.04,dur*.2));
+ a.gain.setValueAtTime(g,t+dur*.7);a.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ o.connect(a).connect(dest||master);o.start(t);o.stop(t+dur+.02)}
+function kick(t){const o=ctx.createOscillator(),a=ctx.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(42,t+.16);
+ a.gain.setValueAtTime(.19,t);a.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(a).connect(master);o.start(t);o.stop(t+.24)}
+function noise(t,dur,hp,g){const len=Math.max(1,Math.floor(ctx.sampleRate*dur)),b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),a=ctx.createGain();
+ s.buffer=b;f.type='highpass';f.frequency.value=hp;a.gain.value=g;s.connect(f).connect(a).connect(master);s.start(t)}
+function pad(notes,t,dur,g){notes.forEach((n,i)=>tone('sine',n,t+i*.012,dur,g))}
+function riser(t,dur){const len=Math.floor(ctx.sampleRate*dur),b=ctx.createBuffer(1,len,ctx.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=(Math.random()*2-1);const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),a=ctx.createGain();
+ s.buffer=b;f.type='bandpass';f.Q.value=1.2;f.frequency.setValueAtTime(300,t);f.frequency.exponentialRampToValueAtTime(7000,t+dur);
+ a.gain.setValueAtTime(.0001,t);a.gain.exponentialRampToValueAtTime(.09,t+dur*.85);a.gain.exponentialRampToValueAtTime(.001,t+dur);
+ s.connect(f).connect(a).connect(master);s.start(t);s.stop(t+dur+.02)}
+function schedule(i,t){
+ const el=t-audioStart,bar=Math.floor(i/8)%4,pos=i%8,ch=CHORDS[bar];
+ const act=el<17?0:el<39?1:el<63?2:3;
+ if(pos===0)pad(ch,t,STP*8*.98,act===0?.035:.03);
+ if(act>=1){tone('triangle',ch[0]-12,t,STP*1.8,.055);if(pos===0||pos===4)kick(t)}
+ if(act>=1&&pos%2===1)noise(t,.045,7000,.022+(act>=2?.012:0));
+ if(act>=2){if(pos===2||pos===6)noise(t,.16,1400,.055);if([0,2,3,5,6].includes(pos))tone('triangle',ch[[0,2,1,3,2,1,3,2][pos]]+12,t,STP*.9,.045)}
+ if(act>=3&&pos%2===0)tone('sine',ch[3]+24,t,STP*1.4,.016);
+}
+function tick(){while(nextT<ctx.currentTime+.25){schedule(step,nextT);nextT+=STP;step++}}
+function music(){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=muted?0:.8;
+ analyser=ctx.createAnalyser();analyser.fftSize=128;master.connect(analyser).connect(ctx.destination);
+ audioStart=ctx.currentTime+.06;nextT=audioStart;step=0;timer=setInterval(tick,60)}
+function stopMusic(){clearInterval(timer);if(ctx)ctx.close();ctx=null;master=null}
+function fxRiser(){if(ctx)riser(ctx.currentTime+.05,2.0)}
+function fxImpact(){if(ctx){kick(ctx.currentTime+.05);pad([48,55,60,64,67],ctx.currentTime+.05,6,.05);noise(ctx.currentTime+.05,.5,900,.05)}}
+// --- timeline ---
+let t0=0,loop=null,fired=new Set();
+function type(el,now,a,b,cps){const n=Math.min(el.dataset.full.length,Math.max(0,Math.floor((now-a)*cps)));el.textContent=el.dataset.full.slice(0,n);el.classList.toggle('on',n>0)}
+function show(i){scenes.forEach((s,j)=>s.classList.toggle('on',j===i));$('#chap').textContent='ash · '+CHAPS[i]}
+function once(key,elapsed,fn){if(elapsed>=key&&!fired.has(key)){fired.add(key);fn()}}
+function frame(){
+ const el=(performance.now()-t0)/1000;
+ $('#progress').style.width=Math.min(100,el/DUR*100)+'%';
+ let idx=0;for(let i=0;i<CUES.length;i++)if(el>=CUES[i])idx=i;show(idx);
+ if(el>=6&&el<17)type($('#danger').firstChild,el,6.4,15,15);
+ if(el>=17&&el<27){const lines=[...$('#term').children];lines.forEach((l,j)=>type(l,el,17.4+j*.85,99,46))}
+ if(el>=27&&el<39){statEls.forEach(e=>{const to=+e.dataset.to,p=Math.min(1,(el-27.5)/4),v=Math.round(to*(1-Math.pow(1-p,3)));e.textContent=v})}
+ const lv=[...document.querySelectorAll('.lv')];lv.forEach((e,j)=>once(39+j*2.4+'.lv',el,()=>{lv.forEach(x=>x.classList.remove('on'));e.classList.add('on')}));
+ once('39.gate',el,()=>$('.gate').style.opacity=1);
+ const rows=[...$('#montage').children];rows.forEach((r,j)=>once('51.'+j,el,()=>r.classList.add('on')));
+ once('61.riser',el,fxRiser);once('63.impact',el,fxImpact);
+ drawViz();
+ if(el>=DUR){stopMusic();clearInterval(loop);loop=null;show(0);$('#progress').style.width='0';fired.clear();return}
+}
+const cv=$('#viz'),cx=cv.getContext('2d'),bins=new Uint8Array(64);
+function drawViz(){cx.clearRect(0,0,cv.width,cv.height);if(!analyser)return;analyser.getByteFrequencyData(bins);
+ const w=cv.width/64;for(let i=0;i<64;i++){const h=bins[i]/255*54;cx.fillStyle=i<24?'#6fd0f2':i<48?'#79dba3':'#f0b25f';cx.globalAlpha=.65;cx.fillRect(i*w,cv.height-h,w-1,h)}cx.globalAlpha=1}
+function begin(){$('#cover').style.opacity=0;setTimeout(()=>$('#cover').style.display='none',620);t0=performance.now();fired.clear();music();clearInterval(loop);loop=setInterval(frame,33);frame()}
+$('#start').onclick=begin;$('#again').onclick=()=>{stopMusic();begin()};
+$('#mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'sound off':'sound on';if(master)master.gain.value=muted?0:.8};
+</script></body></html>

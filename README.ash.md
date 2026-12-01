@@ -133,8 +133,8 @@ git rebase upstream/master
 ```
 
 Resolve conflicts in the labelled ash commits (`build: vendored configure`,
-`native hooks and ash-ask builtin`, `ZLE widget`, `docs and smoke tests`) in
-order, then re-run:
+`native hooks and ash-ask builtin`, `ZLE widget`, `docs and smoke tests`,
+`build: no autoconf from make`) in order, then re-run:
 
 ```sh
 ./configure && make && ./ash/smoke-test.sh ./Src/zsh

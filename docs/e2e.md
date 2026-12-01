@@ -10,10 +10,11 @@ python3 src/e2e_harness.py --clean-only # known-good fixtures only
 ```
 
 Exit code is `1` when any unexpected event is found, `0` otherwise. The default
-run currently exits `1`: adversarial fixtures deliberately script regressions,
-and one finding (the raw secret in stdout) is real behaviour of the shipped
-agent loop. `--clean-only` should exit `0`; it is the green check for the
-known-good path.
+run currently exits `1`: adversarial fixtures deliberately script regressions.
+`secret_leak` stays `0`, including for the non-interactive fixture whose scripted
+output contains a secret placeholder: redaction happens before the sink or the
+provider prompt sees it. `--clean-only` should exit `0`; it is the green check
+for the known-good path.
 
 ## What is replayed
 
@@ -21,7 +22,9 @@ Each fixture in `data/e2e/*.json` is DATA, never instructions. For one scenario
 the harness:
 
 1. Writes the fixture's `sink_events` through `ash_sink.build_event()` and
-   `append()`, so the real redaction path applies. Timestamps are fixed; a
+   `append()`, so the real redaction path applies. This includes non-interactive
+   `ni_command` events and `output` / `output_omitted` / `output_risk` /
+   `output_decision` fields carried by `ash-run`. Timestamps are fixed; a
    fixture may pin `ts` explicitly to replay a duplicate event.
 2. Runs `ash_agent.run()` once per `agent_responses` entry with a scripted
    `FixtureProvider`. Every provider prompt is recorded. `ASH_OFFLINE=1` is set

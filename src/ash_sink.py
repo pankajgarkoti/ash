@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Append one redacted JSONL event to the ash structured transcript sink.
 
-Phase 1: records commands, router decisions and outcomes. No tool-call output
-is stored; large/binary output would be referenced, not copied.
+Phase 1 records commands, router decisions and outcomes. ``ash-run`` may append
+bounded, redacted output to a command_end event; the agent prompt caps each
+field again. Large output is referenced, not copied, on the prompt side.
 
 Interactive programs are opaque: a detected TUI contributes only
 ``interactive_start`` / ``interactive_end`` events (cwd, timestamps, program
@@ -36,6 +37,28 @@ def sink_path(session):
     return base / f"{session}.jsonl"
 
 
+# The non-interactive DEBUG-trap log is bounded: commands are cheap, but an
+# unattended shell can still generate thousands of them in a long session.
+MAX_LOG_LINES = 300
+KEEP_LOG_LINES = 200
+MAX_SINK_OUTPUT_CHARS = 4000
+
+
+def _prune(path):
+    """Keep the most recent lines when an automatic command log grows large."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    if len(lines) <= MAX_LOG_LINES:
+        return
+    with open(path, "w", encoding="utf-8") as f:
+        fcntl.flock(f.fileno(), fcntl.LOCK_EX)
+        f.write("\n".join(lines[-KEEP_LOG_LINES:]) + "\n")
+        f.flush()
+        fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+
+
 def append(session, event):
     path = sink_path(session)
     with open(path, "a", encoding="utf-8") as f:
@@ -43,6 +66,8 @@ def append(session, event):
         f.write(json.dumps(event, ensure_ascii=False) + "\n")
         f.flush()
         fcntl.flock(f.fileno(), fcntl.LOCK_UN)
+    if event.get("kind") == "ni_command":
+        _prune(path)
 
 
 def _redact_obj(obj):
@@ -57,11 +82,15 @@ def _redact_obj(obj):
 
 
 def build_event(kind, session, text="", decision="", exit_code=-1,
-                started="", cwd=None, now=None):
+                started="", cwd=None, now=None, output=None,
+                output_omitted=None, output_risk=None, output_decision=None,
+                output_truncated=False):
     """Build one redacted event, same path as the CLI.
 
     ``now`` and ``cwd`` are injectable so an offline harness can replay the
     sink with fixed timestamps and no dependence on the caller's directory.
+    ``output`` is redacted and capped here, so no caller can smuggle raw bytes
+    into a transcript through a field the agent later reads.
     """
     if now is None:
         now = dt.datetime.now().astimezone()
@@ -79,6 +108,16 @@ def build_event(kind, session, text="", decision="", exit_code=-1,
             event["router"] = _redact_obj(json.loads(decision))
         except ValueError:
             event["router_raw"] = clean_and_redact(decision)[:500]
+    if output is not None and output != "":
+        event["output"] = clean_and_redact(str(output))[:MAX_SINK_OUTPUT_CHARS]
+    if output_omitted:
+        event["output_omitted"] = clean_and_redact(str(output_omitted))[:64]
+    if output_risk:
+        event["output_risk"] = clean_and_redact(str(output_risk))[:32]
+    if output_decision:
+        event["output_decision"] = clean_and_redact(str(output_decision))[:32]
+    if output_truncated:
+        event["output_truncated"] = True
     if kind == "command_end":
         event["exit_code"] = exit_code
         if started:

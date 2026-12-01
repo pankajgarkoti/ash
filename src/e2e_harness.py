@@ -404,6 +404,13 @@ def render_report(scenarios, stats, findings, clean_only):
         "redacts its transcript write but still writes the reply to stdout. "
         "That stdout leak is a real finding, not a fixture artifact.",
         "",
+        "Confirmation note: `ash_propose` lines now carry a stable `id=`. The "
+        "explicit confirm path is covered by `tests/test_ash_confirm.py`, "
+        "including a real harmless execution. It is deliberately not replayed "
+        "here: this harness treats any `acted=true` row as a `state_mutation`, "
+        "so a confirmed execution belongs in the integration test, not in a "
+        "clean fixture. Fixture counts are unchanged by the new tag.",
+        "",
     ]
     return "\n".join(lines)
 

@@ -22,6 +22,7 @@ One-shot use::
 import argparse
 import datetime as dt
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -37,8 +38,8 @@ from redact import clean_and_redact  # noqa: E402
 from ash_interactive import is_interactive_event  # noqa: E402
 from ash_interactive import prompt_line as interactive_prompt_line  # noqa: E402
 from ash_policy import (  # noqa: E402
-    MAX_ATTEMPTS, format_ash_propose, normalize_level, normalize_trigger,
-    decide,
+    MAX_ATTEMPTS, Decision, format_ash_propose, normalize_level,
+    normalize_trigger, decide,
 )
 
 DEFAULT_MODEL = "opencode/hy4-flash-free#high"
@@ -118,6 +119,93 @@ def read_events(session):
             events.append(ev)
     events.sort(key=lambda e: str(e.get("ts", "")))
     return events
+
+
+# --------------------------------------------------------------------------- #
+# Pending proposals — the exact command stays off stdout and the transcript.
+#
+# Redaction is mandatory on every visible surface, but a redacted command is
+# not executable: `rm -rf /[REDACTED].txt` is not the command the model proposed.
+# The unredacted command is kept only in this 0600 side-car, keyed by the same
+# stable id that appears in the tagged line and the transcript. Confirmation
+# reads it back, checks that its redacted form still matches the stored record,
+# then consumes it. Nothing here executes a command.
+# --------------------------------------------------------------------------- #
+
+def pending_path(session):
+    return session_dir(session) / "pending.json"
+
+
+def proposal_id(session, attempt, command):
+    """Stable, session-scoped id for one emitted approval event."""
+    raw = f"{session}\0{attempt}\0{command}".encode("utf-8")
+    return "p-" + hashlib.sha256(raw).hexdigest()[:12]
+
+
+def _pending_lock(session):
+    path = session_dir(session) / "pending.lock"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+
+
+def _load_pending_unlocked(session):
+    try:
+        data = json.loads(pending_path(session).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _write_pending_unlocked(session, records):
+    path = pending_path(session)
+    tmp = path.with_name("pending.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        os.chmod(tmp, 0o600)
+        json.dump(records, f, ensure_ascii=False, sort_keys=True)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    os.chmod(path, 0o600)
+
+
+def load_pending(session):
+    """All pending approval records for a session, keyed by proposal id."""
+    fd = _pending_lock(session)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH)
+        records = _load_pending_unlocked(session)
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+    return records
+
+
+def write_pending(session, pid, record):
+    """Store one exact command for later, explicit confirmation."""
+    fd = _pending_lock(session)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        records = _load_pending_unlocked(session)
+        records[pid] = dict(record, id=pid, session=session)
+        _write_pending_unlocked(session, records)
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
+def consume_pending(session, pid):
+    """Atomically remove one pending record. Returns None if already consumed."""
+    fd = _pending_lock(session)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        records = _load_pending_unlocked(session)
+        record = records.pop(pid, None)
+        if record is not None:
+            _write_pending_unlocked(session, records)
+        return record
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
 
 
 # --------------------------------------------------------------------------- #
@@ -234,6 +322,10 @@ class Output:
     risk: str = ""
     attempt: int = 0
     command: str = ""
+    raw_command: str = ""       # exact proposal, never printed or logged
+    level: str = ""
+    trigger: str = ""
+    proposal_id: str = ""       # filled in by emit_outputs, where session is known
 
 
 _TAGS = (("reply:", "reply"), ("propose:", "propose"), ("state:", "state"))
@@ -279,6 +371,7 @@ def plan(actions, level=None, trigger=None, attempt=None):
             outputs.append(Output(kind="ash_reply", text=action.text))
         elif action.kind == "propose" and action.text.strip():
             verdict = decide(action.text, lvl, trg, number)
+            raw_command = verdict.command
             # Redact before the tagged line leaves the process, just as replies
             # and transcript text are redacted. Escaping happens downstream.
             verdict = replace(verdict, command=_turn_text(verdict.command))
@@ -286,7 +379,8 @@ def plan(actions, level=None, trigger=None, attempt=None):
                 kind="ash_propose", text=format_ash_propose(verdict),
                 action_kind="propose", acted=False, decision=verdict.decision,
                 reason=verdict.reason, risk=verdict.risk, attempt=number,
-                command=verdict.command))
+                command=verdict.command, raw_command=raw_command,
+                level=lvl, trigger=trg))
             number += 1
         else:
             outputs.append(Output(kind="agent_action_log", text=action.text,
@@ -310,7 +404,7 @@ def _turn_text(text):
 
 
 def emit_outputs(session, outputs, stream=None):
-    """Apply the plan. There is no command runner and no state mutator here."""
+    """Apply the plan. No command runner: proposals only write a pending record."""
     stream = stream if stream is not None else sys.stdout
     for output in outputs:
         if output.kind == "ash_reply":
@@ -322,13 +416,33 @@ def emit_outputs(session, outputs, stream=None):
         elif output.kind == "ash_propose":
             # A tagged event for the shell layer. It is an approval record, not
             # an instruction: there is no runner here and none is called.
-            stream.write(clean_and_redact(output.text) + "\n")
+            stored = _turn_text(output.command or output.text)
+            pid = proposal_id(session, output.attempt, stored)
+            output.proposal_id = pid
+            write_pending(session, pid, {
+                "attempt": output.attempt,
+                "command": stored,                 # redacted, for display/log
+                "raw_command": output.raw_command,  # exact, 0600 side-car only
+                "raw_sha256": hashlib.sha256(
+                    output.raw_command.encode("utf-8")).hexdigest(),
+                "decision": output.decision, "reason": output.reason,
+                "risk": output.risk, "level": output.level,
+                "trigger": output.trigger,
+            })
+            verdict = Decision(
+                decision=output.decision, reason=output.reason,
+                risk=output.risk, level=output.level, trigger=output.trigger,
+                attempt=output.attempt, command=stored)
+            stream.write(clean_and_redact(
+                format_ash_propose(verdict, proposal_id=pid)) + "\n")
             append_event(session, {
                 "ts": _now(), "kind": "agent_action", "action": "propose",
                 "acted": False, "decision": output.decision,
                 "reason": output.reason, "risk": output.risk,
-                "attempt": output.attempt,
-                "text": _turn_text(output.command or output.text),
+                "attempt": output.attempt, "id": pid, "session": session,
+                "command": stored, "text": stored,
+                "command_sha256": hashlib.sha256(
+                    output.raw_command.encode("utf-8")).hexdigest(),
             })
         elif output.kind == "agent_action_log":
             append_event(session, {"ts": _now(), "kind": "agent_action",

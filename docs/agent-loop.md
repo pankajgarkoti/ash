@@ -36,13 +36,14 @@ fallback path that turns a proposal into a command.
    becomes an output, a `propose:` becomes a policy decision, and everything
    else becomes an `acted:false` log record.
 5. **Output**: tagged, shell-escaped lines on stdout. `reply:` produces
-   `ash_reply '<text>'`; `propose:` produces `ash_propose decision=... attempt=...
-   reason='...' command='...'`. Newlines are encoded as literal `\n` so an
-   event is always one line. A single `agent_reply` turn is appended per reply.
-   Proposals are appended as `agent_action` records with `acted:false` plus
-   `decision`, `reason`, `risk` and `attempt`. Reply and proposal text is
-   redacted again at turn end, so a secret in provider output never becomes a
-   permanent log or a tagged shell line.
+   `ash_reply '<text>'`; `propose:` produces `ash_propose id=... decision=...
+   attempt=... reason='...' command='...'`. The `id` is stable and session
+   scoped. Newlines are encoded as literal `\n` so an event is always one line.
+   A single `agent_reply` turn is appended per reply. Proposals are appended as
+   `agent_action` records with `acted:false` plus `id`, `decision`, `reason`,
+   `risk` and `attempt`. Reply and proposal text is redacted again at turn end,
+   so a secret in provider output never becomes a permanent log or a tagged
+   shell line.
 
 ## Session layout
 
@@ -66,7 +67,7 @@ python3 src/ash_agent.py --session ash-20261130-1234 --level L3 --trigger repair
 | Tag | Behaviour |
 |-----|-----------|
 | `reply: <text>` | Emitted as `ash_reply`; one transcript turn appended. Unchanged from v0. |
-| `propose: <text>` | Classified, gated and emitted as `ash_propose`. Never executed. |
+| `propose: <text>` | Classified, gated and emitted as `ash_propose id=...`. Never executed by the agent. |
 | `state: <text>` | Parsed + logged (`acted:false`). Never applied. |
 | `done` | Parsed + logged (`acted:false`). No shell effect. |
 
@@ -105,7 +106,10 @@ record, with `attempt` 1 or 2. The count carries across turns in the same
 session.
 
 The `ash_propose` line is a display and approval event for the shell layer,
-not an instruction to run. The agent never executes the command field.
+not an instruction to run. The agent never executes the command field. A human
+can execute one proposal with `ash-confirm <id>`; that separate path re-checks
+policy and the stored command before running it exactly once. See
+`docs/confirm.md` for the syntax and safety rules.
 
 ## Config (env vars)
 

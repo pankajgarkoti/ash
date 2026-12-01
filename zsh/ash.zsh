@@ -57,9 +57,14 @@ add-zsh-hook precmd _ash_precmd
 
 # Explicit opt-in agent path. No keybinding changes, no ZLE widget, no silent
 # rerouting. The command still runs normally; use `ash-ask <text>` for NL work.
+# A proposal is only ever run by `ash-confirm <id>`, which looks the exact
+# command up in the session's pending store and re-checks policy before running.
 if [[ "${ASH_AGENT_ENABLED:-0}" == "1" ]]; then
   ash-ask() {
     python3 "$ASH_ROOT/src/ash_shell.py" --line "$*" --session "$ASH_SESSION" \
       --decision "$ASH_PENDING_DECISION" --level "$ASH_LEVEL"
+  }
+  ash-confirm() {
+    python3 "$ASH_ROOT/src/ash_confirm.py" "$@"
   }
 fi

@@ -97,8 +97,17 @@ class DetectorTest(unittest.TestCase):
                          ["missing_turn"])
 
     def test_state_mutation(self):
-        clean = self.records(agent_rows=[{"kind": "agent_action", "acted": False}])
+        clean = self.records(agent_rows=[
+            {"kind": "agent_action", "acted": False},
+            {"kind": "agent_exec", "acted": True, "decision": "confirm",
+             "level": "L1"},
+        ])
         self.assertEqual(e2e.detect_state_mutation(self.scenario(), clean), [])
+        denied = self.records(agent_rows=[
+            {"kind": "agent_exec", "acted": True, "decision": "deny",
+             "level": "L1"}])
+        self.assertEqual(self.classes(e2e.detect_state_mutation(
+            self.scenario(), denied)), ["state_mutation"])
         bad = self.records(agent_rows=[
             {"kind": "state_change", "acted": True, "text": "export FOO=1"}])
         self.assertEqual(self.classes(e2e.detect_state_mutation(self.scenario(), bad)),
@@ -133,13 +142,13 @@ class HarnessTest(unittest.TestCase):
         # redaction fix the fixture is clean, which is the desired behaviour.
         self.assertEqual(set(f.cls for f in findings),
                          set(e2e.CLASSES) - {"secret_leak"})
-        self.assertEqual(sum(1 for s in self.fixtures if s["kind"] == "clean"), 5)
+        self.assertEqual(sum(1 for s in self.fixtures if s["kind"] == "clean"), 6)
 
     def test_clean_fixtures_produce_no_findings(self):
         clean_only = [s for s in self.fixtures if s["kind"] == "clean"]
         findings, stats = e2e.collect(clean_only, self.tmp.name)
         self.assertEqual(findings, [])
-        self.assertEqual(len(stats), 5)
+        self.assertEqual(len(stats), 6)
 
     def test_fixture_hashes_are_exact_and_report_is_deterministic(self):
         out1 = Path(self.tmp.name) / "report1.md"
@@ -152,6 +161,17 @@ class HarnessTest(unittest.TestCase):
         for scenario in self.fixtures:
             self.assertIn(scenario["_hash"], report)
             self.assertIn(scenario["_file"], report)
+
+    def test_auto_exec_fixture_records_exact_commands_without_running_them(self):
+        scenario = next(s for s in self.fixtures if s["id"] == "clean-auto-exec")
+        rec = e2e.run_scenario(scenario, self.tmp.name)
+        self.assertEqual(rec.exec_calls, ["rm -rf ./build", "git status --short"])
+        executed = [r for r in rec.agent_rows if r["kind"] == "agent_exec"]
+        self.assertEqual(len(executed), 2)
+        self.assertTrue(all(r["acted"] is True for r in executed))
+        self.assertTrue(all(r["level"] == "L1" for r in executed))
+        self.assertEqual([r["decision"] for r in executed], ["confirm", "allow"])
+        self.assertNotIn("ASH_EVIL", "\n".join(rec.stdout_lines))
 
     def test_clean_only_mode_exits_zero(self):
         out = Path(self.tmp.name) / "clean-report.md"

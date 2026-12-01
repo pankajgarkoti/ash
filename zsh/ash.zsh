@@ -82,8 +82,9 @@ fi
 
 # Explicit opt-in agent path. No keybinding changes, no ZLE widget, no silent
 # rerouting. The command still runs normally; use `ash-ask <text>` for NL work.
-# A proposal is only ever run by `ash-confirm <id>`, which looks the exact
-# command up in the session's pending store and re-checks policy before running.
+# Since agent v0.2 an admitted proposal runs in the agent turn at L1+ with no
+# confirmation. `ash-confirm <id>` remains only an optional manual replay tool
+# for pending records that never auto-executed; it refuses ids that already ran.
 if [[ "${ASH_AGENT_ENABLED:-0}" == "1" ]]; then
   ash-ask() {
     python3 "$ASH_ROOT/src/ash_shell.py" --line "$*" --session "$ASH_SESSION" \

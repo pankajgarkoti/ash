@@ -17,16 +17,16 @@ Date: 1 Dec 2026. Branch: `brand/launch-film`. Four distinct versions were built
 
 The first draft contained two claims that could not be sourced and were removed in every iteration:
 
-- **"132 tests"** is not a number found anywhere in the repo. The suite has **115 `def test_` methods** across `tests/*.py`. All iterations use 115.
+- **"132 tests"** is not a number found anywhere in the repo. The suite had **115 `def test_` methods** across `tests/*.py` when the films were made, and all iterations use that historical count. The current suite has **154 tests** (`python3 -m unittest discover -s tests`); see `docs/release-beta.md`.
 - **`ash_propose decision=confirm attempt=1 risk=destructive acted=false`** style gate lines do not exist in the captured dump or any fixture. They were replaced with the real captured line from `soak-transcripts.txt` (task3-gated, 22:04 UTC) and the real policy rules from `README.md` and `docs/agent-loop.md`.
 
 Every number in the films is traceable:
 
 - 8 merged PRs: `git log` shows PR #1 through #8.
-- 115 unit tests: `grep -h "def test_" tests/*.py | wc -l`.
+- 115 unit tests at film time: `grep -h "def test_" tests/*.py | wc -l` (the current count is 154).
 - 0 secret leaks in sink: `data/e2e-report.md`, `secret_leak | 0` (the adversarial stdout finding noted there is deliberately not claimed).
 - L0–L3: `README.md` policy table and `docs/agent-loop.md`.
-- FP 0.36% eval / 0.41% probe, recall 86.55% full / 69.88% honest: `README.md:140`, `docs/shell.md:43-44`.
+- FP 0.36% eval / 0.41% probe, recall 86.55% full / 69.88% honest: `docs/release-beta.md` and `docs/shell.md`.
 - Nine sessions, 22:03 to 23:07 UTC, 30 Nov 2026: `docs/soak-transcripts.txt`.
 - All terminal and montage lines are verbatim from `docs/soak-transcripts.txt`, including the `[REDACTED]` token exactly as it appears in ash's sink. No invented transcript lines, no personal messages, no secrets.
 

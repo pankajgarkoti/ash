@@ -61,7 +61,7 @@ pass 'native command_start/command_end with session and redaction'
 # ---------------------------------------------------------------------------
 if [ -n "${ASH_SMOKE_FAKE_REPLY:-}" ]; then
   EXPECT=$ASH_SMOKE_FAKE_REPLY
-  ASH_FAKE_REPLY=$ASH_SMOKE_FAKE_REPLY
+  ASH_FAKE_REPLY="reply: $ASH_SMOKE_FAKE_REPLY"
   export ASH_FAKE_REPLY
 else
   EXPECT=ASH-WIDGET-OK

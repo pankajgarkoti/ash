@@ -1,8 +1,14 @@
-# ash agent loop v0.2: full execution at L1+, deny-all at L0
+# ash agent loop v0.3: full execution at L1+, deny-all at L0
 
-The smallest useful agent loop: exact context in, one provider call, one reply
-out. No planner, no subagents, no tool registry, no streaming UI. Power comes
-from a bounded, redacted window, not from a heavyweight coding agent.
+The smallest useful agent loop: exact context in, one provider call per turn,
+bounded self-stop. No planner, no subagents, no tool registry, no streaming UI.
+Power comes from a bounded, redacted window, not from a heavyweight coding
+agent.
+
+The default is still one turn, so existing callers do not change silently.
+`--turns N` or `ASH_TURNS=N` opts into a bounded multi-turn loop. The hard
+maximum is 8 turns; larger values are capped and values below 1 are treated as
+1. A non-integer is an explicit error, not a silent fallback.
 
 **This is full autonomous execution authority.** At L1, L2 and L3 the agent
 executes the command it emits, including state-changing, destructive and
@@ -65,17 +71,133 @@ Override the root with `ASH_SESSIONS_DIR`; phase-1 files written by
 python3 src/ash_agent.py --session ash-20261130-1234 --print-prompt
 python3 src/ash_agent.py --session ash-20261130-1234
 python3 src/ash_agent.py --session ash-20261130-1234 --level L3 --trigger repair
+python3 src/ash_agent.py --session ash-20261130-1234 --turns 4
 ```
 
-## Protocol in v0.2
+## Protocol in v0.3
 
 | Tag | Behaviour |
 |-----|-----------|
 | `reply: <text>` | Emitted as `ash_reply`; one transcript turn appended. |
-| `propose: <text>` | Policy-gated as `ash_propose`; at L1+ `allow` and `confirm` execute the exact command immediately. |
+| `propose: <text>` | Policy-gated as `ash_propose` on every turn; at L1+ `allow` and `confirm` execute the exact command immediately. |
 | `state: <text>` | Parsed + logged (`acted:false`). Never applied. |
-| `done` | Parsed + logged (`acted:false`). No shell effect. |
+| `done` | Parsed + logged (`acted:false`). In multi-turn mode it is a genuine self-stop: no further provider call. |
 | `ash_exec` | Emitted after an execution: id, decision, attempt, outcome, exit code, redacted command and output. |
+| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done` or `max-turns`). The zsh bridge relays this tagged line for sourcing into shell parameters. |
+
+## Bounded multi-turn loop
+
+Selection and bounds:
+
+- `--turns N` on `src/ash_agent.py`, or `ASH_TURNS=N` in the environment.
+  The CLI flag wins. The default is 1, so a one-shot caller sees no change.
+- Hard maximum `MAX_AGENT_TURNS = 8`. Larger values are capped, values below 1
+  become 1, and a non-integer is an explicit error.
+- Exactly one provider call per turn. The next prompt is built from the same
+  session after the previous turn's actions and audit rows are written, so the
+  model sees what it already did.
+
+Stop semantics:
+
+- A `done` tag ends the loop immediately. No additional provider call is made.
+  One `ash_done` line is emitted with `reason=done` and the number of turns
+  actually run.
+- If no `done` arrives, the loop ends at `N` with `reason=max-turns`. This is
+  never a silent stop: the same `ash_done` line and transcript record are
+  written.
+- In one-turn mode neither the `ash_done` line nor the turn audit rows are
+  emitted, which keeps existing callers byte-for-byte compatible.
+
+Audit and safety:
+
+- Each multi-turn run writes `agent_turn_start`, one `agent_turn_end` per turn
+  and one `agent_done` record to the agent transcript and the redacted sink.
+  Action, reply and exec records carry a `turn` field. The sink copy uses the
+  identical JSON line, so `read_events()` de-duplicates it and attempt counting
+  cannot be doubled.
+- Every proposal goes through `decide()` again on every turn at the current
+  level. L1 to L3 keep full authority; L0 denies. Attempts are counted per
+  exact command, not per session: a second, distinct command in the same task
+  or a later turn starts at attempt 1 and gets its own decision and execution.
+- An exact command already run in this invocation is never run a second time.
+  The later proposal is still gated and logged, with `duplicate:true` and
+  `executed:false`, and its pending side-car is consumed rather than left
+  replayable.
+- `state:` is logged only, on every turn. Nothing from it mutates shell or
+  agent state. All tagged and transcript fields pass through the same redactor
+  as the one-shot path.
+
+Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
+`turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
+`ash_exec_bridge.py` calls `shell.ask(...)` from the ash repo, so exporting
+`ASH_TURNS` in the playground selects multi-turn there without a fork or C
+builtin change. `ash_shell.py --turns N` is the CLI equivalent for direct
+shell-path calls.
+
+### Playground example
+
+Set the variable in the rc that launches the playground zsh, **before** the
+fork's `ash.zsh` is sourced. The C builtin spawns the bridge as a child, so the
+bridge and the ash loop inherit the exported value:
+
+```sh
+# rc used to launch the playground zsh
+export ASH_TURNS=3
+export ASH_ASK_TIMEOUT=180      # total builtin wait must cover all turns
+source "$HOME/Desktop/code/ash-zsh/ash/ash.zsh"
+```
+
+Then issue one multi-step ask, either through the `Ctrl-X a` widget or as a
+direct call:
+
+```sh
+ash-ask '? In scratch/note.txt, add a line called SECOND, then add a line called THIRD, then report the line count and stop.'
+```
+
+For a one-off shim call, prefix the command instead of editing the rc:
+
+```sh
+ASH_TURNS=3 ash-ask '? In scratch/note.txt, add SECOND, then THIRD, then report the line count and stop.'
+```
+
+Expected evidence that the loop actually ran multiple turns:
+
+- the sink `agent_query` row has `"turns": 3`;
+- the session transcript has `agent_turn_start` and `agent_turn_end` rows for
+  each turn, and action/reply/exec rows carry a `turn` field;
+- there is exactly one `agent_done` row with `reason` `done` or `max-turns`;
+- stdout has one `ash_done turns=N max_turns=3 reason=...` line.
+
+If the sink still says `"turns": 1`, `ASH_TURNS` is not present in the bridge
+process environment. Check `echo "$ASH_TURNS"` in the same shell before
+pressing Enter; unset or empty means the one-turn default stays in force. The
+builtin's total wait is `ASH_ASK_TIMEOUT`, so raise it to cover the turns; the
+per-turn provider budget should be divided out of that total.
+
+In multi-turn mode the agent emits one canonical `ash_reply` block after the
+last turn instead of one reply line per turn. It contains the model replies and
+every execution in order, each with its own command, exit code and redacted
+output:
+
+```
+[ash executed] 3 command(s), in order:
+1. echo FOURTH >> scratch/note.txt
+   exit=0 (ok)
+2. echo FIFTH >> scratch/note.txt
+   exit=0 (ok)
+3. wc -l scratch/note.txt
+   exit=0 (ok)
+   3 scratch/note.txt
+[ash done] turns=2 reason=done
+```
+
+Only the summary line uses the `[ash executed]` header, so the bridge's
+duplicate-header guard cannot drop later commands. Output lines are indented so
+its duplicate-detail guard cannot drop them. The first `ash_reply` is this
+whole block, and because it contains `[ash executed]` the bridge relays it
+verbatim rather than composing a second summary from the first proposal and the
+last execution. One Enter therefore leaves one persistent block with correctly
+paired results. One-turn callers keep their original per-reply lines.
 
 ## Proposal policy gate
 
@@ -105,14 +227,18 @@ Rules from `LABELING.md`:
   state-changing are `allow`; destructive and outward are `confirm`. All four
   execute immediately.
 - **L3 adventurous:** L2 plus semantic `repair`, with a hard cap of two
-  attempts. A third attempt is `deny` and runs nothing.
+  attempts for the same exact command. A third proposal of that command is
+  `deny` and runs nothing. Distinct commands each start at attempt 1.
 
 Destructive and outward actions keep the `confirm` decision at every level that
 admits proposals, even under an explicit `?`. Under this authority `confirm`
 means "execute now with no human step", not "wait for approval". There is no
-silent semantic retry: each attempt gets its own `ash_propose` line, its own
-`ash_exec` line where admitted, and its own transcript records, with `attempt`
-1 or 2. The count carries across turns in the same session.
+silent semantic retry: each proposal gets its own `ash_propose` line, its own
+`ash_exec` line where admitted, and its own transcript records. `attempt` counts
+repeats of the exact same command within the session, so a multi-turn task with
+two different write commands shows `attempt=1` for both. Repeating one command
+advances 1, 2, 3; the third is denied, and an exact command already run in this
+invocation is never run twice.
 
 ## Execution
 
@@ -156,6 +282,9 @@ export ASH_OFFLINE=1          # refuse every remote call
 export ASH_CONTEXT_TURNS=20
 export ASH_PROMPT_MAX_CHARS=12000
 
+# Agent loop: 1 turn by default, up to 8 (CLI --turns overrides)
+export ASH_TURNS=1
+
 # Policy gate (CLI --level / --trigger override)
 export ASH_LEVEL=L1           # L0..L3; defaults to L1 when unset
 ```
@@ -166,7 +295,9 @@ the `opencode` CLI already has configured in the user's environment.
 ## Verify
 
 ```sh
-python3 -m unittest tests.test_ash_agent -v   # fake provider + fake runner
+python3 -m unittest tests.test_ash_agent -v        # fake provider + fake runner
+python3 -m unittest tests.test_ash_multi_turn -v   # self-stop, bound, gate, audit
+python3 -m unittest tests.test_ash_shell -v        # ASH_TURNS pass-through
 python3 -m unittest discover -s tests -v
 python3 src/e2e_harness.py                    # offline replay, recording runner
 python3 src/ash_agent.py --session test --print-prompt
@@ -177,8 +308,9 @@ Tests inject a fake provider and a recording runner, and patch
 `subprocess.check_output`, `os.system` and `os.popen` to fail if anything tries
 to use the host shell. They assert the decision-to-execution mapping at every
 level, that `deny` and L0 never execute, that destructive and outward commands
-at L1-L3 execute exactly once with `acted:true`, that the two-attempt cap holds,
-and that redaction covers the exec line and its output. The e2e harness injects
+at L1-L3 execute exactly once with `acted:true`, that the two-attempt cap holds
+for repeated exact proposals while distinct commands each get attempt 1, and
+that redaction covers the exec line and its output. The e2e harness injects
 a recording runner so fixture commands are never run on the host; an
 `agent_exec` row with `acted:true` is expected only for L1+ `allow`/`confirm`.
 Destructive commands are proven only inside the disposable VM.

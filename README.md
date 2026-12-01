@@ -78,15 +78,25 @@ Press `Ctrl-X a` to open the `ash> ` minibuffer. One bounded agent turn runs, an
 ## Execution authority and policy levels
 
 At L1, L2 and L3 both `allow` and `confirm` decisions execute the exact proposed command immediately, including state-changing, destructive and outward commands, with no confirmation step. `deny` blocks execution and L0 is deny-all. Every execution emits a redacted `ash_exec` line and an `agent_exec` transcript row with `acted:true`. The owner explicitly accepted this authority and its risk on 1 Dec 2026. `ash-confirm` is no longer the execution path; it survives as an optional manual replay tool for records that never auto-executed ([docs/confirm.md](docs/confirm.md)).
+Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals. The loop is one turn by default; `--turns N` or `ASH_TURNS=N` selects a bounded multi-turn loop (hard maximum 8) that self-stops on `done` or reports `max-turns`. See `docs/agent-loop.md`.
+
+To enable multi-turn in the zsh playground, export the value in the rc that starts the shell, before sourcing the fork's `ash.zsh`:
+
+```sh
+export ASH_TURNS=3
+export ASH_ASK_TIMEOUT=180
+```
+
+Then one ask can drive several steps, for example `? In scratch/note.txt, add a line called SECOND, then add a line called THIRD, then report the line count and stop.` The sink `agent_query` row should show `"turns": 3`, and the transcript should contain `agent_turn_start`, one `agent_turn_end` per turn, and one `agent_done` with the stop reason. If it still shows `"turns": 1`, the variable is not in the bridge process environment.
 
 | Level | Name | Behaviour |
 |-------|------|-----------|
 | L0 | shell-only | Router off. Every proposal is `deny`; nothing executes. |
-| L1 | conservative (default) | Only `?` or unmistakable English natural language admits a proposal. `allow` and `confirm` both execute immediately; `fallback`, `repair` and `auto` are denied. |
-| L2 | balanced | L1 plus syntax/not-found fallback. Read-only and state-changing become `allow`; destructive and outward stay `confirm`. All admitted decisions execute. |
-| L3 | adventurous | L2 plus up to two semantic repair attempts. A third attempt is denied and runs nothing. |
+| L1 | conservative (default) | Only `?` or unmistakable English NL admits a proposal. `allow` and `confirm` both execute immediately. |
+| L2 | balanced | L1 plus syntax/not-found fallback. All admitted decisions execute, including destructive and outward `confirm`. |
+| L3 | adventurous | L2 plus semantic repair. Two attempts per exact command; a third repeat is denied. Distinct commands each start at attempt 1. |
 
-Destructive and outward commands keep the `confirm` decision at every admitting level, but under this authority `confirm` means "execute now", not "wait for approval". The attempt count carries across turns in the same session.
+Destructive and outward commands keep the `confirm` decision at every admitting level, but under this authority `confirm` means "execute now", not "wait for approval". The attempt count is per exact command, so distinct commands each start at attempt 1 across turns.
 
 ## Verify
 

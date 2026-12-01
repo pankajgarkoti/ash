@@ -1333,8 +1333,12 @@ execstring(char *s, int dont_change_job, int exiting, char *context)
 	fputc('\n', stderr);
 	fflush(stderr);
     }
-    if ((prog = parse_string(s, 0)))
+    if ((prog = parse_string(s, 0))) {
+	/* ash fork: cover `zsh -c` / eval, which never reach loop() hooks. */
+	ash_native_cmd_start(s);
 	execode(prog, dont_change_job, exiting, context);
+	ash_native_cmd_end(lastval);
+    }
     popheap();
 }
 

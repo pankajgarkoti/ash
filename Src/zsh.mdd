@@ -9,7 +9,7 @@ alwayslink=1
 
 # autofeatures not specified because of alwayslink
 
-objects="builtin.o compat.o cond.o context.o \
+objects="ash_native.o builtin.o compat.o cond.o context.o \
 exec.o glob.o hashtable.o hashnameddir.o \
 hist.o init.o input.o jobs.o lex.o linklist.o loop.o math.o \
 mem.o module.o options.o params.o parse.o pattern.o prompt.o signals.o \

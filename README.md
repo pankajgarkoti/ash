@@ -99,14 +99,23 @@ Everything runs on CPU, with no dependencies for the core path. The harness neve
 
 ## Intervention levels
 
-Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals.
+Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals. The loop is one turn by default; `--turns N` or `ASH_TURNS=N` selects a bounded multi-turn loop (hard maximum 8) that self-stops on `done` or reports `max-turns`. See `docs/agent-loop.md`.
+
+To enable multi-turn in the zsh playground, export the value in the rc that starts the shell, before sourcing the fork's `ash.zsh`:
+
+```sh
+export ASH_TURNS=3
+export ASH_ASK_TIMEOUT=180
+```
+
+Then one ask can drive several steps, for example `? In scratch/note.txt, add a line called SECOND, then add a line called THIRD, then report the line count and stop.` The sink `agent_query` row should show `"turns": 3`, and the transcript should contain `agent_turn_start`, one `agent_turn_end` per turn, and one `agent_done` with the stop reason. If it still shows `"turns": 1`, the variable is not in the bridge process environment.
 
 | Level | Name | Behaviour |
 |-------|------|-----------|
 | L0 | shell-only | Router off. Every proposal is `deny`; nothing executes. |
 | L1 | conservative (default) | Only `?` or unmistakable English NL admits a proposal. `allow` and `confirm` both execute immediately. |
 | L2 | balanced | L1 plus syntax/not-found fallback. All admitted decisions execute, including destructive and outward `confirm`. |
-| L3 | adventurous | L2 plus up to two repair attempts, including semantic misses. Third attempt is denied and runs nothing. |
+| L3 | adventurous | L2 plus semantic repair. Two attempts per exact command; a third repeat is denied. Distinct commands each start at attempt 1. |
 
 `? something` forces the agent. `! something` forces the shell. **Planned, not implemented in phase 1**: today these are passed through literally as ordinary shell text. In the agent loop, an explicit `?` is a `sigil` trigger that admits a proposal. Destructive and outward commands keep the `confirm` decision, but under full execution authority that means they run immediately with no human step. The owner accepted this risk explicitly.
 

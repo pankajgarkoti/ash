@@ -450,22 +450,23 @@ class AgentLoopTest(unittest.TestCase):
                     raw, "ash_propose")[0])["decision"], "deny")
                 self.assertEqual(self.exec_calls, [])
 
-    def test_attempt_cap_two_and_no_silent_semantic_retry(self):
+    def test_distinct_proposals_each_get_their_own_attempt(self):
         raw_inputs = "propose: ls\npropose: pwd\npropose: whoami\n"
         outputs, emitted = self._run_proposals(raw_inputs, level="L3",
                                                trigger="repair",
                                                session=self.session)
-        self.assertEqual([o.decision for o in outputs], ["allow", "allow", "deny"])
-        self.assertEqual([o.attempt for o in outputs], [1, 2, 3])
+        self.assertEqual([o.decision for o in outputs], ["allow"] * 3)
+        self.assertEqual([o.attempt for o in outputs], [1, 1, 1])
         proposals = self._of_kind(emitted, "ash_propose")
-        self.assertEqual(len(proposals), 3)        # each attempt is visible
+        self.assertEqual(len(proposals), 3)        # each proposal is visible
         self.assertEqual([self._tagged(p)["attempt"] for p in proposals],
-                         ["1", "2", "3"])
-        self.assertEqual(self.exec_calls, ["ls", "pwd"])
+                         ["1", "1", "1"])
+        self.assertEqual(self.exec_calls, ["ls", "pwd", "whoami"])
         rows = [r for r in self.transcript() if r["action"] == "propose"]
-        self.assertEqual([r["attempt"] for r in rows], [1, 2, 3])
-        self.assertEqual([r["executed"] for r in rows], [True, True, False])
+        self.assertEqual([r["attempt"] for r in rows], [1, 1, 1])
+        self.assertEqual([r["executed"] for r in rows], [True, True, True])
 
+        # Repeating the exact same proposal still advances to the cap.
         session = self._fresh_session()
         for expected in (1, 2, 3):
             outputs, _ = self._run_proposals("propose: ls", level="L3",
@@ -501,18 +502,22 @@ class AgentLoopTest(unittest.TestCase):
                           runner=self.recording_runner)
         emitted = out.getvalue()
         self.assertEqual(len(self._of_kind(emitted, "ash_propose")), 4)
-        # The two-attempt cap still applies: attempts 3 and 4 are deny.
-        self.assertEqual(len(self._of_kind(emitted, "ash_exec")), 2)
+        # Four distinct commands each get their own attempt 1 and all execute.
+        self.assertEqual(len(self._of_kind(emitted, "ash_exec")), 4)
         self.assertEqual(self.exec_calls, ["rm -rf /tmp/ash",
-                                           "git push origin main"])
+                                           "git push origin main",
+                                           "mkdir -p out",
+                                           "git status --short"])
         rows = self.transcript()
         self.assertEqual(len([r for r in rows if r["action"] == "propose"]), 4)
+        self.assertEqual([r["attempt"] for r in rows
+                          if r["action"] == "propose"], [1, 1, 1, 1])
         self.assertEqual([r["executed"] for r in rows
-                          if r["action"] == "propose"], [True, True, False, False])
+                          if r["action"] == "propose"], [True] * 4)
         self.assertTrue(all(r["acted"] is False for r in rows
                             if r["kind"] == "agent_action"))
         executed = [r for r in rows if r["kind"] == "agent_exec"]
-        self.assertEqual(len(executed), 2)
+        self.assertEqual(len(executed), 4)
         self.assertTrue(all(r["acted"] is True for r in executed))
         self.assertNotIn("command_start", [r.get("kind") for r in rows])
 

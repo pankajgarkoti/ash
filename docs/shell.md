@@ -106,11 +106,13 @@ nested. See `docs/interactive.md`.
 The standalone agent loop writes tagged, single-line events to stdout:
 `ash_reply '<text>'` for a reply and `ash_propose decision=... attempt=...
 reason='...' command='...'` for a policy-gated proposal. The latter is a
-display and approval event for a future shell layer. It carries a decision of
-`allow`, `confirm` or `deny`, a reason, an attempt number capped at two, and a
-shell-escaped command. **The shell layer must never execute the command field
-from `ash_propose`.** Newlines are encoded as literal `\n`; use `printf '%b'`
-only when displaying the text. See `docs/agent-loop.md` for the policy rules.
+display and audit event; the standalone agent loop that emits it executes
+admitted proposals itself at L1+. It carries a decision of `allow`, `confirm`
+or `deny`, a reason, an attempt number capped at two, and a shell-escaped
+command. **The stock shell hooks never execute the command field from
+`ash_propose`.** Newlines are encoded as literal `\n`; use `printf '%b'` only
+when displaying the text. See `docs/agent-loop.md` for the decision-to-execution
+mapping and policy rules.
 
 ## Components
 

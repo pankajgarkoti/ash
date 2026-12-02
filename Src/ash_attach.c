@@ -363,12 +363,12 @@ ash_msg_add_attachment(ash_msg_t *m, const ash_attach_t *att)
 	unsigned char *raw = (unsigned char *) malloc((size_t) att->bytes + 1);
 	long long n = raw ? b64_decode(att->b64 ? att->b64 : "", raw,
 				       (size_t) att->bytes) : -1;
-	char *text, *clean;
+	char *text;
 	size_t len;
 	if (raw && n >= 0) {
 	    raw[n] = '\0';
-	    clean = ash_clean_and_redact((const char *) raw);
-	    text = clean ? clean : ash_strdup("");
+	    text = (char *) raw;   /* real bytes, bounded by the decoded-byte cap */
+	    raw = NULL;
 	} else {
 	    text = ash_strdup("");
 	}

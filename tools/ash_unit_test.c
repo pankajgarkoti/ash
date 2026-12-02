@@ -701,6 +701,178 @@ test_batched_command_display(void)
     }
 }
 
+/* ---- ordered messages array regression ---- */
+static void
+test_messages_array(void)
+{
+    ash_config_t c;
+    ash_msg_t msgs[5];
+    char *out = NULL, err[256];
+    char body1[65536], body2[65536];
+    int i;
+
+    memset(&c, 0, sizeof(c));
+    snprintf(c.provider, sizeof(c.provider), "openai");
+    snprintf(c.model, sizeof(c.model), "stub-model");
+    snprintf(c.effort, sizeof(c.effort), "high");
+    snprintf(c.base_url, sizeof(c.base_url), "http://stub/v1");
+    c.wire = ASH_WIRE_OPENAI;
+    c.timeout = 30;
+
+    /* A 3-element history: system, user request, one tool result with output
+     * text. */
+    snprintf(msgs[0].role, sizeof(msgs[0].role), "system");
+    msgs[0].content = ash_strdup("SYSTEM RULES");
+    snprintf(msgs[1].role, sizeof(msgs[1].role), "user");
+    msgs[1].content = ash_strdup("fix the build");
+    snprintf(msgs[2].role, sizeof(msgs[2].role), "assistant");
+    msgs[2].content = ash_strdup("reply: checking\npropose: make test");
+    snprintf(msgs[3].role, sizeof(msgs[3].role), "tool");
+    msgs[3].content = ash_strdup(
+	"command: make test\nexit_code: 2\noutput:\n"
+	"src/main.c:9: error: implicit declaration of function 'ledger_total'");
+
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"reply: done\"}}]}");
+    out = ash_provider_call_messages(&c, msgs, 4, err, sizeof(err));
+    CHECK(out && !strcmp(out, "reply: done"),
+	  "array: call returns parsed assistant text");
+    free(out);
+    snprintf(body1, sizeof(body1), "%s", stub_body);
+    CHECK(strstr(body1, "\"messages\":[") != NULL,
+	  "array: request body has a messages array");
+    CHECK(strstr(body1, "SYSTEM RULES") && strstr(body1, "fix the build") &&
+	  strstr(body1, "implicit declaration of function") &&
+	  strstr(body1, "exit_code: 2"),
+	  "array: system, request, assistant text and command output all present");
+    {
+	/* Count role elements. */
+	int roles = 0;
+	const char *p = body1;
+	while ((p = strstr(p, "\"role\":")) != NULL) { roles++; p += 7; }
+	CHECK(roles == 4, "array: exactly four ordered role elements");
+    }
+
+    /* Append a new turn, keeping the first four elements byte-identical. */
+    snprintf(msgs[4].role, sizeof(msgs[4].role), "assistant");
+    msgs[4].content = ash_strdup("reply: fixed\ndone");
+    out = ash_provider_call_messages(&c, msgs, 5, err, sizeof(err));
+    free(out);
+    snprintf(body2, sizeof(body2), "%s", stub_body);
+    CHECK(strstr(body2, "SYSTEM RULES") != NULL &&
+	  strstr(body2, "fix the build") != NULL,
+	  "array: earlier elements survive the next call");
+    {
+	int roles = 0;
+	const char *p = body2;
+	while ((p = strstr(p, "\"role\":")) != NULL) { roles++; p += 7; }
+	CHECK(roles == 5, "array: fifth call has five ordered role elements");
+    }
+    CHECK(strstr(body2, "reply: fixed") != NULL,
+	  "array: newly appended assistant text is present");
+    /* Byte-stable prefix: the messages array of call 1, up to (but not
+     * including) its closing bracket, must be an exact byte prefix of
+     * call 2's array.  Call 2 appends only NEW elements after it. */
+    {
+	const char *a = strstr(body1, "\"messages\":[");
+	const char *b = strstr(body2, "\"messages\":[");
+	size_t prefix_len = 0;
+	CHECK(a && b, "array: both calls carry a messages array");
+	if (a && b) {
+	    const char *end = strstr(a, "],\"reasoning_effort\"");
+	    if (end)
+		prefix_len = (size_t) (end - a);
+	    CHECK(prefix_len > 0 && !strncmp(a, b, prefix_len),
+		  "array: earlier elements byte-identical across calls (cacheable)");
+	    CHECK(b[prefix_len] == ',',
+		  "array: call2 appends new elements after the stable prefix");
+	}
+    }
+    /* Anthropic /messages shape: system is lifted into the top-level
+     * "system" field, the remaining elements stay ordered in "messages". */
+    memset(&c, 0, sizeof(c));
+    snprintf(c.provider, sizeof(c.provider), "anthropic");
+    snprintf(c.base_url, sizeof(c.base_url), "http://stub/v1");
+    snprintf(c.model, sizeof(c.model), "claude-test");
+    c.wire = ASH_WIRE_ANTHROPIC;
+    c.timeout = 30;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}");
+    out = ash_provider_call_messages(&c, msgs, 4, err, sizeof(err));
+    free(out);
+    CHECK(strstr(stub_url, "/messages") != NULL,
+	  "array: anthropic /messages URL");
+    CHECK(strstr(stub_body, "\"system\":\"SYSTEM RULES\"") != NULL &&
+	  strstr(stub_body, "\"messages\":[") != NULL,
+	  "array: anthropic keeps system as the top-level system field");
+    {
+	int roles = 0;
+	const char *p = stub_body;
+	while ((p = strstr(p, "\"role\":")) != NULL) { roles++; p += 7; }
+	CHECK(roles == 3,
+	      "array: anthropic messages array keeps the 3 non-system elements");
+    }
+    CHECK(strstr(stub_body, "implicit declaration of function") != NULL,
+	  "array: anthropic shape still carries command output text");
+
+    for (i = 0; i < 5; i++)
+	free(msgs[i].content);
+}
+
+/* ---- command output text stored in transcript, bounded ---- */
+static void
+test_command_output_in_transcript(void)
+{
+    char sink[600], sess[600], line[16384];
+    FILE *f;
+    int found = 0, j;
+    size_t k;
+    snprintf(sink, sizeof(sink), "%s/sink", TMP);
+    snprintf(sess, sizeof(sess), "%s/sessions", TMP);
+    setenv("ASH_TRANSCRIPT_DIR", sink, 1);
+    setenv("ASH_SESSIONS_DIR", sess, 1);
+    setenv("ASH_SESSION", "ash-unit-output", 1);
+    setenv("ASH_SESSION_SHARED", "1", 1);
+    ash_transcript_init();
+    ash_transcript_cmd("command_start", "make test", 0, 0, 0);
+    ash_transcript_cmd_output("command_end", "make test", 1, 2, 0,
+	"cc: error: undefined reference to ledger_validate");
+    {
+	f = fopen(ash_transcript_sink_path(), "r");
+	if (f) {
+	    while (fgets(line, sizeof(line), f))
+		if (strstr(line, "undefined reference to ledger_validate") &&
+		    strstr(line, "\"output\""))
+		    found = 1;
+	    fclose(f);
+	}
+    CHECK(found, "transcript: command output text is stored in the sink");
+    }
+
+    /* Streaming command output is capped with an explicit marker. */
+    {
+	char big[12000];
+	/* Realistic compiler-error lines, not one 24+ token blob: the
+	 * conservative redactor would collapse a single long token run. */
+	big[0] = '\0'; k = 0;
+	for (j = 0; j < 300 && k + 64 < sizeof(big); j++)
+	    k += (size_t) snprintf(big + k, sizeof(big) - k,
+				   "cc: error at line %d: bad value here\n", j);
+	ash_transcript_cmd_output("command_end", "tail -f /var/log/syslog", 1, 0,
+				  0, big);
+	f = fopen(ash_transcript_sink_path(), "r");
+	found = 0;
+	if (f) {
+	    while (fgets(line, sizeof(line), f))
+		if (strstr(line, "output capped"))
+		    found = 1;
+	    fclose(f);
+	}
+	CHECK(found, "transcript: live tail -f output is capped with a marker");
+    }
+}
+
 int
 main(int argc, char **argv)
 {
@@ -728,6 +900,8 @@ main(int argc, char **argv)
     test_grounding_and_no_secret();
     test_fix_and_rerun();
     test_lazy_transcript_dirs();
+    test_messages_array();
+    test_command_output_in_transcript();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

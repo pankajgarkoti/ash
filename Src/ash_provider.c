@@ -1,0 +1,403 @@
+/* ash_provider.c - direct HTTPS providers, pure C, one bounded call/turn.
+ *
+ * Chosen dependency path (owner steer 2 Dec): link the system libcurl and
+ * sqlite3 directly with -lcurl -lsqlite3 after installing their -devel
+ * packages; vendored ash_jsmn.h parses JSON. No dlopen, no curl CLI as the
+ * default, no spawned interpreter. libcurl.so.4 / libsqlite3.so.0 are present
+ * at runtime; /usr/include/curl/curl.h and /usr/include/sqlite3.h are present
+ * at build time. HTTP is abstracted behind ash_http so the C unit harness can
+ * inject a stub transport with no network.
+ *
+ * Secrets: cfg->api_key and the Authorization/x-api-key header ONLY. Never
+ * printed, logged, or written to a transcript. ASH_OFFLINE refuses remote
+ * calls. ASH_FAKE_REPLY is a local test hook (no network).
+ */
+#include "ash_port.h"
+
+#include <curl/curl.h>
+#include <sqlite3.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* pluggable transport; the unit harness swaps this for a stub. */
+ash_http_fn ash_http = ash_http_libcurl;
+
+struct http_buf {
+    char  *data;
+    size_t len;
+    size_t cap;
+};
+
+static size_t
+http_write(char *ptr, size_t size, size_t nmemb, void *userdata)
+{
+    struct http_buf *b = (struct http_buf *) userdata;
+    size_t total = size * nmemb;
+    char *nb;
+    if (!total)
+	return 0;
+    nb = (char *) realloc(b->data, b->len + total + 1);
+    if (!nb)
+	return 0;
+    b->data = nb;
+    b->cap = b->len + total + 1;
+    memcpy(b->data + b->len, ptr, total);
+    b->len += total;
+    b->data[b->len] = '\0';
+    return total;
+}
+
+int
+ash_http_libcurl(const char *url, const char *const *headers,
+		 const char *body, int timeout_s,
+		 char **out, char *err, size_t errcap)
+{
+    static int global_init_done = 0;
+    CURL *curl;
+    struct curl_slist *hs = NULL;
+    struct http_buf buf;
+    CURLcode rc;
+    long http_code = 0;
+    int i;
+
+    if (err && errcap)
+	err[0] = '\0';
+    *out = NULL;
+    if (!global_init_done) {
+	curl_global_init(CURL_GLOBAL_DEFAULT);
+	global_init_done = 1;
+    }
+    curl = curl_easy_init();
+    if (!curl) {
+	snprintf(err, errcap, "curl_easy_init failed");
+	return -1;
+    }
+    memset(&buf, 0, sizeof(buf));
+    for (i = 0; headers && headers[i]; i++)
+	hs = curl_slist_append(hs, headers[i]);
+    curl_easy_setopt(curl, CURLOPT_URL, url);
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, hs);
+    curl_easy_setopt(curl, CURLOPT_POST, 1L);
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body ? body : "");
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, http_write);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &buf);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "ash-direct/1.0");
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, (long) (timeout_s > 0 ? timeout_s : 60));
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    rc = curl_easy_perform(curl);
+    if (rc == CURLE_OK)
+	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+    curl_slist_free_all(hs);
+    curl_easy_cleanup(curl);
+    if (rc != CURLE_OK) {
+	free(buf.data);
+	snprintf(err, errcap, "provider HTTPS call failed: %s",
+		 curl_easy_strerror(rc));
+	return -1;
+    }
+    if (http_code >= 400) {
+	free(buf.data);
+	snprintf(err, errcap, "provider HTTP error %ld", http_code);
+	return -1;
+    }
+    if (!buf.data) {
+	buf.data = (char *) malloc(1);
+	if (buf.data)
+	    buf.data[0] = '\0';
+    }
+    *out = buf.data;
+    return 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Credential helpers. Values never leave here except into one header.   */
+/* ------------------------------------------------------------------ */
+
+static int
+read_small_file(const char *path, char *out, size_t cap)
+{
+    FILE *f = fopen(path, "r");
+    size_t n;
+    if (!f)
+	return -1;
+    n = fread(out, 1, cap - 1, f);
+    fclose(f);
+    out[n] = '\0';
+    return 0;
+}
+
+static int
+check_0600(const char *path, const char *label, char *err, size_t errcap)
+{
+    struct stat st;
+    if (stat(path, &st) != 0)
+	return -1;
+    if (st.st_mode & 0077) {
+	snprintf(err, errcap, "%s permissions too open (mode %o); "
+		 "expected 0600-class", label,
+		 (unsigned) (st.st_mode & 0777));
+	return -1;
+    }
+    return 0;
+}
+
+/* Pull a bare key or a small JSON object's key, mirroring the Python store. */
+static char *
+key_from_value(const char *raw)
+{
+    static const char *keys[] = { "OPENCODE_API_KEY", "apiKey", "api_key",
+				  "key", "token", "value", NULL };
+    char *text = ash_strdup(raw ? raw : "");
+    int i;
+    if (!text)
+	return NULL;
+    /* trim */
+    {
+	size_t k = strlen(text);
+	while (k && (text[k - 1] == '\n' || text[k - 1] == '\r' ||
+		     text[k - 1] == ' ' || text[k - 1] == '\t'))
+	    text[--k] = '\0';
+    }
+    if (text[0] == '{') {
+	for (i = 0; keys[i]; i++) {
+	    char *v = ash_json_get(text, keys[i]);
+	    if (v && *v) {
+		free(text);
+		return v;
+	    }
+	    free(v);
+	}
+    }
+    return text[0] ? text : (free(text), NULL);
+}
+
+char *
+ash_opencode_key(char *err, size_t errcap)
+{
+    char *env = ash_env("OPENCODE_API_KEY");
+    char *dbenv;
+    char path[512];
+    sqlite3 *db = NULL;
+    sqlite3_stmt *stmt = NULL;
+    const char *sql = "select value from credential "
+		      "where integration_id = 'opencode-go' and active = 1 "
+		      "order by time_updated desc limit 1";
+    char *key = NULL;
+    struct stat st;
+    int rc;
+
+    if (err && errcap)
+	err[0] = '\0';
+    if (env && *env)
+	return env;
+    free(env);
+    dbenv = ash_env("ASH_OPENCODE_DB");
+    if (dbenv && *dbenv) {
+	snprintf(path, sizeof(path), "%s", dbenv);
+    } else {
+	char *home = ash_env("HOME");
+	if (home)
+	    snprintf(path, sizeof(path),
+		     "%s/.local/share/opencode/opencode.db", home);
+	else
+	    snprintf(path, sizeof(path),
+		     "/root/.local/share/opencode/opencode.db");
+	free(home);
+    }
+    free(dbenv);
+    if (stat(path, &st) != 0) {
+	snprintf(err, errcap,
+		 "no OPENCODE_API_KEY and no opencode credential store");
+	return NULL;
+    }
+    if (st.st_mode & 0077) {
+	snprintf(err, errcap, "credential store permissions too open "
+		 "(mode %o); expected 0600-class",
+		 (unsigned) (st.st_mode & 0777));
+	return NULL;
+    }
+    rc = sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, NULL);
+    if (rc != SQLITE_OK) {
+	snprintf(err, errcap, "credential store query failed: %s",
+		 db ? sqlite3_errmsg(db) : "open failed");
+	if (db)
+	    sqlite3_close(db);
+	return NULL;
+    }
+    rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+    if (rc == SQLITE_OK && sqlite3_step(stmt) == SQLITE_ROW) {
+	const unsigned char *v = sqlite3_column_text(stmt, 0);
+	key = key_from_value(v ? (const char *) v : "");
+    }
+    if (!key)
+	snprintf(err, errcap, "no active opencode-go credential in the store");
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return key;
+}
+
+char *
+ash_codex_key(char *err, size_t errcap)
+{
+    char *env = ash_env("OPENAI_API_KEY");
+    char path[512];
+    char *home;
+    char raw[4096];
+    static const char *keys[] = { "OPENAI_API_KEY", "api_key", "access_token",
+				  "tokens.access_token", NULL };
+    int i;
+
+    if (err && errcap)
+	err[0] = '\0';
+    if (env && *env)
+	return env;
+    free(env);
+    home = ash_env("HOME");
+    if (home)
+	snprintf(path, sizeof(path), "%s/.codex/auth.json", home);
+    else
+	snprintf(path, sizeof(path), "/root/.codex/auth.json");
+    free(home);
+    if (check_0600(path, "Codex auth", err, errcap) != 0)
+	return NULL;
+    if (read_small_file(path, raw, sizeof(raw)) != 0) {
+	snprintf(err, errcap, "no OPENAI_API_KEY and no readable Codex auth");
+	return NULL;
+    }
+    for (i = 0; keys[i]; i++) {
+	char *v = ash_json_get(raw, keys[i]);
+	if (v && *v)
+	    return v;
+	free(v);
+    }
+    snprintf(err, errcap, "no usable Codex key in auth.json");
+    return NULL;
+}
+
+/* ------------------------------------------------------------------ */
+/* One provider call. Builds the request, parses the response.          */
+/* ------------------------------------------------------------------ */
+
+static char *
+provider_key(const ash_config_t *cfg, char *err, size_t errcap)
+{
+    if (cfg->api_key[0])
+	return ash_strdup(cfg->api_key);
+    if (!strcasecmp(cfg->provider, "opencode"))
+	return ash_opencode_key(err, errcap);
+    if (!strcasecmp(cfg->provider, "codex"))
+	return ash_codex_key(err, errcap);
+    /* Generic OpenAI-compatible providers: a few well-known env fallbacks. */
+    {
+	static const char *envs[] = { "OPENAI_API_KEY", "ASH_API_KEY",
+				      "ANTHROPIC_API_KEY", NULL };
+	int i;
+	for (i = 0; envs[i]; i++) {
+	    char *v = ash_env(envs[i]);
+	    if (v && *v)
+		return v;
+	    free(v);
+	}
+    }
+    return NULL; /* ollama and local endpoints need no key */
+}
+
+char *
+ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
+		  const char *user_text, char *err, size_t errcap)
+{
+    char *fake;
+    char *key;
+    char *sys_esc, *usr_esc;
+    char *body = NULL, *url = NULL, *resp = NULL, *text = NULL;
+    size_t blen = 0, bcap = 0;
+    char api_url[512];
+    const char *headers[8];
+    int nh = 0, r;
+
+    if (err && errcap)
+	err[0] = '\0';
+    fake = ash_env("ASH_FAKE_REPLY");
+    if (fake && *fake)
+	return fake;                      /* local test hook, no network */
+    free(fake);
+    if (cfg->offline) {
+	snprintf(err, errcap, "ASH_OFFLINE is set; refusing remote provider call");
+	return NULL;
+    }
+    key = provider_key(cfg, err, errcap);
+    sys_esc = ash_json_escape(system_prompt ? system_prompt : "");
+    usr_esc = ash_json_escape(user_text ? user_text : "");
+
+    if (cfg->wire == ASH_WIRE_ANTHROPIC) {
+	snprintf(api_url, sizeof(api_url), "%s/messages", cfg->base_url);
+	ash_buf_add(&body, &blen, &bcap,
+		    "{\"model\":\"%s\",\"max_tokens\":1024,"
+		    "\"system\":\"%s\",\"messages\":["
+		    "{\"role\":\"user\",\"content\":\"%s\"}]}",
+		    cfg->model, sys_esc, usr_esc);
+	headers[nh++] = "content-type: application/json";
+	headers[nh++] = "anthropic-version: 2023-06-01";
+	{
+	    static char ak[600];
+	    if (key && *key)
+		snprintf(ak, sizeof(ak), "x-api-key: %s", key);
+	    else
+		snprintf(ak, sizeof(ak), "x-api-key:");
+	    headers[nh++] = ak;
+	}
+	headers[nh++] = "User-Agent: ash-direct/1.0";
+    } else {
+	snprintf(api_url, sizeof(api_url), "%s/chat/completions", cfg->base_url);
+	ash_buf_add(&body, &blen, &bcap,
+		    "{\"model\":\"%s\",\"messages\":["
+		    "{\"role\":\"system\",\"content\":\"%s\"},"
+		    "{\"role\":\"user\",\"content\":\"%s\"}],"
+		    "\"reasoning_effort\":\"%s\"}",
+		    cfg->model, sys_esc, usr_esc, cfg->effort);
+	headers[nh++] = "Content-Type: application/json";
+	{
+	    static char az[700];
+	    if (key && *key)
+		snprintf(az, sizeof(az), "Authorization: Bearer %s", key);
+	    else
+		snprintf(az, sizeof(az), "Authorization: Bearer");
+	    headers[nh++] = az;
+	}
+	headers[nh++] = "User-Agent: ash-direct/1.0";
+	headers[nh++] = "x-opencode-session: ash-c-port";
+    }
+    headers[nh] = NULL;
+    url = api_url;
+    r = ash_http(url, headers, body, cfg->timeout, &resp, err, errcap);
+    free(key); free(sys_esc); free(usr_esc); free(body);
+    if (r != 0 || !resp)
+	return NULL;
+
+    if (cfg->wire == ASH_WIRE_ANTHROPIC) {
+	if (ash_json_is_array(resp, "content"))
+	    text = ash_json_content_array(resp, "content");
+	else
+	    text = ash_json_get(resp, "content[0].text");
+    } else {
+	if (ash_json_is_array(resp, "choices[0].message.content"))
+	    text = ash_json_content_array(resp, "choices[0].message.content");
+	else
+	    text = ash_json_get(resp, "choices[0].message.content");
+	if (!text)
+	    text = ash_json_get(resp, "choices[0].text");
+    }
+    free(resp);
+    if (!text || !*text) {
+	free(text);
+	snprintf(err, errcap, "provider response had no usable content");
+	return NULL;
+    }
+    return text;
+}

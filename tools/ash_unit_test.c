@@ -1,0 +1,707 @@
+/* ash_unit_test.c - standalone C unit harness for the pure-C ash modules.
+ *
+ * Compiled with Src/ash_*.c (never ash_native.c, which is zsh-only) and a
+ * stub HTTP transport. No network, no Python, no credentials on disk. Run:
+ *   make ash-unit-test
+ * or: gcc -I Src -o /tmp/opencode/ash_unit_test tools/ash_unit_test.c \
+ *       Src/ash_util.c Src/ash_redact.c Src/ash_json.c Src/ash_config.c \
+ *       Src/ash_provider.c Src/ash_policy.c Src/ash_transcript.c \
+ *       Src/ash_display.c Src/ash_router.c Src/ash_agent.c \
+ *       -lcurl -lsqlite3 -lm && /tmp/opencode/ash_unit_test
+ */
+#include "ash_port.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+static int checks = 0, failures = 0;
+#define CHECK(c, m) do { checks++; if (c) { printf("PASS %s\n", (m)); } \
+    else { printf("FAIL %s\n", (m)); failures++; } } while (0)
+
+static char TMP[512];
+
+static void
+write_file(const char *path, const char *body)
+{
+    FILE *f = fopen(path, "w");
+    if (!f) return;
+    fputs(body, f);
+    fclose(f);
+}
+
+static char *
+read_file(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    static char buf[65536];
+    size_t n;
+    if (!f) return NULL;
+    n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    return buf;
+}
+
+/* ---- stub HTTP transport ---- */
+static char  stub_url[1024];
+static char  stub_headers[16][1024];
+static char  stub_body[65536];
+static char  stub_response[65536];
+static int   stub_nheaders;
+static int   stub_calls;
+
+static int
+stub_http(const char *url, const char *const *headers, const char *body,
+	  int timeout_s, char **out, char *err, size_t errcap)
+{
+    int i;
+    (void) timeout_s;
+    if (err && errcap) err[0] = '\0';
+    snprintf(stub_url, sizeof(stub_url), "%s", url ? url : "");
+    snprintf(stub_body, sizeof(stub_body), "%s", body ? body : "");
+    stub_nheaders = 0;
+    for (i = 0; headers && headers[i] && i < 16; i++) {
+	snprintf(stub_headers[stub_nheaders], sizeof(stub_headers[0]), "%s",
+		 headers[i]);
+	stub_nheaders++;
+    }
+    stub_calls++;
+    *out = ash_strdup(stub_response);
+    return 0;
+}
+
+static int
+headers_have(const char *needle)
+{
+    int i;
+    for (i = 0; i < stub_nheaders; i++)
+	if (strstr(stub_headers[i], needle))
+	    return 1;
+    return 0;
+}
+
+/* ---- scripted multi-turn stub (for the fix-and-rerun regression) ---- */
+static char scripted[8][8192];
+static int  scripted_n = 0, scripted_i = 0;
+
+static int
+scripted_http(const char *url, const char *const *headers, const char *body,
+	      int timeout_s, char **out, char *err, size_t errcap)
+{
+    char *esc, json[16384];
+    (void) url; (void) headers; (void) body; (void) timeout_s;
+    if (err && errcap)
+	err[0] = '\0';
+    if (scripted_i >= scripted_n) {
+	*out = ash_strdup("");
+	return 0;
+    }
+    esc = ash_json_escape(scripted[scripted_i++]);
+    snprintf(json, sizeof(json),
+	     "{\"choices\":[{\"message\":{\"content\":\"%s\"}}]}", esc);
+    free(esc);
+    *out = ash_strdup(json);
+    return 0;
+}
+
+/* ---- tests ---- */
+static void
+test_redact(void)
+{
+    char *r = ash_clean_and_redact("print smoke-ok password=swordfish");
+    CHECK(r && strstr(r, "password=[REDACTED]") && !strstr(r, "swordfish"),
+	  "redact: password=[REDACTED], secret gone");
+    free(r);
+    r = ash_clean_and_redact("Authorization: Bearer abcdefghijklmnop0123456789");
+    CHECK(r && strstr(r, "Bearer [REDACTED]") && !strstr(r, "abcdefghijkl"),
+	  "redact: bearer token gone");
+    free(r);
+    r = ash_clean_and_redact("key=AKIA1234567890ABCDEF xoxb-1234567890-abcdef");
+    CHECK(r && strstr(r, "[REDACTED_AWS_KEY]") &&
+	  strstr(r, "[REDACTED_SLACK_TOKEN]"), "redact: aws/slack tokens");
+    free(r);
+}
+
+static void
+test_config(void)
+{
+    ash_config_t c;
+    char rc[1024], path[600], keyfile[600], rcfile[600];
+    snprintf(keyfile, sizeof(keyfile), "%s/keyfile", TMP);
+    snprintf(rcfile, sizeof(rcfile), "%s/ashrc", TMP);
+    /* One explicit rc file keeps discovery deterministic (no CWD/.ashrc). */
+    snprintf(rc, sizeof(rc),
+	     "ash_provider \"openai\"\n"
+	     "ash_model \"gpt-4o#high\"\n"
+	     "ash_base_url \"https://example.com/v1\"\n"
+	     "ash_turns 3\n"
+	     "ash_level L2\n"
+	     "ash_debug on\n"
+	     "ash_key \"TOPSECRET-XYZ\"\n");
+    write_file(rcfile, rc);
+    setenv("ASH_RC", rcfile, 1);
+    setenv("HOME", TMP, 1);
+    CHECK(ash_config_load(&c) == 0, "config: load ok");
+    CHECK(!strcmp(c.provider, "openai") && !strcmp(c.base_url,
+	  "https://example.com/v1"), "config: provider/base_url");
+    CHECK(!strcmp(c.model, "gpt-4o") && !strcmp(c.effort, "high"),
+	  "config: model spec split into id + effort");
+    CHECK(c.turns == 3 && c.level == 2 && c.debug == 1,
+	  "config: turns/level/debug from rc");
+    CHECK(!strcmp(c.api_key, "TOPSECRET-XYZ"), "config: literal key resolved");
+    CHECK(!strstr(c.err, "TOPSECRET"), "config: error text carries no secret");
+
+    /* env precedence (ASH_* wins over .ashrc) */
+    setenv("ASH_TURNS", "7", 1);
+    setenv("ASH_LEVEL", "L3", 1);
+    setenv("ASH_DEBUG", "0", 1);
+    setenv("ASH_AGENT_MODEL", "opencode-go/hy4-flash#high", 1);
+    CHECK(ash_config_load(&c) == 0 &&
+	  c.turns == 7 && c.level == 3 && c.debug == 0 &&
+	  !strcmp(c.model, "hy4-flash") && !strcmp(c.effort, "high"),
+	  "config: ASH_* env overrides rc");
+    unsetenv("ASH_TURNS"); unsetenv("ASH_LEVEL"); unsetenv("ASH_DEBUG");
+    unsetenv("ASH_AGENT_MODEL");
+
+    /* bounded validation */
+    setenv("ASH_TURNS", "99", 1);
+    CHECK(ash_config_load(&c) == 0 && c.turns == ASH_MAX_TURNS,
+	  "config: turns clamped to 8");
+    unsetenv("ASH_TURNS");
+    setenv("ASH_LEVEL", "L9", 1);
+    CHECK(ash_config_load(&c) != 0, "config: invalid level rejected");
+    unsetenv("ASH_LEVEL");
+
+    /* 0600-checked key file */
+    write_file(keyfile, "FILESECRET\n");
+    chmod(keyfile, 0600);
+    snprintf(rc, sizeof(rc), "ash_key \"%s\"\n", keyfile);
+    write_file(rcfile, rc);
+    CHECK(ash_config_load(&c) == 0 && !strcmp(c.api_key, "FILESECRET"),
+	  "config: 0600 key file read");
+    chmod(keyfile, 0644);
+    CHECK(ash_config_load(&c) != 0, "config: world-readable key file refused");
+    CHECK(!strstr(c.err, "FILESECRET"),
+	  "config: key-file error names mode, never contents");
+
+    /* Leave a clean slate for the agent/display tests. */
+    unlink(keyfile);
+    snprintf(path, sizeof(path), "%s/.ashrc", TMP);
+    unlink(path);
+    unsetenv("ASH_RC");
+}
+
+static void
+test_policy(void)
+{
+    ash_decision_t d;
+    ash_policy_decide("rm -rf /tmp/x", 0, ASH_TRG_SIGIL, 1, &d);
+    CHECK(d.decision == ASH_DEC_DENY && d.risk == ASH_RISK_DESTRUCTIVE,
+	  "policy: L0 deny-all, destructive risk");
+    ash_policy_decide("echo hi", 1, ASH_TRG_SIGIL, 1, &d);
+    CHECK(d.decision == ASH_DEC_ALLOW, "policy: L1 read-only allow (sigil)");
+    ash_policy_decide("printf x > f", 1, ASH_TRG_SIGIL, 1, &d);
+    CHECK(d.decision == ASH_DEC_CONFIRM && d.risk == ASH_RISK_STATE,
+	  "policy: L1 state-changing confirm");
+    ash_policy_decide("ls && rm -rf x", 3, ASH_TRG_NL, 1, &d);
+    CHECK(d.decision == ASH_DEC_CONFIRM && d.risk == ASH_RISK_DESTRUCTIVE,
+	  "policy: chain scored destructive");
+    ash_policy_decide("echo hi", 3, ASH_TRG_NL, 3, &d);
+    CHECK(d.decision == ASH_DEC_DENY, "policy: attempt cap (3 > 2)");
+    ash_policy_decide("echo hi", 3, ASH_TRG_REPAIR, 1, &d);
+    CHECK(d.decision == ASH_DEC_ALLOW, "policy: L3 admits repair");
+    ash_policy_decide("echo hi", 1, ASH_TRG_AUTO, 1, &d);
+    CHECK(d.decision == ASH_DEC_DENY, "policy: L1 rejects auto trigger");
+    CHECK(ash_should_execute(1, ASH_DEC_CONFIRM) &&
+	  !ash_should_execute(0, ASH_DEC_ALLOW) &&
+	  !ash_should_execute(3, ASH_DEC_DENY), "policy: should_execute mapping");
+}
+
+static void
+test_provider_framing(void)
+{
+    ash_config_t c;
+    char err[512];
+    char *text;
+
+    ash_http = stub_http;
+    memset(&c, 0, sizeof(c));
+    snprintf(c.provider, sizeof(c.provider), "openai");
+    snprintf(c.base_url, sizeof(c.base_url), "https://api.openai.com/v1");
+    snprintf(c.model, sizeof(c.model), "gpt-4o");
+    snprintf(c.effort, sizeof(c.effort), "high");
+    snprintf(c.api_key, sizeof(c.api_key), "SECRET-KEY-1234");
+    c.wire = ASH_WIRE_OPENAI; c.timeout = 30; c.offline = 0;
+    unsetenv("ASH_FAKE_REPLY"); unsetenv("ASH_OFFLINE");
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"the answer\"}}]}");
+    stub_calls = 0;
+    text = ash_provider_call(&c, "SYS", "USR", err, sizeof(err));
+    CHECK(text && !strcmp(text, "the answer"), "provider: openai content parsed");
+    free(text);
+    CHECK(stub_calls == 1 && strstr(stub_url, "/chat/completions"),
+	  "provider: openai chat-completions URL");
+    CHECK(strstr(stub_body, "\"model\":\"gpt-4o\"") &&
+	  strstr(stub_body, "\"role\":\"system\"") &&
+	  strstr(stub_body, "\"role\":\"user\"") &&
+	  strstr(stub_body, "\"reasoning_effort\":\"high\""),
+	  "provider: openai request framing");
+    CHECK(headers_have("Authorization: Bearer SECRET-KEY-1234"),
+	  "provider: Authorization header carries the key");
+    CHECK(!strstr(err, "SECRET-KEY") && !strstr(stub_body, "SECRET-KEY"),
+	  "provider: key never printed into body or errors");
+
+    /* multi-part content array */
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":["
+	     "{\"type\":\"text\",\"text\":\"part1 \"},"
+	     "{\"type\":\"text\",\"text\":\"part2\"}]}}]}");
+    text = ash_provider_call(&c, "SYS", "USR", err, sizeof(err));
+    CHECK(text && !strcmp(text, "part1 part2"),
+	  "provider: multi-part content joined");
+    free(text);
+
+    /* anthropic-native */
+    memset(&c, 0, sizeof(c));
+    snprintf(c.provider, sizeof(c.provider), "anthropic");
+    snprintf(c.base_url, sizeof(c.base_url), "https://api.anthropic.com/v1");
+    snprintf(c.model, sizeof(c.model), "claude-3-5-sonnet");
+    snprintf(c.api_key, sizeof(c.api_key), "ANTHROPIC-SECRET");
+    c.wire = ASH_WIRE_ANTHROPIC; c.timeout = 30;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"content\":[{\"type\":\"text\",\"text\":\"anthropic answer\"}]}");
+    stub_calls = 0;
+    text = ash_provider_call(&c, "SYS", "USR", err, sizeof(err));
+    CHECK(text && !strcmp(text, "anthropic answer"),
+	  "provider: anthropic content[0].text parsed");
+    free(text);
+    CHECK(strstr(stub_url, "/messages"), "provider: anthropic /messages URL");
+    CHECK(headers_have("x-api-key: ANTHROPIC-SECRET") &&
+	  headers_have("anthropic-version: 2023-06-01"),
+	  "provider: anthropic x-api-key + version headers");
+    CHECK(strstr(stub_body, "max_tokens") && strstr(stub_body, "\"system\"") &&
+	  !strstr(stub_body, "reasoning_effort"),
+	  "provider: anthropic body shape");
+
+    /* ASH_OFFLINE refuses remote calls, no network, no secret in error */
+    setenv("ASH_OFFLINE", "1", 1);
+    c.offline = 1;
+    stub_calls = 0;
+    text = ash_provider_call(&c, "SYS", "USR", err, sizeof(err));
+    CHECK(text == NULL && stub_calls == 0 &&
+	  strstr(err, "ASH_OFFLINE") && !strstr(err, "ANTHROPIC-SECRET"),
+	  "provider: ASH_OFFLINE refuses, key absent from error");
+    free(text);
+    unsetenv("ASH_OFFLINE");
+    ash_http = ash_http_libcurl;
+}
+
+static void
+test_router(void)
+{
+    struct { const char *t; const char *l; double c; } cases[] = {
+	{ "hi", "command", 0.991 },
+	{ "ls", "command", 0.99 },
+	{ "git status", "command", 0.99 },
+	{ "!ls", "command", 1.0 },
+	{ "what's in this dir", "query", 0.85 },
+	{ "?what's in this dir", "query", 1.0 },
+	{ "clean this up", "query", 1.0 },
+	{ "clean this up too", "query", 0.952 },
+	{ "? create a scratch file at L0", "query", 1.0 },
+	{ NULL, NULL, 0 }
+    };
+    int i, ok = 1;
+    for (i = 0; cases[i].t; i++) {
+	char label[32], via[64];
+	double conf = 0;
+	ash_router_parts(cases[i].t, label, sizeof(label), &conf, via,
+			 sizeof(via));
+	if (strcmp(label, cases[i].l) != 0 ||
+	    (conf - cases[i].c > 0.0011 || cases[i].c - conf > 0.0011)) {
+	    printf("  router mismatch: %-32s got %s/%.3f want %s/%.3f\n",
+		   cases[i].t, label, conf, cases[i].l, cases[i].c);
+	    ok = 0;
+	}
+    }
+    CHECK(ok, "router: C hybrid+cnn matches Python on 10 labelled lines");
+    {
+	char *d = ash_router_route("what's in this dir");
+	CHECK(d && strstr(d, "\"label\":\"query\"") &&
+	      strstr(d, "\"confidence\"") && strstr(d, "\"via\":\"hybrid+cnn\""),
+	      "router: decision JSON has label/confidence/via");
+	free(d);
+    }
+}
+
+static void
+test_byte_exact_and_display(void)
+{
+    const char *cmd =
+	"cat > /tmp/opencode/ash-unit-heredoc.txt <<'PYEOF'\n"
+	"  alpha\n"
+	"    beta\n"
+	"      gamma\n"
+	"PYEOF";
+    char *one = ash_one_line(cmd);
+    char *back = ash_unline(one);
+    CHECK(back && !strcmp(back, cmd),
+	  "byte-exact: one_line/unline round-trip preserves indentation");
+    free(one); free(back);
+
+    {
+	ash_decision_t d;
+	ash_policy_decide(cmd, 3, ASH_TRG_SIGIL, 1, &d);
+	CHECK(!strcmp(d.command, cmd),
+	      "byte-exact: policy gate keeps command byte-for-byte");
+    }
+
+    /* End to end: indented heredoc through tagging/parse/gate/execution. */
+    {
+	char fake[2048];
+	ash_turn_result_t r;
+	char *got;
+	snprintf(fake, sizeof(fake),
+		 "reply: patched the file\n"
+		 "propose: %s\n"
+		 "done\n", cmd);
+	setenv("ASH_FAKE_REPLY", fake, 1);
+	setenv("ASH_LEVEL", "L3", 1);
+	setenv("ASH_TURNS", "1", 1);
+	unsetenv("ASH_OFFLINE");
+	unlink("/tmp/opencode/ash-unit-heredoc.txt");
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn("apply the indented patch", NULL, &r);
+	got = read_file("/tmp/opencode/ash-unit-heredoc.txt");
+	CHECK(got && !strcmp(got, "  alpha\n    beta\n      gamma\n"),
+	      "byte-exact: heredoc executed with indentation intact");
+	CHECK(strstr(r.reply, "> cat") && strstr(r.reply, "more lines") &&
+	      !strstr(r.reply, "      gamma") && !strstr(r.reply, "    beta"),
+	      "display: multi-line command shown bounded, not a giant block");
+	unsetenv("ASH_FAKE_REPLY"); unsetenv("ASH_LEVEL");
+    }
+
+    /* Normal vs debug display. */
+    {
+	ash_disp_event_t ev[2];
+	char *b;
+	memset(ev, 0, sizeof(ev));
+	snprintf(ev[0].kind, sizeof(ev[0].kind), "exec");
+	snprintf(ev[0].command, sizeof(ev[0].command), "echo NORMOUT");
+	snprintf(ev[0].output, sizeof(ev[0].output), "NORMOUT");
+	ev[0].exit_code = 0; ev[0].status_ok = 1;
+	snprintf(ev[1].kind, sizeof(ev[1].kind), "reply");
+	snprintf(ev[1].reply, sizeof(ev[1].reply), "all tidy now");
+	b = ash_display_compose(ev, 2, 0, 1, "done", 1, 1, 1, 0, 0);
+	CHECK(b && strstr(b, "> echo NORMOUT") && strstr(b, "all tidy now") &&
+	      !strstr(b, "exit:") && !strstr(b, "[ash done]") &&
+	      !strstr(b, "\n\n"),
+	      "display normal: > command + one reply, no detail/blank line");
+	free(b);
+	b = ash_display_compose(ev, 2, 1, 1, "done", 1, 1, 1, 0, 0);
+	CHECK(b && strstr(b, "ash: executed echo NORMOUT") &&
+	      strstr(b, "exit: 0") && strstr(b, "NORMOUT") &&
+	      strstr(b, "[ash done]"),
+	      "display debug: exit code, output, [ash done]");
+	free(b);
+    }
+}
+
+static void
+test_grounding_and_no_secret(void)
+{
+    ash_turn_result_t r;
+    char *sink;
+    setenv("ASH_FAKE_REPLY", "state: cd /elsewhere\nreply: which file?\ndone", 1);
+    setenv("ASH_LEVEL", "L3", 1);
+    setenv("ASH_TURNS", "1", 1);
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("fix that file", NULL, &r);
+    CHECK(strstr(r.reply, "which file?"),
+	  "grounding: unresolved referent asks, no invented command");
+    CHECK(!strstr(r.reply, "cd /elsewhere"),
+	  "state: is logged only, never applied or shown");
+    unsetenv("ASH_FAKE_REPLY"); unsetenv("ASH_LEVEL"); unsetenv("ASH_TURNS");
+
+    /* no secret in stdout/transcript: run a turn with a key in the config */
+    setenv("ASH_KEY", "NEVER-PRINT-ME", 1);
+    setenv("ASH_FAKE_REPLY", "reply: ok\ndone", 1);
+    setenv("ASH_LEVEL", "L1", 1);
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("hello", NULL, &r);
+    CHECK(!strstr(r.reply, "NEVER-PRINT-ME"),
+	  "no-secret: key absent from composed reply");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(!sink || !strstr(sink, "NEVER-PRINT-ME"),
+	  "no-secret: key absent from transcript");
+    unsetenv("ASH_KEY"); unsetenv("ASH_FAKE_REPLY"); unsetenv("ASH_LEVEL");
+}
+
+/* Bug-2 regression: a fix-and-rerun task must complete inside the turn bound
+ * (one verification, then the edit, then the run, self-stop on done) and a
+ * turn that only re-reads an already-read file must not waste a provider call. */
+static void
+test_fix_and_rerun(void)
+{
+    const char *dir = "/tmp/opencode/ash-fixrr";
+    char script[512];
+    ash_turn_result_t r;
+    char *got;
+
+    mkdir(dir, 0700);
+    snprintf(script, sizeof(script), "%s/report.sh", dir);
+    write_file(script, "echo $((1 + ))\n");   /* broken script */
+
+    setenv("ASH_PROVIDER", "openai", 1);
+    setenv("ASH_BASE_URL", "https://example.com/v1", 1);
+    setenv("ASH_KEY", "TESTKEY", 1);
+    setenv("ASH_MODEL", "test-model", 1);
+    setenv("ASH_LEVEL", "L3", 1);
+    setenv("ASH_TURNS", "4", 1);
+    setenv("ASH_DEBUG", "1", 1);
+    unsetenv("ASH_FAKE_REPLY");
+    unsetenv("ASH_OFFLINE");
+
+    /* Scenario A: verify once, then a one-line fix + the run, then done. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: checking the report\npropose: cat %s", script);
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: total revenue is 42\n"
+	     "propose: printf 'echo 42\\n' > %s\n"
+	     "propose: sh %s\n"
+	     "done", script, script);
+    scripted_n = 2; scripted_i = 0;
+    ash_http = scripted_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("fix report.sh and run it again. report the total revenue",
+		   NULL, &r);
+    CHECK(scripted_i == 2,
+	  "fix-and-rerun: completed in 2 turns (bound 4), no extra calls");
+    CHECK(strstr(r.reply, "[ash done] turns=2/4 reason=done") != NULL,
+	  "fix-and-rerun: self-stop on done inside the bound");
+    CHECK(strstr(r.reply, "total revenue is 42") != NULL,
+	  "fix-and-rerun: grounded final sentence");
+    CHECK(strstr(r.reply, "ash: executed sh") != NULL,
+	  "fix-and-rerun: edit and run both executed");
+    got = read_file(script);
+    CHECK(got && strstr(got, "echo 42") != NULL,
+	  "fix-and-rerun: one-line edit actually applied to the file");
+
+    /* Scenario B (owner live-drive parity): a duplicate proposal is NOT
+     * completion. It is suppressed and the loop CONTINUES to the pending
+     * writes. A grounded stop must not fire before every requested step has
+     * run and the last output answers the query. */
+    {
+	const char *wdir = "/tmp/opencode/ash-writes";
+	char note[512];
+	mkdir(wdir, 0700);
+	snprintf(note, sizeof(note), "%s/note.txt", wdir);
+	write_file(note, "initial\n");
+
+	snprintf(scripted[0], sizeof(scripted[0]),
+		 "reply: Checking scratch/note.txt.\npropose: cat %s", note);
+	snprintf(scripted[1], sizeof(scripted[1]),
+		 "reply: I will add the lines.\npropose: cat %s", note);
+	snprintf(scripted[2], sizeof(scripted[2]),
+		 "reply: The file now has 3 lines.\n"
+		 "propose: printf 'FOURTH\\n' >> %s\n"
+		 "propose: printf 'FIFTH\\n' >> %s\n"
+		 "propose: wc -l < %s\n"
+		 "done", note, note, note);
+	snprintf(scripted[3], sizeof(scripted[3]),
+		 "reply: TOO-LATE\ndone");
+	scripted_n = 4; scripted_i = 0;
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn("In scratch/note.txt, add a line called FOURTH using "
+		       "one command, then add a line called FIFTH using a "
+		       "second command, then report the line count and stop.",
+		       NULL, &r);
+	CHECK(scripted_i == 3,
+	      "duplicate: NOT completion, loop continued to the pending writes");
+	got = read_file(note);
+	CHECK(got && strstr(got, "FOURTH") && strstr(got, "FIFTH"),
+	      "duplicate: FOURTH and FIFTH actually written to the file");
+	CHECK(strstr(r.reply, "reason=done") != NULL &&
+	      strstr(r.reply, "reason=grounded") == NULL,
+	      "grounded stop gated: no premature stop before the writes");
+	CHECK(strstr(r.reply, "3 lines") != NULL,
+	      "duplicate: short grounded final answer");
+	CHECK(!strstr(r.reply, "Checking") && !strstr(r.reply, "I will add"),
+	      "duplicate: interim narration dropped");
+	CHECK(strstr(r.reply, "wc -l") != NULL,
+	      "duplicate: reporting read executed after the writes");
+    }
+
+    /* Scenario C (separate kept case): a read-only query already answered by
+     * fresh output stops immediately, one listing command, actual names, no
+     * interim line. */
+    {
+	char rdir[700];
+	snprintf(rdir, sizeof(rdir), "%s/ro", TMP);
+	mkdir(rdir, 0700);
+	{
+	    char f[900];
+	    snprintf(f, sizeof(f), "%s/README.md", rdir); write_file(f, "x");
+	    snprintf(f, sizeof(f), "%s/sales_report.py", rdir);
+	    write_file(f, "x");
+	    snprintf(f, sizeof(f), "%s/scratch", rdir); write_file(f, "x");
+	}
+	setenv("ASH_DEBUG", "0", 1);
+	snprintf(scripted[0], sizeof(scripted[0]),
+		 "reply: I will list the files in the current directory.\n"
+		 "propose: ls -1A %s", rdir);
+	snprintf(scripted[1], sizeof(scripted[1]),
+		 "reply: SHOULD-NOT-RUN\npropose: ls -la %s\ndone", rdir);
+	scripted_n = 2; scripted_i = 0;
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn("what files are in this directory", NULL, &r);
+	CHECK(scripted_i == 1,
+	      "read-only: one listing command, stopped immediately");
+	CHECK(strstr(r.reply, "README.md") && strstr(r.reply, "sales_report.py") &&
+	      strstr(r.reply, "scratch"),
+	      "read-only: grounded answer names the actual files");
+	CHECK(!strstr(r.reply, "I will list") &&
+	      !strstr(r.reply, "SHOULD-NOT-RUN"),
+	      "read-only: interim line dropped, no second listing");
+	CHECK(strstr(r.reply, "> ls -1A") && !strstr(r.reply, "> ls -la"),
+	      "read-only: exactly one listing command displayed");
+	setenv("ASH_DEBUG", "1", 1);
+    }
+
+    unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
+    unsetenv("ASH_MODEL"); unsetenv("ASH_LEVEL"); unsetenv("ASH_TURNS");
+    unsetenv("ASH_DEBUG");
+    ash_http = ash_http_libcurl;
+}
+
+/* Third-parity nit: ASH_TRANSCRIPT_DIR/ASH_SESSIONS_DIR exported from .zshrc
+ * (after init) must be honoured, while the per-pid session id stays fixed. */
+static void
+test_lazy_transcript_dirs(void)
+{
+    char newdir[700], sinkfile[1024], before[256], after[256];
+    const char *sess_before, *sess_after, *p;
+    char *orig = ash_env("ASH_TRANSCRIPT_DIR");
+
+    sess_before = ash_transcript_session();
+    snprintf(before, sizeof(before), "%s", sess_before);
+
+    snprintf(newdir, sizeof(newdir), "%s/lazy-sink", TMP);
+    mkdir(newdir, 0700);
+    setenv("ASH_TRANSCRIPT_DIR", newdir, 1);
+
+    sess_after = ash_transcript_session();
+    snprintf(after, sizeof(after), "%s", sess_after);
+    CHECK(!strcmp(before, after),
+	  "lazy dirs: per-pid session id stays fixed at init");
+
+    p = ash_transcript_sink_path();
+    CHECK(strstr(p, newdir) != NULL,
+	  "lazy dirs: sink path resolves from current env, not init snapshot");
+
+    snprintf(sinkfile, sizeof(sinkfile), "%s/%s.jsonl", newdir, before);
+    ash_transcript_cmd("command_start", "lazy-dir-check", 0, 0, 0);
+    CHECK(read_file(sinkfile) != NULL,
+	  "lazy dirs: .zshrc-style export honoured on first write");
+
+    if (orig) {
+	setenv("ASH_TRANSCRIPT_DIR", orig, 1);
+	free(orig);
+    } else {
+	unsetenv("ASH_TRANSCRIPT_DIR");
+    }
+}
+
+/* Final aesthetic parity: a proposal that batches several newline-separated
+ * commands (not a heredoc) shows one "> " line per command, in order. A
+ * genuine heredoc or a very long single command keeps the bounded summary. */
+static void
+test_batched_command_display(void)
+{
+    ash_disp_event_t ev[1];
+    char *b;
+
+    memset(ev, 0, sizeof(ev));
+    snprintf(ev[0].kind, sizeof(ev[0].kind), "exec");
+    ev[0].exit_code = 0;
+    ev[0].status_ok = 1;
+    snprintf(ev[0].output, sizeof(ev[0].output), "3");
+
+    snprintf(ev[0].command, sizeof(ev[0].command),
+	     "printf FOURTH\nprintf FIFTH\nwc -l");
+    b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
+    CHECK(b && strstr(b, "> printf FOURTH") && strstr(b, "> printf FIFTH") &&
+	  strstr(b, "> wc -l"),
+	  "batch: one > line per newline-separated command");
+    CHECK(b && !strstr(b, "more lines"),
+	  "batch: no bounded summary for a plain command batch");
+    {
+	int order = 0;
+	if (b) {
+	    const char *a = strstr(b, "> printf FOURTH");
+	    const char *c = strstr(b, "> printf FIFTH");
+	    const char *d = strstr(b, "> wc -l");
+	    order = a && c && d && a < c && c < d;
+	}
+	CHECK(order, "batch: commands displayed in the original order");
+    }
+    free(b);
+
+    /* Heredoc keeps the bounded single-line summary, no giant block. */
+    snprintf(ev[0].command, sizeof(ev[0].command),
+	     "cat > /tmp/opencode/ash-unit-hd.txt <<'PYEOF'\n"
+	     "  alpha\n    beta\n      gamma\nPYEOF");
+    b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
+    CHECK(b && strstr(b, "> cat") && strstr(b, "more lines") &&
+	  !strstr(b, "    beta"),
+	  "heredoc: bounded single-line summary kept");
+    free(b);
+
+    /* A very long single command stays a single bounded > line. */
+    {
+	char longcmd[300];
+	memset(longcmd, 'x', sizeof(longcmd) - 1);
+	longcmd[sizeof(longcmd) - 1] = '\0';
+	snprintf(ev[0].command, sizeof(ev[0].command), "%s", longcmd);
+	b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
+	CHECK(b && !strncmp(b, "> ", 2) && !strstr(b, "\n> ") &&
+	      !strstr(b, "more lines"),
+	      "long single command: one bounded > line, no split");
+	free(b);
+    }
+}
+
+int
+main(int argc, char **argv)
+{
+    char sink[600], sess[600];
+    (void) argc; (void) argv;
+    snprintf(TMP, sizeof(TMP), "/tmp/opencode/ash-unit.%d", (int) getpid());
+    mkdir(TMP, 0700);
+    snprintf(sink, sizeof(sink), "%s/sink", TMP);
+    snprintf(sess, sizeof(sess), "%s/sessions", TMP);
+    mkdir(sink, 0700); mkdir(sess, 0700);
+    setenv("ASH_TRANSCRIPT_DIR", sink, 1);
+    setenv("ASH_SESSIONS_DIR", sess, 1);
+    setenv("ASH_SESSION", "ash-unit", 1);
+    setenv("ASH_SESSION_SHARED", "1", 1);
+    setenv("HOME", TMP, 1);
+    ash_transcript_init();
+
+    test_redact();
+    test_config();
+    test_policy();
+    test_provider_framing();
+    test_router();
+    test_byte_exact_and_display();
+    test_batched_command_display();
+    test_grounding_and_no_secret();
+    test_fix_and_rerun();
+    test_lazy_transcript_dirs();
+
+    printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
+    return failures ? 1 : 0;
+}

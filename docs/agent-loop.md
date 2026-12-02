@@ -253,6 +253,35 @@ turn 8 and provider input caching can hit. Every turn still goes through exact
 duplicate suppression, the per-call timeout and the output caps listed above.
 There is no policy gate and no attempt cap.
 
+#### Standing instructions in the system element
+
+At each agent turn the C loop reads standing instructions before building the
+messages vector. They are quoted material appended to the system element after
+the unchanged `SYSTEM_PROMPT` prefix, under headings such as `Global standing
+instructions:` and `Project instructions from <path>:`. They add no ash rules:
+there is no keyword policy, no request classification and no confirmation
+logic.
+
+The global file is `$HOME/.config/opencode/AGENTS.md`. `HOME` comes from the
+environment and is never hardcoded in C. Project files are `AGENTS.md` and
+`CLAUDE.md` found by walking from the current directory up to the filesystem
+root, including the current directory itself. A path with any component named
+`.git`, `node_modules`, `.venv`, `venv`, `vendor`, `dist`, `build` or
+`__pycache__` is skipped. Files are deduplicated by canonical path and by exact
+content. The order is global first, then project files root first with files
+nearest the current directory last, so later quoted text wins when files
+disagree.
+
+Bounds are eight files in total, 32768 bytes of instruction text in total and
+256 KiB read from any one file. The file that crosses the total byte budget is
+cut and marked with `[ash: instruction text truncated]`, then discovery stops.
+Missing, unreadable and non regular files are skipped silently and never fail a
+turn. Loaded text stays in the system element, never in a user or tool element.
+
+Export `ASH_NO_INSTRUCTIONS=1` to disable all of it. With that variable set the
+system element is exactly the old `SYSTEM_PROMPT`, so tests and controlled
+comparisons keep byte-stable wire bodies.
+
 #### Multimodal input and wire shapes
 
 Export `ASH_ATTACH` with one or more colon-separated paths before an ask, for
@@ -473,6 +502,9 @@ export ASH_OFFLINE=1          # refuse every remote call
 # Bounded context
 export ASH_CONTEXT_TURNS=20
 export ASH_PROMPT_MAX_CHARS=12000
+
+# Standing instructions: 1 keeps the original system element with no loaded files
+# export ASH_NO_INSTRUCTIONS=1
 
 # Agent loop: 1 turn by default, up to 8 (CLI --turns overrides, .ashrc next)
 export ASH_TURNS=1

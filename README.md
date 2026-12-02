@@ -52,7 +52,7 @@ export ASH_AGENT_ENABLED=1
 source /path/to/ash/ash/ash.zsh
 ```
 
-`ASH_ROOT` points at this checkout for the policy and agent code,
+`ASH_ROOT` points at this checkout for the agent code,
 `ASH_ZSH_ROOT` at the same checkout for the widgets. Both default here.
 
 ## One prompt, both kinds of line
@@ -138,14 +138,16 @@ preset or override the base URL with `ash_base_url`.
 | `ash_api_key_env` | env var holding the key | none |
 | `ash_key` | 0600-checked file or literal | none |
 | `ash_turns` | optional bound: absent, `0`, `inf` or `unlimited` means no numeric cap; a positive value is capped at 500 | unlimited |
-| `ash_level` | `L0` shell-only through `L3` full authority | `L1` |
+| `ash_level` | `L0` through `L3`, all with full execution authority | `L1` |
 | `ash_debug` | full detail display | off |
 
-At `L0` the router is off and nothing executes. At `L1` to `L3` an admitted
-proposal runs immediately, including state-changing commands, with the policy
-gate applied on every turn. The loop self-stops on `done`, a provider error, a
-grounded answer or a duplicate stall, or when you interrupt it. An explicit
-`ash_turns` adds a bound; without one there is no numeric turn ceiling.
+Every proposal runs immediately, at every level, including state-changing,
+destructive and network commands. There is no policy layer, no allowlist, no
+confirm tier and no keyword classification: the model decides what to do and
+when to finish. The loop self-stops on `done`, a provider error, a duplicate
+stall with no pending work, an explicit `ash_turns` bound, or an interrupt.
+Without a bound there is no numeric turn ceiling. `ASH_AGENT_ENABLED` is the
+owner's opt-in switch for the agent path, not a policy layer.
 
 ## Build and distribution
 

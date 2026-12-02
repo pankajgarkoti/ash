@@ -2,29 +2,22 @@
  *
  * No Python, no subagents, no host interpreter, no runtime model reads. The
  * provider's reply text is parsed into reply:/propose:/state:/done actions;
- * every propose is gated by ash_policy.c and, when admitted at L1+, executes
- * the EXACT proposed command via /bin/sh -c. state: is logged only.
+ * every propose runs the EXACT bytes via /bin/sh -c. state: is logged only.
+ * There is no policy layer and no keyword classification: the model decides
+ * what to do and when to stop via the system prompt.
  *
- * Bug-1 parity: the proposed command text is passed byte-for-byte from the
- * parser straight to execlp("sh","sh","-c",text). There is no shell-quote /
- * ash_propose tagged-line round-trip, which is where the Python fork lost
- * heredoc indentation. Continuation lines of a propose: block keep their
- * leading whitespace verbatim. ash_one_line/ash_unline remain a lossless
+ * The proposed command text is passed byte-for-byte from the parser straight
+ * to execlp("sh","sh","-c",text). Continuation lines of a propose: block keep
+ * their leading whitespace verbatim. ash_one_line/ash_unline remain a lossless
  * codec for transcript fields.
  *
- * Parity fix (owner 2 Dec, live C-build drive):
- *   - A duplicate proposal is NEVER completion. It is suppressed (audited as
- *     duplicate=true) and the loop CONTINUES the turn budget to the pending
- *     writes. It must not trigger a grounded stop.
- *   - A grounded stop is valid ONLY for a read-only query already answered by
- *     fresh command output, and only when that turn actually executed a
- *     command (never a duplicate-only turn). State-changing queries never
- *     grounded-stop; they run to done or the bound.
- *   - Interim narration replies ("I will ...", "I'll ...", "I need ...",
- *     "Checking ...") are dropped. The final reply is a short plain sentence
- *     grounded in the freshest command output, never an interim line.
- *   - Read-only questions use ONE listing command and stop with the names.
- *   - A per-turn prompt nudge drives state-changing tasks to their writes.
+ * Only non-keyword bounds remain: an exact command already executed is
+ * suppressed as a duplicate (a loop guard, never completion), the provider
+ * call is bounded by ASH_AGENT_TIMEOUT, output and prior-window sizes are
+ * capped, and the turns bound prevents transcript overflow. The loop stops on
+ * done, provider error, a duplicate stall with no pending work, the explicit
+ * bound, or an owner interrupt. The owner's ASH_AGENT_ENABLED switch is the
+ * opt-in gate, not a policy layer.
  */
 #include "ash_port.h"
 
@@ -40,59 +33,40 @@
 
 /* The system message: ash's identity, protocol and grounding rules. */
 static const char *SYSTEM_PROMPT =
-    "You are ash, the assistant inside the owner's zsh. Answer as ash; you "
-    "are not an OpenCode harness or any other framework and never claim "
-    "another identity.\n"
-    "You have full execution authority at L1, L2 and L3: an admitted proposal "
-    "runs immediately, including state-changing, destructive and outward "
-    "commands, with no confirmation step. L0 denies every proposal. Do not "
-    "propose a command you do not intend to run.\n"
-    "Respond with only this protocol, one tag per line:\n"
-    "  reply: <text>     - shown to the user\n"
-    "  propose: <text>   - policy-gated; at L1+ allow and confirm both "
-    "execute the exact command immediately\n"
-    "  state: <text>     - logged only, never applied\n"
-    "  done              - the task is finished; stop the loop\n"
-    "Anything after a tag, up to the next tag, is that item's text. A "
-    "propose: may span several lines (a heredoc). Its indentation and "
-    "newlines are preserved exactly.\n"
-    "Never repeat a reply you already gave: a repeated line is dropped.\n"
-    "Never use em dashes or en dashes in any reply; use commas, semicolons, "
-    "colons or plain sentences.\n"
-    "NEVER emit interim narration. A reply must state the RESULT. Lines that "
-    "begin 'I will ', 'I'll ', 'I need ', 'Let me ', 'Checking ', 'Now I ', "
-    "'First I ', 'Next I ' are forbidden and will be discarded. Do not say you "
-    "are about to do something; do it, then report it.\n"
-    "For a READ-ONLY question: emit ONE read command (for a directory prefer "
-    "ls -1A), then in your very next response a short grounded answer naming "
-    "the actual values, then done. Never emit a second listing, never "
-    "re-read, never narrate.\n"
-    "For a STATE-CHANGING task: after ONE verification read, immediately "
-    "propose ALL the write commands AND the reporting read together in ONE "
-    "response, then a short grounded answer and done. Do not spread steps "
-    "across turns and do not re-read a file already read in this invocation.\n"
-    "Ground every result and every number in the captured command output: "
-    "quote the exact value, never compute, guess or invent a number or a "
-    "filename. Never echo raw command output as the whole final reply.\n"
-    "A command the transcript already shows as executed is dropped. That is "
-    "NOT completion: it is a wasted repeat. Continue with the remaining work, "
-    "emit the pending writes, then a short grounded answer and done.\n"
-    "Batch your work: propose every command you are ready to run in this "
-    "turn instead of saving steps for later turns; there is no fixed turn "
-    "ceiling, so keep working until the task is done or the owner interrupts.\n"
-    "Prior context describes past states, never the current file system. "
-    "For any state-changing task, first verify live state with ONE read "
-    "command (cat, wc, grep, sed -n) in this query, then do only the work "
-    "the fresh output shows is missing.\n"
-    "Prefer simple one-line edits such as sed -i or python3 -c over heredocs: "
-    "patches must be displayable and reliable. If you must use a multi-line "
-    "command, keep it short.\n"
-    "Once every requested step has run, reply with ONE short plain sentence "
-    "stating the result, then emit done. Before done, always emit one short "
-    "reply stating the outcome. Keep replies short.\n"
-    "Never invent file contents or command text. If a referent like 'that "
-    "file' cannot be resolved from the current query or prior context, reply "
-    "by asking which file it means and propose nothing.";
+    "You are ash, the agent inside the owner's zsh. Answer as ash. You are "
+    "not an OpenCode harness or any other framework and never claim another "
+    "identity.\n"
+    "There is one shell, one prompt, one binary. You run inside the owner's "
+    "interactive shell. There is no separate app, no allowlist and no tool "
+    "registry.\n"
+    "You can run ANY command in that shell to achieve any task. No command "
+    "is off limits: state-changing, destructive and network commands are "
+    "allowed. Every level, L0 through L3, admits every proposal and runs it "
+    "immediately with no confirmation step. The owner switches ash on with "
+    "ASH_AGENT_ENABLED. Do not propose a command you do not intend to run.\n"
+    "The shell is the source of truth. If you need to know something, run a "
+    "command to find out. Never say information is unavailable when a command "
+    "could produce it. Prior context is past state, not the current file "
+    "system.\n"
+    "Reply with only this protocol, one tag per line:\n"
+    "  reply: <text>   - shown to the user\n"
+    "  propose: <text> - runs byte-for-byte in the shell\n"
+    "  state: <text>   - logged only, never applied\n"
+    "  done            - stop the loop\n"
+    "Anything after a tag up to the next tag is that item's text. A propose: "
+    "may span several lines; its indentation and newlines are preserved "
+    "exactly.\n"
+    "Ground every answer in command output. Quote exact values. Never guess "
+    "or invent a number, filename or file contents. If a referent cannot be "
+    "resolved, ask which one.\n"
+    "Work until the requested outcome is achieved. There is no fixed turn "
+    "ceiling. Emit done only when every requested step has actually run and "
+    "been verified, never after an exploratory read while work is pending. "
+    "Batch commands you are ready to run. Never repeat a command already "
+    "executed. State the result, not the plan. No interim narration. Keep "
+    "replies short.\n"
+    "Use commas, semicolons, colons or plain sentences. Never use em dashes "
+    "or en dashes.";
 
 typedef struct {
     char  kind[16];      /* reply | propose | state | done */
@@ -478,90 +452,18 @@ mv_add_turn(msgvec *v, const char *raw, ash_disp_event_t *disp, int n_disp)
 	       ash_strdup("[ash: no command executed on this turn]"));
 }
 
-/* --------------------------- query / reply helpers ------------------- */
-static char *
-lower_copy(const char *s)
-{
-    char *o = ash_strdup(s ? s : "");
-    size_t i;
-    if (!o)
-	return NULL;
-    for (i = 0; o[i]; i++)
-	if (o[i] >= 'A' && o[i] <= 'Z')
-	    o[i] = (char) (o[i] - 'A' + 'a');
-    return o;
-}
-
-/* True when the query asks for writes / state changes. */
-static int
-query_wants_writes(const char *query)
-{
-    static const char *kw[] = {
-	"add ", "write", "create", "fix", "edit", "append", "remove",
-	"delete", "change", "update", "modify", "rename", "replace",
-	"install", "insert", "generate", "patch", "set ", "make ",
-	"move ", "copy ", "using one command", "then add", "put ", NULL
-    };
-    char *low = lower_copy(query);
-    int i, r = 0;
-    if (!low)
-	return 0;
-    for (i = 0; kw[i]; i++) {
-	if (strstr(low, kw[i])) {
-	    r = 1;
-	    break;
-	}
-    }
-    free(low);
-    return r;
-}
-
-/* Interim narration is not a result. Drop it. */
-static int
-is_interim_reply(const char *text)
-{
-    static const char *pfx[] = {
-	"i will ", "i'll ", "i need ", "i am going to", "i'm going to",
-	"let me ", "checking", "now i ", "first i ", "next i ",
-	"let's ", "now let", "i will now", "i'll now", "first,", "next,",
-	"i'm checking", "i am checking", "looking at", "let me check",
-	"i will report", "i'll report", "i'll list", "i will list",
-	"i will check", "i'll check", NULL
-    };
-    char *low = lower_copy(text ? text : "");
-    int i, r = 0;
-    if (!low)
-	return 0;
-    for (i = 0; pfx[i]; i++) {
-	if (strncmp(low, pfx[i], strlen(pfx[i])) == 0) {
-	    r = 1;
-	    break;
-	}
-    }
-    free(low);
-    return r;
-}
-
 /* Compose a short grounded answer from the freshest successful command
  * output. No invented values: only lines that came back from a command. */
 static char *
-ground_answer(const char *query, const char *output)
+ground_answer(const char *output)
 {
     char *buf = NULL;
     size_t len = 0, cap = 0;
     const char *p = output ? output : "";
     int nlines = 0;
-    char *low = lower_copy(query);
-    int listing, counting;
 
-    if (!p[0]) {
-	free(low);
+    if (!p[0])
 	return NULL;
-    }
-    listing = low && (strstr(low, "what files") || strstr(low, "list") ||
-		      strstr(low, "director") || strstr(low, "files in"));
-    counting = low && (strstr(low, "count") || strstr(low, "how many"));
-    free(low);
 
     while (*p && nlines < 12) {
 	const char *e = strchr(p, '\n');
@@ -589,12 +491,8 @@ ground_answer(const char *query, const char *output)
     {
 	char *out = NULL;
 	size_t ol = 0, oc = 0;
-	if (listing)
-	    ash_buf_add(&out, &ol, &oc, "The directory contains %s.", buf);
-	else if (counting)
-	    ash_buf_add(&out, &ol, &oc, "The count is %s.", buf);
-	else
-	    ash_buf_add(&out, &ol, &oc, "%s.", buf);
+	/* No query classification: quote the freshest output verbatim. */
+	ash_buf_add(&out, &ol, &oc, "%s.", buf);
 	free(buf);
 	return out;
     }
@@ -645,15 +543,13 @@ ash_agent_turn(const char *query, const char *decision_json,
 	       ash_turn_result_t *result)
 {
     ash_config_t cfg;
-    int level, trigger, turn, done_flag = 0, completed = 0;
+    int trigger, turn, done_flag = 0, completed = 0;
     const char *reason = "max-turns";
     char *dec_label = NULL;
-    strlist executed = { 0 }, seen_replies = { 0 }, attempts = { 0 };
-    int *attempt_counts = NULL;
+    strlist executed = { 0 }, seen_replies = { 0 };
     ash_disp_event_t disp[MAX_DISP];
     int n_disp = 0;
     int proposals = 0, n_executed = 0, n_denied = 0, n_duplicates = 0;
-    int wants_writes, exec_total = 0;
     int stall_streak = 0;
     char last_output[ASH_MAX_OUTPUT], last_command[ASH_MAX_TEXT];
     char final_reply[ASH_MAX_OUTPUT];
@@ -678,7 +574,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 	result->rc = 1;
 	return 1;
     }
-    level = cfg.level;
     if (decision_json && *decision_json) {
 	dec_label = ash_json_get(decision_json, "label");
 	trigger = ASH_TRG_NL;
@@ -686,46 +581,18 @@ ash_agent_turn(const char *query, const char *decision_json,
 	trigger = ASH_TRG_SIGIL;
     }
     free(dec_label);
-    wants_writes = query_wants_writes(query);
 
     ash_transcript_init();
 
-    /* ---- L0: deny-all, no provider call, no agent_query, no execution. ---- */
-    if (level == 0) {
-	char *fields = NULL;
-	size_t fl = 0, fc = 0;
-	snprintf(result->exec_status, sizeof(result->exec_status), "denied");
-	snprintf(result->exec_reason, sizeof(result->exec_reason),
-		 "L0 is shell-only; no execution");
-	add_str(&fields, &fl, &fc, "decision", "deny", 0);
-	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "reason",
-		"L0 is shell-only; no execution", 0);
-	ash_buf_add(&fields, &fl, &fc, ",");
-	add_bool(&fields, &fl, &fc, "acted", 0);
-	ash_transcript_agent("agent_exec", fields);
-	free(fields);
-	if (n_disp < MAX_DISP) {
-	    ash_disp_event_t *d = &disp[n_disp++];
-	    snprintf(d->kind, sizeof(d->kind), "deny");
-	    snprintf(d->reason, sizeof(d->reason),
-		     "L0 is shell-only; no execution");
-	}
-	reply_block = ash_display_compose(disp, n_disp, cfg.debug,
-					  0, "denied", 0, 0, 0, 1, 0);
-	snprintf(result->reply, sizeof(result->reply), "%s",
-		 reply_block ? reply_block : "");
-	free(reply_block);
-	result->rc = 0;
-	return 0;
-    }
+    /* Every level, including L0, goes through the same loop. The owner's
+     * ASH_AGENT_ENABLED switch is the only gate. There is no policy layer:
+     * every distinct proposal is executed, and the model decides when done. */
 
     /* Ordered messages array, built once.  The prefix (system + user
      * request) is byte-stable for the whole invocation; each turn only
      * appends new assistant / tool elements, so provider input caching
      * can hit. */
     mv = build_initial_messages(query);
-    attempt_counts = (int *) calloc(MAX_ACTIONS, sizeof(int));
 
     /* ---- agent_query marker (opens this query's transcript window). ---- */
     {
@@ -742,14 +609,14 @@ ash_agent_turn(const char *query, const char *decision_json,
     }
 
     /* cfg.turns == 0 means no numeric ceiling: stay in the loop until the
-     * task is done, a guard fires, or the owner interrupts (Ctrl-C / L0). */
+     * task is done, a guard fires, or the owner interrupts (Ctrl-C). */
     for (turn = 1; !done_flag &&
 	 (cfg.turns == 0 || turn <= cfg.turns); turn++) {
 	char perr[512];
 	char *raw;
 	action_t *actions = NULL;
 	int na, a;
-	int turn_exec = 0, turn_had_duplicates = 0;
+	int turn_exec = 0;
 	int turn_proposes = 0, turn_duplicates = 0;
 	int turn_new_reply = 0, turn_denied = 0;
 	int disp_start = n_disp;
@@ -777,33 +644,29 @@ ash_agent_turn(const char *query, const char *decision_json,
 
 	for (a = 0; a < na; a++) {
 	    action_t *act = &actions[a];
-	    ash_decision_t dec;
-	    int idx, attempt, duplicate = 0;
+	    int duplicate = 0;
 	    char out[ASH_MAX_OUTPUT];
 	    int code = 0;
 
 	    if (!strcmp(act->kind, "reply")) {
 		char *clean = ash_clean_and_redact(act->text ? act->text : "");
 		char *plain = ash_plain_text(clean ? clean : "");
-		/* Interim narration is dropped: never a result. */
-		if (!is_interim_reply(plain ? plain : "")) {
-		    char *key = ash_reply_key(plain ? plain : "");
-		    if (key && sl_find(&seen_replies, key) < 0) {
-			sl_add(&seen_replies, key);
-			snprintf(final_reply, sizeof(final_reply), "%s",
-				 plain ? plain : "");
-			have_final_reply = 1;
-			turn_new_reply = 1;
-			{
-			    char *fields = NULL;
-			    size_t fl = 0, fc = 0;
-			    add_str(&fields, &fl, &fc, "text", plain, 1);
-			    ash_transcript_agent("agent_reply", fields);
-			    free(fields);
-			}
+		char *key = ash_reply_key(plain ? plain : "");
+		if (key && sl_find(&seen_replies, key) < 0) {
+		    sl_add(&seen_replies, key);
+		    snprintf(final_reply, sizeof(final_reply), "%s",
+			     plain ? plain : "");
+		    have_final_reply = 1;
+		    turn_new_reply = 1;
+		    {
+			char *fields = NULL;
+			size_t fl = 0, fc = 0;
+			add_str(&fields, &fl, &fc, "text", plain, 1);
+			ash_transcript_agent("agent_reply", fields);
+			free(fields);
 		    }
-		    free(key);
 		}
+		free(key);
 		free(clean); free(plain);
 		continue;
 	    }
@@ -830,42 +693,12 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    proposals++;
 	    turn_proposes++;
 
-	    /* Read-only query: ONE command only. Suppress extra proposals
-	     * (they are neither executed nor treated as a stop). They count
-	     * as no-work turns for the stall guard below. */
-	    if (!wants_writes && exec_total >= 1) {
-		char *fields = NULL;
-		size_t fl = 0, fc = 0;
-		turn_duplicates++;
-		add_str(&fields, &fl, &fc, "action", "propose", 0);
-		ash_buf_add(&fields, &fl, &fc, ",");
-		add_bool(&fields, &fl, &fc, "suppressed", 1);
-		ash_buf_add(&fields, &fl, &fc, ",");
-		add_bool(&fields, &fl, &fc, "acted", 0);
-		ash_transcript_agent("agent_action", fields);
-		free(fields);
-		continue;
-	    }
-
-	    idx = sl_find(&attempts, act->text);
-	    if (idx < 0) {
-		sl_add(&attempts, act->text);
-		idx = attempts.n - 1;
-		attempt_counts[idx] = 1;
-	    } else {
-		attempt_counts[idx]++;
-	    }
-	    attempt = attempt_counts[idx];
-
 	    if (sl_find(&executed, act->text) >= 0)
 		duplicate = 1;
 
-	    ash_policy_decide(act->text, level, trigger, attempt, &dec);
-
 	    if (duplicate) {
-		/* A repeat is NOT completion. Suppress it, audit it, and
-		 * CONTINUE the turn budget to the pending writes. */
-		turn_had_duplicates = 1;
+		/* An exact repeat is not completion. Suppress it, audit it,
+		 * and CONTINUE the turn budget to pending work. */
 		turn_duplicates++;
 		n_duplicates++;
 		{
@@ -876,21 +709,16 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    add_bool(&fields, &fl, &fc, "duplicate", 1);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_bool(&fields, &fl, &fc, "acted", 0);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "decision",
-			    ash_decision_name(dec.decision), 0);
 		    ash_transcript_agent("agent_action", fields);
 		    free(fields);
 		}
 		continue;
 	    }
 
-	    if (ash_should_execute(level, dec.decision)) {
-		/* Execute the EXACT proposed bytes, byte-for-byte. */
+	    /* Execute the EXACT proposed bytes, byte-for-byte. */
 		code = ash_run_command(act->text, out, sizeof(out),
 				       cfg.timeout > 0 ? cfg.timeout : 20);
 		n_executed++;
-		exec_total++;
 		sl_add(&executed, act->text);
 		turn_exec++;
 		{
@@ -900,14 +728,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    add_str(&fields, &fl, &fc, "command", act->text, 1);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_str(&fields, &fl, &fc, "text", act->text, 1);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "decision",
-			    ash_decision_name(dec.decision), 0);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "reason", dec.reason, 0);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "risk",
-			    ash_risk_name(dec.risk), 0);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_int(&fields, &fl, &fc, "exit_code", code);
 		    ash_buf_add(&fields, &fl, &fc, ",");
@@ -938,34 +758,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    snprintf(last_command, sizeof(last_command), "%s",
 			     act->text);
 		}
-	    } else {
-		n_denied++;
-		turn_denied++;
-		{
-		    char *fields = NULL;
-		    size_t fl = 0, fc = 0;
-		    add_str(&fields, &fl, &fc, "command", act->text, 1);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "decision", "deny", 0);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "reason", dec.reason, 0);
-		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_bool(&fields, &fl, &fc, "acted", 0);
-		    ash_transcript_agent("agent_exec", fields);
-		    free(fields);
-		}
-		if (n_disp < MAX_DISP) {
-		    ash_disp_event_t *d = &disp[n_disp++];
-		    snprintf(d->kind, sizeof(d->kind), "deny");
-		    snprintf(d->reason, sizeof(d->reason), "%s", dec.reason);
-		}
-		if (!have_deny) {
-		    have_deny = 1;
-		    snprintf(deny_reason, sizeof(deny_reason), "%s",
-			     dec.reason);
-		}
-		(void) code;
-	    }
 	}
 	/* Append this turn to the ordered messages array.  The earlier
 	 * elements stay byte-identical so the next call has a cacheable
@@ -976,17 +768,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 
 	if (done_flag)
 	    break;
-
-	/* Grounded stop: ONLY a read-only query already answered by fresh
-	 * output, and ONLY when this turn actually executed a command. A
-	 * duplicate-only turn (turn_exec == 0 or turn_had_duplicates) must
-	 * never stop here, and a state-changing query never grounded-stops:
-	 * it continues to its writes and stops on done or the explicit bound. */
-	if (!wants_writes && turn_exec > 0 && !turn_had_duplicates &&
-	    last_output[0]) {
-	    reason = "grounded";
-	    break;
-	}
 
 	/* Stall with no pending work: a duplicate is never completion, so one
 	 * duplicate-only turn must not stop the loop (the provider may issue
@@ -1003,16 +784,15 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    stall_streak = 0;
 	}
     }
-    free(attempt_counts);
     mv_free(&mv);
 
-    /* ---- Final reply: short grounded sentence, never interim. ---- */
+    /* ---- Final reply: the model's own words, else the freshest output. ---- */
     {
 	char *answer = NULL;
-	if (have_final_reply && !is_interim_reply(final_reply))
+	if (have_final_reply)
 	    answer = ash_strdup(final_reply);
 	if (!answer)
-	    answer = ground_answer(query, last_output);
+	    answer = ground_answer(last_output);
 	if (answer && *answer && n_disp < MAX_DISP) {
 	    ash_disp_event_t *d = &disp[n_disp++];
 	    snprintf(d->kind, sizeof(d->kind), "reply");
@@ -1059,7 +839,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	free(fields);
     }
 
-    sl_free(&executed); sl_free(&seen_replies); sl_free(&attempts);
+    sl_free(&executed); sl_free(&seen_replies);
     result->rc = 0;
     return 0;
 }

@@ -180,7 +180,9 @@ char *ash_opencode_key(char *err, size_t errcap);
 char *ash_codex_key(char *err, size_t errcap);
 
 /* ------------------------------------------------------------------ */
-/* ash_policy.c - L0..L3 gate, risk classification, attempt cap.       */
+/* Legacy ash_policy.c declarations. The policy layer is dead: the C loop
+ * no longer calls it. Kept only because Src/zsh.mdd and the unit harness
+ * still compile the file; no keyword or risk classification is applied. */
 /* ------------------------------------------------------------------ */
 enum { ASH_DEC_ALLOW = 0, ASH_DEC_CONFIRM = 1, ASH_DEC_DENY = 2 };
 enum { ASH_RISK_RO = 0, ASH_RISK_STATE = 1,

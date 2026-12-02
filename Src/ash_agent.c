@@ -432,6 +432,7 @@ typedef struct {
     time_t    started;
     int       done;
     int       exit_code;
+    int       pending_notified;
 } bg_job_t;
 
 static bg_job_t bg_jobs[ASH_BG_JOB_MAX];
@@ -825,6 +826,37 @@ bg_pending_message(const bg_job_t *j)
 		"You will be notified automatically when the command finishes.",
 		j->shell_id, j->output_file);
     return buf;
+}
+
+/* Publish one pending notice per live job. The flag prevents duplicates when
+ * a turn both backgrounds a command and emits done. The completion itself is
+ * delivered at the start of a later run by bg_poll. */
+static int
+bg_emit_pending(ash_disp_event_t *disp, int *n_disp)
+{
+    int i, n = 0;
+    for (i = 0; i < ASH_BG_JOB_MAX; i++) {
+	bg_job_t *j = &bg_jobs[i];
+	char *msg, *fields = NULL;
+	size_t fl = 0, fc = 0;
+	if (!j->in_use || j->done || j->pending_notified)
+	    continue;
+	j->pending_notified = 1;
+	msg = bg_pending_message(j);
+	add_str(&fields, &fl, &fc, "shell_id", j->shell_id, 0);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_int(&fields, &fl, &fc, "pid", (long long) j->pid);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_str(&fields, &fl, &fc, "command", j->command, 1);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_str(&fields, &fl, &fc, "output_file", j->output_file, 0);
+	ash_transcript_agent("background_pending", fields);
+	free(fields);
+	bg_add_disp(disp, n_disp, "bg", msg);
+	free(msg);
+	n++;
+    }
+    return n;
 }
 
 /* --------------------------- ordered messages ---------------------------- */
@@ -1231,6 +1263,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     char attach_err[512];
     int trigger, turn, done_flag = 0, completed = 0;
     int bg_after;
+    int turn_backgrounded = 0;
     const char *reason = "max-turns";
     char *dec_label = NULL;
     strlist executed = { 0 }, seen_replies = { 0 };
@@ -1431,32 +1464,10 @@ ash_agent_turn(const char *query, const char *decision_json,
 		continue;
 	    }
 	    if (!strcmp(act->kind, "done")) {
-		if (bg_pending_count() > 0) {
-		    int p;
-		    /* Stop at once and hand control back to the prompt. The
-		     * completion is delivered on a later run, never dropped and
-		     * never waited for here. */
-		    for (p = 0; p < ASH_BG_JOB_MAX; p++) {
-			bg_job_t *j = &bg_jobs[p];
-			char *msg, *fields = NULL;
-			size_t fl = 0, fc = 0;
-			if (!j->in_use || j->done)
-			    continue;
-			msg = bg_pending_message(j);
-			add_str(&fields, &fl, &fc, "shell_id", j->shell_id, 0);
-			ash_buf_add(&fields, &fl, &fc, ",");
-			add_int(&fields, &fl, &fc, "pid", (long long) j->pid);
-			ash_buf_add(&fields, &fl, &fc, ",");
-			add_str(&fields, &fl, &fc, "command", j->command, 1);
-			ash_buf_add(&fields, &fl, &fc, ",");
-			add_str(&fields, &fl, &fc, "output_file",
-				j->output_file, 0);
-			ash_transcript_agent("background_pending", fields);
-			free(fields);
-			bg_add_disp(disp, &n_disp, "bg", msg);
-			free(msg);
-		    }
-		}
+		/* Stop at once and hand control back to the prompt. The
+		 * completion is delivered on a later run, never dropped and
+		 * never waited for here. */
+		bg_emit_pending(disp, &n_disp);
 		done_flag = 1;
 		reason = "done";
 		continue;
@@ -1529,6 +1540,9 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    char *msg = bg_start_message(bgj);
 		    char *fields = NULL;
 		    size_t fl = 0, fc = 0;
+		    /* A backgrounded command ends this turn unconditionally.
+		     * The model's later tags cannot keep the prompt blocked. */
+		    turn_backgrounded = 1;
 		    add_str(&fields, &fl, &fc, "command", act->text, 1);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_str(&fields, &fl, &fc, "text", act->text, 1);
@@ -1618,6 +1632,14 @@ ash_agent_turn(const char *query, const char *decision_json,
 	free_actions(actions, na);
 	completed = turn;
 
+	/* A backgrounded command always ends the turn here, whatever the
+	 * model said later in the same reply. The prompt returns at once and
+	 * the completion is injected at the start of the next run. */
+	if (turn_backgrounded) {
+	    bg_emit_pending(disp, &n_disp);
+	    done_flag = 1;
+	    reason = "backgrounded";
+	}
 	if (done_flag)
 	    break;
 

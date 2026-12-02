@@ -490,24 +490,129 @@ test_fix_and_rerun(void)
     CHECK(got && strstr(got, "echo 42") != NULL,
 	  "fix-and-rerun: one-line edit actually applied to the file");
 
-    /* Scenario B: a duplicate-only turn (re-read) is dropped, no 3rd call. */
-    write_file(script, "echo $((1 + ))\n");
-    snprintf(scripted[0], sizeof(scripted[0]), "propose: cat %s", script);
-    snprintf(scripted[1], sizeof(scripted[1]), "propose: cat %s", script);
-    snprintf(scripted[2], sizeof(scripted[2]),
-	     "reply: should-not-be-reached\ndone");
-    scripted_n = 3; scripted_i = 0;
-    memset(&r, 0, sizeof(r));
-    ash_agent_turn("fix report.sh again", NULL, &r);
-    CHECK(scripted_i == 2,
-	  "no-repeat-reads: duplicate-only turn grounded-stops, no 3rd call");
-    CHECK(strstr(r.reply, "reason=grounded") != NULL,
-	  "no-repeat-reads: grounded stop reason reported");
+    /* Scenario B (owner live-drive parity): a duplicate proposal is NOT
+     * completion. It is suppressed and the loop CONTINUES to the pending
+     * writes. A grounded stop must not fire before every requested step has
+     * run and the last output answers the query. */
+    {
+	const char *wdir = "/tmp/opencode/ash-writes";
+	char note[512];
+	mkdir(wdir, 0700);
+	snprintf(note, sizeof(note), "%s/note.txt", wdir);
+	write_file(note, "initial\n");
+
+	snprintf(scripted[0], sizeof(scripted[0]),
+		 "reply: Checking scratch/note.txt.\npropose: cat %s", note);
+	snprintf(scripted[1], sizeof(scripted[1]),
+		 "reply: I will add the lines.\npropose: cat %s", note);
+	snprintf(scripted[2], sizeof(scripted[2]),
+		 "reply: The file now has 3 lines.\n"
+		 "propose: printf 'FOURTH\\n' >> %s\n"
+		 "propose: printf 'FIFTH\\n' >> %s\n"
+		 "propose: wc -l < %s\n"
+		 "done", note, note, note);
+	snprintf(scripted[3], sizeof(scripted[3]),
+		 "reply: TOO-LATE\ndone");
+	scripted_n = 4; scripted_i = 0;
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn("In scratch/note.txt, add a line called FOURTH using "
+		       "one command, then add a line called FIFTH using a "
+		       "second command, then report the line count and stop.",
+		       NULL, &r);
+	CHECK(scripted_i == 3,
+	      "duplicate: NOT completion, loop continued to the pending writes");
+	got = read_file(note);
+	CHECK(got && strstr(got, "FOURTH") && strstr(got, "FIFTH"),
+	      "duplicate: FOURTH and FIFTH actually written to the file");
+	CHECK(strstr(r.reply, "reason=done") != NULL &&
+	      strstr(r.reply, "reason=grounded") == NULL,
+	      "grounded stop gated: no premature stop before the writes");
+	CHECK(strstr(r.reply, "3 lines") != NULL,
+	      "duplicate: short grounded final answer");
+	CHECK(!strstr(r.reply, "Checking") && !strstr(r.reply, "I will add"),
+	      "duplicate: interim narration dropped");
+	CHECK(strstr(r.reply, "wc -l") != NULL,
+	      "duplicate: reporting read executed after the writes");
+    }
+
+    /* Scenario C (separate kept case): a read-only query already answered by
+     * fresh output stops immediately, one listing command, actual names, no
+     * interim line. */
+    {
+	char rdir[700];
+	snprintf(rdir, sizeof(rdir), "%s/ro", TMP);
+	mkdir(rdir, 0700);
+	{
+	    char f[900];
+	    snprintf(f, sizeof(f), "%s/README.md", rdir); write_file(f, "x");
+	    snprintf(f, sizeof(f), "%s/sales_report.py", rdir);
+	    write_file(f, "x");
+	    snprintf(f, sizeof(f), "%s/scratch", rdir); write_file(f, "x");
+	}
+	setenv("ASH_DEBUG", "0", 1);
+	snprintf(scripted[0], sizeof(scripted[0]),
+		 "reply: I will list the files in the current directory.\n"
+		 "propose: ls -1A %s", rdir);
+	snprintf(scripted[1], sizeof(scripted[1]),
+		 "reply: SHOULD-NOT-RUN\npropose: ls -la %s\ndone", rdir);
+	scripted_n = 2; scripted_i = 0;
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn("what files are in this directory", NULL, &r);
+	CHECK(scripted_i == 1,
+	      "read-only: one listing command, stopped immediately");
+	CHECK(strstr(r.reply, "README.md") && strstr(r.reply, "sales_report.py") &&
+	      strstr(r.reply, "scratch"),
+	      "read-only: grounded answer names the actual files");
+	CHECK(!strstr(r.reply, "I will list") &&
+	      !strstr(r.reply, "SHOULD-NOT-RUN"),
+	      "read-only: interim line dropped, no second listing");
+	CHECK(strstr(r.reply, "> ls -1A") && !strstr(r.reply, "> ls -la"),
+	      "read-only: exactly one listing command displayed");
+	setenv("ASH_DEBUG", "1", 1);
+    }
 
     unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
     unsetenv("ASH_MODEL"); unsetenv("ASH_LEVEL"); unsetenv("ASH_TURNS");
     unsetenv("ASH_DEBUG");
     ash_http = ash_http_libcurl;
+}
+
+/* Third-parity nit: ASH_TRANSCRIPT_DIR/ASH_SESSIONS_DIR exported from .zshrc
+ * (after init) must be honoured, while the per-pid session id stays fixed. */
+static void
+test_lazy_transcript_dirs(void)
+{
+    char newdir[700], sinkfile[1024], before[256], after[256];
+    const char *sess_before, *sess_after, *p;
+    char *orig = ash_env("ASH_TRANSCRIPT_DIR");
+
+    sess_before = ash_transcript_session();
+    snprintf(before, sizeof(before), "%s", sess_before);
+
+    snprintf(newdir, sizeof(newdir), "%s/lazy-sink", TMP);
+    mkdir(newdir, 0700);
+    setenv("ASH_TRANSCRIPT_DIR", newdir, 1);
+
+    sess_after = ash_transcript_session();
+    snprintf(after, sizeof(after), "%s", sess_after);
+    CHECK(!strcmp(before, after),
+	  "lazy dirs: per-pid session id stays fixed at init");
+
+    p = ash_transcript_sink_path();
+    CHECK(strstr(p, newdir) != NULL,
+	  "lazy dirs: sink path resolves from current env, not init snapshot");
+
+    snprintf(sinkfile, sizeof(sinkfile), "%s/%s.jsonl", newdir, before);
+    ash_transcript_cmd("command_start", "lazy-dir-check", 0, 0, 0);
+    CHECK(read_file(sinkfile) != NULL,
+	  "lazy dirs: .zshrc-style export honoured on first write");
+
+    if (orig) {
+	setenv("ASH_TRANSCRIPT_DIR", orig, 1);
+	free(orig);
+    } else {
+	unsetenv("ASH_TRANSCRIPT_DIR");
+    }
 }
 
 int
@@ -535,6 +640,7 @@ main(int argc, char **argv)
     test_byte_exact_and_display();
     test_grounding_and_no_secret();
     test_fix_and_rerun();
+    test_lazy_transcript_dirs();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

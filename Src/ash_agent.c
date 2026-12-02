@@ -5,17 +5,26 @@
  * every propose is gated by ash_policy.c and, when admitted at L1+, executes
  * the EXACT proposed command via /bin/sh -c. state: is logged only.
  *
- * Bug-1 parity (owner 2 Dec): the proposed command text is passed byte-for-
- * byte from the parser straight to execlp("sh","sh","-c",text). There is no
- * shell-quote / ash_propose tagged-line round-trip, which is where the Python
- * fork lost heredoc indentation. Continuation lines of a propose: block keep
- * their leading whitespace verbatim. ash_one_line/ash_unline remain a lossless
+ * Bug-1 parity: the proposed command text is passed byte-for-byte from the
+ * parser straight to execlp("sh","sh","-c",text). There is no shell-quote /
+ * ash_propose tagged-line round-trip, which is where the Python fork lost
+ * heredoc indentation. Continuation lines of a propose: block keep their
+ * leading whitespace verbatim. ash_one_line/ash_unline remain a lossless
  * codec for transcript fields.
  *
- * Bug-2 parity: commands already executed in this invocation are suppressed
- * (no wasted re-reads), a repeat-only turn triggers a grounded stop, and the
- * system prompt steers the model to verify once, then apply a one-line fix
- * and run it inside the turn bound.
+ * Parity fix (owner 2 Dec, live C-build drive):
+ *   - A duplicate proposal is NEVER completion. It is suppressed (audited as
+ *     duplicate=true) and the loop CONTINUES the turn budget to the pending
+ *     writes. It must not trigger a grounded stop.
+ *   - A grounded stop is valid ONLY for a read-only query already answered by
+ *     fresh command output, and only when that turn actually executed a
+ *     command (never a duplicate-only turn). State-changing queries never
+ *     grounded-stop; they run to done or the bound.
+ *   - Interim narration replies ("I will ...", "I'll ...", "I need ...",
+ *     "Checking ...") are dropped. The final reply is a short plain sentence
+ *     grounded in the freshest command output, never an interim line.
+ *   - Read-only questions use ONE listing command and stop with the names.
+ *   - A per-turn prompt nudge drives state-changing tasks to their writes.
  */
 #include "ash_port.h"
 
@@ -50,10 +59,24 @@ static const char *SYSTEM_PROMPT =
     "Never repeat a reply you already gave: a repeated line is dropped.\n"
     "Never use em dashes or en dashes in any reply; use commas, semicolons, "
     "colons or plain sentences.\n"
-    "Ground every result in captured command output shown in the transcript: "
-    "quote the exact value, never compute, guess or invent a number.\n"
-    "Never propose a command the transcript already shows as executed; a "
-    "repeat is dropped and ends the loop.\n"
+    "NEVER emit interim narration. A reply must state the RESULT. Lines that "
+    "begin 'I will ', 'I'll ', 'I need ', 'Let me ', 'Checking ', 'Now I ', "
+    "'First I ', 'Next I ' are forbidden and will be discarded. Do not say you "
+    "are about to do something; do it, then report it.\n"
+    "For a READ-ONLY question: emit ONE read command (for a directory prefer "
+    "ls -1A), then in your very next response a short grounded answer naming "
+    "the actual values, then done. Never emit a second listing, never "
+    "re-read, never narrate.\n"
+    "For a STATE-CHANGING task: after ONE verification read, immediately "
+    "propose ALL the write commands AND the reporting read together in ONE "
+    "response, then a short grounded answer and done. Do not spread steps "
+    "across turns and do not re-read a file already read in this invocation.\n"
+    "Ground every result and every number in the captured command output: "
+    "quote the exact value, never compute, guess or invent a number or a "
+    "filename. Never echo raw command output as the whole final reply.\n"
+    "A command the transcript already shows as executed is dropped. That is "
+    "NOT completion: it is a wasted repeat. Continue with the remaining work, "
+    "emit the pending writes, then a short grounded answer and done.\n"
     "Batch your work: propose every command you are ready to run in this "
     "turn instead of saving steps for later turns; the loop is bounded.\n"
     "Prior context describes past states, never the current file system. "
@@ -63,21 +86,12 @@ static const char *SYSTEM_PROMPT =
     "Prefer simple one-line edits such as sed -i or python3 -c over heredocs: "
     "patches must be displayable and reliable. If you must use a multi-line "
     "command, keep it short.\n"
-    "Do not re-read a file you already read in this invocation. After one "
-    "verification read, apply the fix and run it in the same or the next "
-    "turn. A fix-and-rerun task must complete inside the turn bound.\n"
-    "Act on fresh evidence immediately: once a verification read shows the "
-    "work is missing, your very next response must propose the fix together "
-    "with the run command. Never spend a turn only narrating or re-reading.\n"
-    "Ground every reported number in fresh command output from this query.\n"
-    "Once the read output is in the transcript and every step has run, reply "
-    "with one short plain sentence stating the result, then emit done.\n"
-    "Never echo raw command output as the whole final reply; never invent "
-    "file contents or command text. If a referent like 'that file' cannot be "
-    "resolved from the current query or prior context, reply by asking which "
-    "file it means and propose nothing.\n"
-    "Before done, always emit one short reply stating the outcome. Keep "
-    "replies short.";
+    "Once every requested step has run, reply with ONE short plain sentence "
+    "stating the result, then emit done. Before done, always emit one short "
+    "reply stating the outcome. Keep replies short.\n"
+    "Never invent file contents or command text. If a referent like 'that "
+    "file' cannot be resolved from the current query or prior context, reply "
+    "by asking which file it means and propose nothing.";
 
 typedef struct {
     char  kind[16];      /* reply | propose | state | done */
@@ -118,7 +132,6 @@ parse_protocol(const char *raw, action_t **out)
 	char *line = ash_strndup(p, len);
 	char *det = ash_strdup(line);
 	size_t l;
-	/* Normalise a trailing CR only for detection; keep line raw. */
 	if (len && line[len - 1] == '\r')
 	    line[len - 1] = '\0';
 	trim(det);
@@ -202,8 +215,6 @@ add_bool(char **buf, size_t *len, size_t *cap, const char *key, int v)
 static void
 build_prior(char **buf, size_t *len, size_t *cap)
 {
-    /* Read the sink file (bounded) and summarise recent plain commands and
-     * prior one-line query/reply pairs, never exec events. */
     const char *path = ash_transcript_sink_path();
     FILE *f = path ? fopen(path, "r") : NULL;
     char **arr = NULL;
@@ -286,6 +297,170 @@ build_prompt(const char *query)
     return buf;
 }
 
+/* --------------------------- query / reply helpers ------------------- */
+static char *
+lower_copy(const char *s)
+{
+    char *o = ash_strdup(s ? s : "");
+    size_t i;
+    if (!o)
+	return NULL;
+    for (i = 0; o[i]; i++)
+	if (o[i] >= 'A' && o[i] <= 'Z')
+	    o[i] = (char) (o[i] - 'A' + 'a');
+    return o;
+}
+
+/* True when the query asks for writes / state changes. */
+static int
+query_wants_writes(const char *query)
+{
+    static const char *kw[] = {
+	"add ", "write", "create", "fix", "edit", "append", "remove",
+	"delete", "change", "update", "modify", "rename", "replace",
+	"install", "insert", "generate", "patch", "set ", "make ",
+	"move ", "copy ", "using one command", "then add", "put ", NULL
+    };
+    char *low = lower_copy(query);
+    int i, r = 0;
+    if (!low)
+	return 0;
+    for (i = 0; kw[i]; i++) {
+	if (strstr(low, kw[i])) {
+	    r = 1;
+	    break;
+	}
+    }
+    free(low);
+    return r;
+}
+
+/* Interim narration is not a result. Drop it. */
+static int
+is_interim_reply(const char *text)
+{
+    static const char *pfx[] = {
+	"i will ", "i'll ", "i need ", "i am going to", "i'm going to",
+	"let me ", "checking", "now i ", "first i ", "next i ",
+	"let's ", "now let", "i will now", "i'll now", "first,", "next,",
+	"i'm checking", "i am checking", "looking at", "let me check",
+	"i will report", "i'll report", "i'll list", "i will list",
+	"i will check", "i'll check", NULL
+    };
+    char *low = lower_copy(text ? text : "");
+    int i, r = 0;
+    if (!low)
+	return 0;
+    for (i = 0; pfx[i]; i++) {
+	if (strncmp(low, pfx[i], strlen(pfx[i])) == 0) {
+	    r = 1;
+	    break;
+	}
+    }
+    free(low);
+    return r;
+}
+
+/* Compose a short grounded answer from the freshest successful command
+ * output. No invented values: only lines that came back from a command. */
+static char *
+ground_answer(const char *query, const char *output)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    const char *p = output ? output : "";
+    int nlines = 0;
+    char *low = lower_copy(query);
+    int listing, counting;
+
+    if (!p[0]) {
+	free(low);
+	return NULL;
+    }
+    listing = low && (strstr(low, "what files") || strstr(low, "list") ||
+		      strstr(low, "director") || strstr(low, "files in"));
+    counting = low && (strstr(low, "count") || strstr(low, "how many"));
+    free(low);
+
+    while (*p && nlines < 12) {
+	const char *e = strchr(p, '\n');
+	size_t n = e ? (size_t) (e - p) : strlen(p);
+	size_t a = 0, b = n;
+	while (a < b && (p[a] == ' ' || p[a] == '\t' || p[a] == '\r'))
+	    a++;
+	while (b > a && (p[b - 1] == ' ' || p[b - 1] == '\t' ||
+			 p[b - 1] == '\r'))
+	    b--;
+	if (b > a) {
+	    if (nlines)
+		ash_buf_add(&buf, &len, &cap, ", ");
+	    ash_buf_add(&buf, &len, &cap, "%.*s", (int) (b - a), p + a);
+	    nlines++;
+	}
+	p = e ? e + 1 : p + n;
+	if (!e)
+	    break;
+    }
+    if (!nlines) {
+	free(buf);
+	return NULL;
+    }
+    {
+	char *out = NULL;
+	size_t ol = 0, oc = 0;
+	if (listing)
+	    ash_buf_add(&out, &ol, &oc, "The directory contains %s.", buf);
+	else if (counting)
+	    ash_buf_add(&out, &ol, &oc, "The count is %s.", buf);
+	else
+	    ash_buf_add(&out, &ol, &oc, "%s.", buf);
+	free(buf);
+	return out;
+    }
+}
+
+/* Per-turn prompt: the bounded base plus a steering nudge and the freshest
+ * output, so state-changing tasks are driven to their writes. */
+static char *
+build_turn_prompt(const char *base, int wants_writes, int writes_executed,
+		  int exec_total, const char *last_output)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    ash_buf_add(&buf, &len, &cap, "%s", base ? base : "");
+    if (last_output && *last_output)
+	ash_buf_add(&buf, &len, &cap,
+		    "\nLATEST COMMAND OUTPUT (fresh, ground the final answer "
+		    "in it):\n%s\n", last_output);
+    if (wants_writes && writes_executed == 0 && exec_total == 0) {
+	ash_buf_add(&buf, &len, &cap,
+		    "NUDGE: This is a state-changing task. Verify live state "
+		    "ONCE and propose ALL the write commands AND the reporting "
+		    "read together in ONE response, then a short grounded "
+		    "answer and done. Batch the work; do not narrate.\n");
+    } else if (wants_writes && writes_executed == 0) {
+	ash_buf_add(&buf, &len, &cap,
+		    "NUDGE: You have verified the file but have NOT written "
+		    "anything yet. In THIS response emit ALL the write "
+		    "commands and the reporting read together, then a short "
+		    "grounded answer and done. Do not re-read, do not narrate. "
+		    "A repeated command is dropped and is NOT completion; "
+		    "continue with the pending writes.\n");
+    } else if (wants_writes && writes_executed >= 1 &&
+	       last_output && *last_output) {
+	ash_buf_add(&buf, &len, &cap,
+		    "NUDGE: All requested writes have run. Emit ONE short "
+		    "grounded answer using the latest output, then done. "
+		    "Do not propose more commands.\n");
+    } else if (!wants_writes) {
+	ash_buf_add(&buf, &len, &cap,
+		    "NUDGE: This is a read-only question. Use ONE command, "
+		    "then a short grounded answer and done. No interim lines, "
+		    "no second listing.\n");
+    }
+    return buf ? buf : ash_strdup("");
+}
+
 /* --------------------------- duplicate / attempt sets ---------------- */
 typedef struct {
     char **items;
@@ -338,10 +513,12 @@ ash_agent_turn(const char *query, const char *decision_json,
     int *attempt_counts = NULL;
     ash_disp_event_t disp[MAX_DISP];
     int n_disp = 0;
-    char last_reply[ASH_MAX_OUTPUT];
-    int have_reply = 0;
     int proposals = 0, n_executed = 0, n_denied = 0, n_duplicates = 0;
-    char *prompt;
+    int wants_writes, writes_executed = 0, exec_total = 0;
+    char last_output[ASH_MAX_OUTPUT], last_command[ASH_MAX_TEXT];
+    char final_reply[ASH_MAX_OUTPUT];
+    int have_final_reply = 0;
+    char *base_prompt, *turn_prompt;
     int have_exec = 0;
     char first_exec_cmd[ASH_MAX_TEXT], first_exec_out[ASH_MAX_OUTPUT];
     int first_exec_code = 0;
@@ -350,7 +527,8 @@ ash_agent_turn(const char *query, const char *decision_json,
 
     memset(result, 0, sizeof(*result));
     memset(disp, 0, sizeof(disp));
-    last_reply[0] = '\0';
+    last_output[0] = '\0'; last_command[0] = '\0';
+    final_reply[0] = '\0';
     first_exec_cmd[0] = '\0'; first_exec_out[0] = '\0';
     deny_reason[0] = '\0';
 
@@ -368,6 +546,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	trigger = ASH_TRG_SIGIL;
     }
     free(dec_label);
+    wants_writes = query_wants_writes(query);
 
     ash_transcript_init();
 
@@ -403,7 +582,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 
     /* Build the bounded prompt BEFORE writing the current marker, so the
      * prior-session window excludes this query. */
-    prompt = build_prompt(query);
+    base_prompt = build_prompt(query);
     attempt_counts = (int *) calloc(MAX_ACTIONS, sizeof(int));
 
     /* ---- agent_query marker (opens this query's transcript window). ---- */
@@ -425,13 +604,14 @@ ash_agent_turn(const char *query, const char *decision_json,
 	char *raw;
 	action_t *actions = NULL;
 	int na, a;
-	int turn_start = n_disp;
-	int turn_exec = 0, turn_dup_only = 1, turn_had_proposals = 0;
-	char turn_read_value[ASH_MAX_OUTPUT];
+	int turn_exec = 0, turn_had_proposals = 0, turn_had_duplicates = 0;
 
 	perr[0] = '\0';
-	turn_read_value[0] = '\0';
-	raw = ash_provider_call(&cfg, SYSTEM_PROMPT, prompt, perr, sizeof(perr));
+	turn_prompt = build_turn_prompt(base_prompt, wants_writes,
+					writes_executed, exec_total, last_output);
+	raw = ash_provider_call(&cfg, SYSTEM_PROMPT, turn_prompt,
+				perr, sizeof(perr));
+	free(turn_prompt);
 	if (!raw) {
 	    if (n_disp < MAX_DISP) {
 		ash_disp_event_t *d = &disp[n_disp++];
@@ -445,32 +625,35 @@ ash_agent_turn(const char *query, const char *decision_json,
 	na = parse_protocol(raw, &actions);
 	free(raw);
 
-	/* Count attempts per exact command; suppress already-run commands. */
 	for (a = 0; a < na; a++) {
 	    action_t *act = &actions[a];
 	    ash_decision_t dec;
-	    int idx, attempt, duplicate = 0, executed_now = 0;
+	    int idx, attempt, duplicate = 0;
 	    char out[ASH_MAX_OUTPUT];
 	    int code = 0;
 
 	    if (!strcmp(act->kind, "reply")) {
 		char *clean = ash_clean_and_redact(act->text ? act->text : "");
 		char *plain = ash_plain_text(clean ? clean : "");
-		char *key = ash_reply_key(plain ? plain : "");
-		if (key && sl_find(&seen_replies, key) < 0) {
-		    sl_add(&seen_replies, key);
-		    snprintf(last_reply, sizeof(last_reply), "%s",
-			     plain ? plain : "");
-		    have_reply = 1;
-		    {
-			char *fields = NULL;
-			size_t fl = 0, fc = 0;
-			add_str(&fields, &fl, &fc, "text", plain, 1);
-			ash_transcript_agent("agent_reply", fields);
-			free(fields);
+		/* Interim narration is dropped: never a result. */
+		if (!is_interim_reply(plain ? plain : "")) {
+		    char *key = ash_reply_key(plain ? plain : "");
+		    if (key && sl_find(&seen_replies, key) < 0) {
+			sl_add(&seen_replies, key);
+			snprintf(final_reply, sizeof(final_reply), "%s",
+				 plain ? plain : "");
+			have_final_reply = 1;
+			{
+			    char *fields = NULL;
+			    size_t fl = 0, fc = 0;
+			    add_str(&fields, &fl, &fc, "text", plain, 1);
+			    ash_transcript_agent("agent_reply", fields);
+			    free(fields);
+			}
 		    }
+		    free(key);
 		}
-		free(clean); free(plain); free(key);
+		free(clean); free(plain);
 		continue;
 	    }
 	    if (!strcmp(act->kind, "done")) {
@@ -495,6 +678,22 @@ ash_agent_turn(const char *query, const char *decision_json,
 
 	    turn_had_proposals = 1;
 	    proposals++;
+
+	    /* Read-only query: ONE command only. Suppress extra proposals
+	     * (they are neither executed nor treated as a stop). */
+	    if (!wants_writes && exec_total >= 1) {
+		char *fields = NULL;
+		size_t fl = 0, fc = 0;
+		add_str(&fields, &fl, &fc, "action", "propose", 0);
+		ash_buf_add(&fields, &fl, &fc, ",");
+		add_bool(&fields, &fl, &fc, "suppressed", 1);
+		ash_buf_add(&fields, &fl, &fc, ",");
+		add_bool(&fields, &fl, &fc, "acted", 0);
+		ash_transcript_agent("agent_action", fields);
+		free(fields);
+		continue;
+	    }
+
 	    idx = sl_find(&attempts, act->text);
 	    if (idx < 0) {
 		sl_add(&attempts, act->text);
@@ -505,14 +704,15 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    }
 	    attempt = attempt_counts[idx];
 
-	    /* Duplicate: exact command already executed this invocation.
-	     * No hidden retry, no wasted re-read. */
 	    if (sl_find(&executed, act->text) >= 0)
 		duplicate = 1;
 
 	    ash_policy_decide(act->text, level, trigger, attempt, &dec);
 
 	    if (duplicate) {
+		/* A repeat is NOT completion. Suppress it, audit it, and
+		 * CONTINUE the turn budget to the pending writes. */
+		turn_had_duplicates = 1;
 		n_duplicates++;
 		{
 		    char *fields = NULL;
@@ -535,11 +735,12 @@ ash_agent_turn(const char *query, const char *decision_json,
 		/* Execute the EXACT proposed bytes, byte-for-byte. */
 		code = ash_run_command(act->text, out, sizeof(out),
 				       cfg.timeout > 0 ? cfg.timeout : 20);
-		executed_now = 1;
 		n_executed++;
+		exec_total++;
+		if (dec.risk >= ASH_RISK_STATE)
+		    writes_executed++;
 		sl_add(&executed, act->text);
 		turn_exec++;
-		turn_dup_only = 0;
 		{
 		    char *red = ash_clean_and_redact(out);
 		    char *fields = NULL;
@@ -580,9 +781,11 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    snprintf(first_exec_out, sizeof(first_exec_out), "%s", out);
 		    first_exec_code = code;
 		}
-		if (code == 0 && out[0] && !turn_read_value[0])
-		    snprintf(turn_read_value, sizeof(turn_read_value),
-			     "%s", out);
+		if (code == 0 && out[0]) {
+		    snprintf(last_output, sizeof(last_output), "%s", out);
+		    snprintf(last_command, sizeof(last_command), "%s",
+			     act->text);
+		}
 	    } else {
 		n_denied++;
 		{
@@ -605,40 +808,45 @@ ash_agent_turn(const char *query, const char *decision_json,
 		}
 		if (!have_deny) {
 		    have_deny = 1;
-		    snprintf(deny_reason, sizeof(deny_reason), "%s", dec.reason);
+		    snprintf(deny_reason, sizeof(deny_reason), "%s",
+			     dec.reason);
 		}
-		(void) code; (void) executed_now;
+		(void) code;
 	    }
 	}
 	free_actions(actions, na);
 	completed = turn;
 
-	/* Grounded stop (bug-2): a turn that only re-proposed already-run
-	 * commands adds nothing. Drop its wasted display and stop. */
-	if (cfg.turns > 1 && turn_had_proposals && turn_dup_only &&
-	    !done_flag) {
-	    n_disp = turn_start;
-	    if (turn_read_value[0]) {
-		if (n_disp < MAX_DISP) {
-		    ash_disp_event_t *d = &disp[n_disp++];
-		    snprintf(d->kind, sizeof(d->kind), "reply");
-		    snprintf(d->reply, sizeof(d->reply), "%s",
-			     turn_read_value);
-		}
-	    }
+	if (done_flag)
+	    break;
+
+	/* Grounded stop: ONLY a read-only query already answered by fresh
+	 * output, and ONLY when this turn actually executed a command. A
+	 * duplicate-only turn (turn_exec == 0 or turn_had_duplicates) must
+	 * never stop here, and a state-changing query never grounded-stops:
+	 * it continues to its writes and stops on done or the bound. */
+	if (!wants_writes && turn_exec > 0 && !turn_had_duplicates &&
+	    last_output[0]) {
 	    reason = "grounded";
 	    break;
 	}
-	(void) turn_exec;
     }
     free(attempt_counts);
-    free(prompt);
+    free(base_prompt);
 
-    /* ---- Compose the one canonical display block. ---- */
-    if (have_reply && n_disp < MAX_DISP) {
-	ash_disp_event_t *d = &disp[n_disp++];
-	snprintf(d->kind, sizeof(d->kind), "reply");
-	snprintf(d->reply, sizeof(d->reply), "%s", last_reply);
+    /* ---- Final reply: short grounded sentence, never interim. ---- */
+    {
+	char *answer = NULL;
+	if (have_final_reply && !is_interim_reply(final_reply))
+	    answer = ash_strdup(final_reply);
+	if (!answer)
+	    answer = ground_answer(query, last_output);
+	if (answer && *answer && n_disp < MAX_DISP) {
+	    ash_disp_event_t *d = &disp[n_disp++];
+	    snprintf(d->kind, sizeof(d->kind), "reply");
+	    snprintf(d->reply, sizeof(d->reply), "%s", answer);
+	}
+	free(answer);
     }
     reply_block = ash_display_compose(disp, n_disp, cfg.debug,
 				      completed, reason, cfg.turns,

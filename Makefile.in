@@ -119,6 +119,19 @@ install.html uninstall.html:
 check test:
 	cd Test ; $(MAKE) check
 
+# Pure-C ash unit harness. Compiles the ash_*.c modules (not ash_native.c,
+# which is zsh-only) with a stub HTTP transport. No network, no Python.
+ash-unit-test:
+	$(CC) $(CFLAGS) -I$(sdir)/Src -o /tmp/opencode/ash_unit_test \
+	  $(sdir)/tools/ash_unit_test.c \
+	  $(sdir)/Src/ash_util.c $(sdir)/Src/ash_redact.c \
+	  $(sdir)/Src/ash_json.c $(sdir)/Src/ash_config.c \
+	  $(sdir)/Src/ash_provider.c $(sdir)/Src/ash_policy.c \
+	  $(sdir)/Src/ash_transcript.c $(sdir)/Src/ash_display.c \
+	  $(sdir)/Src/ash_router.c $(sdir)/Src/ash_agent.c \
+	  -lcurl -lsqlite3 -lm
+	/tmp/opencode/ash_unit_test
+
 # ========== DEPENDENCIES FOR CLEANUP ==========
 
 @CLEAN_MK@

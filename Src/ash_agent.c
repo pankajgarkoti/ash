@@ -30,6 +30,10 @@
 #define MAX_ACTIONS 128
 #define MAX_DISP    128
 #define MAX_PROMPT  (ASH_PROMPT_MAX_CHARS + 4096)
+/* A failed provider call is retried on the SAME message vector. Nothing is
+ * appended on failure, so the request keeps the byte-stable prefix and ends
+ * on the last tool/user element that actually ran, never an assistant reply. */
+#define ASH_PROVIDER_RETRIES 2
 
 /* The system message: ash's identity, protocol and grounding rules. */
 static const char *SYSTEM_PROMPT =
@@ -88,17 +92,36 @@ mv_add(msgvec *v, const char *role, char *owned_content)
 	v->cap = v->cap ? v->cap * 2 : 8;
 	v->items = (ash_msg_t *) realloc(v->items, (size_t) v->cap * sizeof(ash_msg_t));
     }
+    ash_msg_init(&v->items[v->n]);
     snprintf(v->items[v->n].role, sizeof(v->items[v->n].role), "%s", role);
     v->items[v->n].content = owned_content;
     v->n++;
+}
+
+/* Like mv_add, plus media parts copied out of a reconstructed sink element. */
+static void
+mv_add_ex(msgvec *v, const char *role, char *owned_content,
+	  const ash_media_t *media, int n_media)
+{
+    int i;
+    mv_add(v, role, owned_content);
+    for (i = 0; i < n_media && i < ASH_MSG_MAX_MEDIA; i++) {
+	ash_media_t *dst = &v->items[v->n - 1].media[i];
+	snprintf(dst->mime, sizeof(dst->mime), "%s", media[i].mime);
+	snprintf(dst->name, sizeof(dst->name), "%s", media[i].name);
+	dst->data = ash_strdup(media[i].data ? media[i].data : "");
+	v->items[v->n - 1].n_media++;
+    }
 }
 
 static void
 mv_free(msgvec *v)
 {
     int i;
-    for (i = 0; i < v->n; i++)
+    for (i = 0; i < v->n; i++) {
 	free(v->items[i].content);
+	ash_msg_media_free(&v->items[i]);
+    }
     free(v->items);
     v->items = NULL;
     v->n = v->cap = 0;
@@ -316,6 +339,82 @@ tool_element(const char *command, const char *exit_code, const char *output)
     return capped;
 }
 
+/* Owner-typed shell commands enter context as a USER element with opencode's
+ * Command:/Output: framing. The exact output text stored by the transcript
+ * work is preserved verbatim; only the framing changes here. */
+static char *
+owner_command_element(const char *command, const char *output)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    ash_buf_add(&buf, &len, &cap,
+		"The following shell command was executed by the user:\n\n"
+		"Command:\n%s\n\nOutput:\n%s",
+		command ? command : "", output && *output ? output : "");
+    return bounded_output(buf, command ? command : "");
+}
+
+/* Reconstruct one attachment sink record as a media-bearing user element.
+ * Only allowlisted image MIME types become media parts; text and directory
+ * records stay as their stored text so the base64 never grows without bound. */
+static ash_msg_t
+attachment_element(const char *line)
+{
+    ash_msg_t m;
+    char *kind, *mime, *name, *data;
+    ash_msg_init(&m);
+    kind = ash_json_get(line, "attachment_kind");
+    mime = ash_json_get(line, "mime");
+    name = ash_json_get(line, "name");
+    data = ash_json_get(line, "data");
+    if (!mime || !*mime) {
+	free(kind); free(mime); free(name); free(data);
+	m.content = ash_strdup("");
+	return m;
+    }
+    {
+	int image = (!strcmp(mime, "image/png") ||
+		     !strcmp(mime, "image/jpeg") ||
+		     !strcmp(mime, "image/gif") ||
+		     !strcmp(mime, "image/webp"));
+	size_t n = (name && *name ? strlen(name) : 0) + 64;
+	char *text = (char *) malloc(n);
+	if (text) {
+	    if (kind && !strcmp(kind, "directory"))
+		snprintf(text, n, "Attached directory: %s",
+			 name ? name : "directory");
+	    else if (image)
+		snprintf(text, n, "Attached file: %s", name ? name : "image");
+	    else
+		snprintf(text, n, "Attached file: %s", name ? name : "file");
+	    m.content = text;
+	} else {
+	    m.content = ash_strdup("");
+	}
+	if (image && data && *data && m.n_media < ASH_MSG_MAX_MEDIA) {
+	    snprintf(m.media[0].mime, sizeof(m.media[0].mime), "%s", mime);
+	    snprintf(m.media[0].name, sizeof(m.media[0].name), "%s",
+		     name ? name : "image");
+	    m.media[0].data = ash_strdup(data);
+	    m.n_media = 1;
+	}
+    }
+    free(kind); free(mime); free(name); free(data);
+    return m;
+}
+
+/* Size that a prior element contributes to the bounded context window.
+ * Base64 counts in full: an image must not sneak past the char cap. */
+static size_t
+element_size(const ash_msg_t *m)
+{
+    size_t n = strlen(m->content ? m->content : "");
+    int i;
+    for (i = 0; i < m->n_media; i++)
+	n += strlen(m->media[i].data ? m->media[i].data : "");
+    return n;
+}
+
 /* Build the initial ordered `messages` array for a query.
  *
  * Element 0 is the system message (protocol rules ONCE).  Element 1 is a
@@ -328,7 +427,7 @@ tool_element(const char *command, const char *exit_code, const char *output)
  * query input.  Everything is built once and never rewritten, so the
  * serialized prefix is byte-identical across turns and caching can hit. */
 static msgvec
-build_initial_messages(const char *query)
+build_initial_messages(const char *query, const ash_attach_list_t *atts)
 {
     msgvec v = { 0, 0, 0 };
     msgvec prior = { 0, 0, 0 };
@@ -337,8 +436,8 @@ build_initial_messages(const char *query)
     const char *path = ash_transcript_sink_path();
     FILE *f = path ? fopen(path, "r") : NULL;
     char *line, *pending_cmd = NULL;
-    size_t gl = 0, gc = 0, total = 0;
-    int i, start;
+    size_t gl = 0, gc = 0;
+    int i;
 
     if (getcwd(cwd, sizeof(cwd)) == NULL)
 	snprintf(cwd, sizeof(cwd), ".");
@@ -368,12 +467,17 @@ build_initial_messages(const char *query)
 	    } else if (!strcmp(kind, "command_end")) {
 		text = ash_json_get(line, "text");
 		out = ash_json_get(line, "output");
-		ec = ash_json_get(line, "exit_code");
 		cmd = (text && *text) ? text
 		    : (pending_cmd ? pending_cmd : "");
-		mv_add(&prior, "tool", tool_element(cmd, ec, out));
+		/* Owner-typed command: USER element with Command:/Output:. */
+		mv_add(&prior, "user", owner_command_element(cmd, out));
 		free(pending_cmd); pending_cmd = NULL;
 		cmd = NULL;
+	    } else if (!strcmp(kind, "attachment")) {
+		ash_msg_t a = attachment_element(line);
+		mv_add_ex(&prior, "user", a.content, a.media, a.n_media);
+		a.content = NULL;
+		ash_msg_media_free(&a);
 	    } else if (!strcmp(kind, "agent_query")) {
 		text = ash_json_get(line, "text");
 		mv_add(&prior, "user", ash_strdup(text ? text : ""));
@@ -399,26 +503,65 @@ build_initial_messages(const char *query)
     }
     free(pending_cmd);
 
-    /* Hard bounds: keep the most recent ASH_PRIOR_MAX_ELEMENTS elements and
-     * at most ASH_PRIOR_MAX_CHARS of content, dropping the OLDEST first. */
-    start = 0;
-    if (prior.n > ASH_PRIOR_MAX_ELEMENTS)
-	start = prior.n - ASH_PRIOR_MAX_ELEMENTS;
-    for (i = start; i < prior.n; i++)
-	total += strlen(prior.items[i].content ? prior.items[i].content : "");
-    while (start < prior.n && total > ASH_PRIOR_MAX_CHARS) {
-	total -= strlen(prior.items[start].content
-			? prior.items[start].content : "");
-	start++;
+    /* Hard bounds: at most 48 prior elements and 131072 chars of content,
+     * base64 included. Walk newest first and prefer text elements; when the
+     * budget is tight the image elements are the first to be dropped. The
+     * chosen elements are put back in chronological order. */
+    {
+	int chosen[ASH_PRIOR_MAX_ELEMENTS];
+	int nc = 0;
+	size_t total = 0;
+	for (i = prior.n - 1; i >= 0 && nc < ASH_PRIOR_MAX_ELEMENTS; i--) {
+	    size_t sz;
+	    if (prior.items[i].n_media > 0)
+		continue;
+	    sz = element_size(&prior.items[i]);
+	    if (total + sz > ASH_PRIOR_MAX_CHARS)
+		continue;
+	    chosen[nc++] = i;
+	    total += sz;
+	}
+	for (i = prior.n - 1; i >= 0 && nc < ASH_PRIOR_MAX_ELEMENTS; i--) {
+	    size_t sz;
+	    if (prior.items[i].n_media == 0)
+		continue;
+	    sz = element_size(&prior.items[i]);
+	    if (total + sz > ASH_PRIOR_MAX_CHARS)
+		continue;
+	    chosen[nc++] = i;
+	    total += sz;
+	}
+	for (i = 1; i < nc; i++) {
+	    int key = chosen[i], j = i - 1;
+	    while (j >= 0 && chosen[j] > key) {
+		chosen[j + 1] = chosen[j];
+		j--;
+	    }
+	    chosen[j + 1] = key;
+	}
+	for (i = 0; i < nc; i++) {
+	    ash_msg_t *src = &prior.items[chosen[i]];
+	    mv_add_ex(&v, src->role, src->content, src->media, src->n_media);
+	    src->content = NULL;
+	    ash_msg_media_free(src);
+	}
+	for (i = 0; i < prior.n; i++) {
+	    free(prior.items[i].content);
+	    ash_msg_media_free(&prior.items[i]);
+	}
+	free(prior.items);
     }
-    for (i = start; i < prior.n; i++)
-	mv_add(&v, prior.items[i].role, prior.items[i].content);
-    for (i = 0; i < start; i++)
-	free(prior.items[i].content);
-    free(prior.items);
 
     /* The current query is the newest input, so it is the LAST element. */
     mv_add(&v, "user", qr ? qr : ash_strdup(""));
+    /* Attachments travel with the current query, never with a prior turn. */
+    if (atts) {
+	for (i = 0; i < atts->n; i++) {
+	    if (ash_msg_add_attachment(&v.items[v.n - 1],
+					&atts->items[i]) == 0)
+		ash_transcript_attachment(&atts->items[i]);
+	}
+    }
     return v;
 }
 
@@ -543,6 +686,8 @@ ash_agent_turn(const char *query, const char *decision_json,
 	       ash_turn_result_t *result)
 {
     ash_config_t cfg;
+    ash_attach_list_t atts;
+    char attach_err[512];
     int trigger, turn, done_flag = 0, completed = 0;
     const char *reason = "max-turns";
     char *dec_label = NULL;
@@ -574,6 +719,13 @@ ash_agent_turn(const char *query, const char *decision_json,
 	result->rc = 1;
 	return 1;
     }
+    ash_attach_list_init(&atts);
+    if (ash_attach_list_load(&atts, attach_err, sizeof(attach_err)) != 0) {
+	snprintf(result->reply, sizeof(result->reply), "%s", attach_err);
+	ash_attach_list_free(&atts);
+	result->rc = 1;
+	return 1;
+    }
     if (decision_json && *decision_json) {
 	dec_label = ash_json_get(decision_json, "label");
 	trigger = ASH_TRG_NL;
@@ -592,7 +744,7 @@ ash_agent_turn(const char *query, const char *decision_json,
      * request) is byte-stable for the whole invocation; each turn only
      * appends new assistant / tool elements, so provider input caching
      * can hit. */
-    mv = build_initial_messages(query);
+    mv = build_initial_messages(query, &atts);
 
     /* ---- agent_query marker (opens this query's transcript window). ---- */
     {
@@ -613,7 +765,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     for (turn = 1; !done_flag &&
 	 (cfg.turns == 0 || turn <= cfg.turns); turn++) {
 	char perr[512];
-	char *raw;
+	char *raw = NULL;
 	action_t *actions = NULL;
 	int na, a;
 	int turn_exec = 0;
@@ -622,8 +774,15 @@ ash_agent_turn(const char *query, const char *decision_json,
 	int disp_start = n_disp;
 
 	perr[0] = '\0';
-	raw = ash_provider_call_messages(&cfg, mv.items, mv.n,
-					perr, sizeof(perr));
+	{
+	    int attempt;
+	    for (attempt = 0; attempt <= ASH_PROVIDER_RETRIES && !raw;
+		 attempt++) {
+		perr[0] = '\0';
+		raw = ash_provider_call_messages(&cfg, mv.items, mv.n,
+						perr, sizeof(perr));
+	    }
+	}
 	if (!raw) {
 	    if (n_disp < MAX_DISP) {
 		ash_disp_event_t *d = &disp[n_disp++];
@@ -840,6 +999,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     }
 
     sl_free(&executed); sl_free(&seen_replies);
+    ash_attach_list_free(&atts);
     result->rc = 0;
     return 0;
 }

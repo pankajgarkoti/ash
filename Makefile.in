@@ -127,7 +127,8 @@ ash-unit-test:
 	  $(sdir)/Src/ash_util.c $(sdir)/Src/ash_redact.c \
 	  $(sdir)/Src/ash_json.c $(sdir)/Src/ash_config.c \
 	  $(sdir)/Src/ash_provider.c $(sdir)/Src/ash_policy.c \
-	  $(sdir)/Src/ash_transcript.c $(sdir)/Src/ash_display.c \
+	  $(sdir)/Src/ash_attach.c $(sdir)/Src/ash_transcript.c \
+	  $(sdir)/Src/ash_display.c \
 	  $(sdir)/Src/ash_router.c $(sdir)/Src/ash_agent.c \
 	  -lcurl -lsqlite3 -lm
 	/tmp/opencode/ash_unit_test

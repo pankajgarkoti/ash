@@ -230,6 +230,14 @@ class DirectProviderTest(unittest.TestCase):
         self.assertIn("reply by asking which file it means", prompt)
         self.assertIn("never a substitute", prompt)
 
+    def test_system_prompt_final_reply_is_a_sentence_not_raw_output(self):
+        prompt = ash_provider.SYSTEM_PROMPT
+        self.assertIn("one short plain sentence stating the result", prompt)
+        self.assertIn("scratch/note.txt now has 3 lines", prompt)
+        self.assertIn("Never echo raw command output as the whole final reply",
+                      prompt)
+        self.assertNotIn("reply with that exact output value", prompt)
+
     def test_data_only_prompt_has_no_identity_instructions(self):
         self.tmp2 = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp2.cleanup)

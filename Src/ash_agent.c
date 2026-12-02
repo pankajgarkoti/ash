@@ -76,8 +76,8 @@ static const char *SYSTEM_PROMPT =
     "may span several lines; its indentation and newlines are preserved "
     "exactly.\n"
     "Ground every answer in command output. Quote exact values. Never guess "
-    "or invent a number, filename or file contents. If a referent cannot be "
-    "resolved, ask which one.\n"
+    "or invent a number, filename or file contents. If a referent is "
+    "ambiguous or cannot be resolved, ask before editing or running anything.\n"
     "Work until the requested outcome is achieved. There is no fixed turn "
     "ceiling. Emit done only when every requested step has actually run and "
     "been verified, never after an exploratory read while work is pending. "
@@ -245,19 +245,27 @@ contains_ci(const char *hay, const char *needle)
 
 /* A structural delimiter line ends an open action. Prose, closing markup and
  * harness token notices are never continuation bytes of a command. */
+/* Any closing tag, including harness ids with a colon and suffix, ends an
+ * open action. Do not enumerate names. */
+static int
+has_closing_tag(const char *s)
+{
+    const char *p = s;
+    while ((p = strchr(p, '<')) != NULL) {
+	if (p[1] == '/' && strchr(p + 2, '>') != NULL)
+	    return 1;
+	p++;
+    }
+    return 0;
+}
+
 static int
 structural_stop(const char *det)
 {
-    static const char *closing[] = {
-	"</parameter>", "</manager>", "</think>", "</analysis>",
-	"</antArtifact>", NULL
-    };
-    int i;
     if (!strncmp(det, "```", 3))
 	return 1;
-    for (i = 0; closing[i]; i++)
-	if (contains_ci(det, closing[i]))
-	    return 1;
+    if (has_closing_tag(det))
+	return 1;
     if (contains_ci(det, "weighted tokens left"))
 	return 1;
     return 0;

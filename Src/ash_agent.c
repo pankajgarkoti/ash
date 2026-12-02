@@ -21,10 +21,18 @@
  */
 #include "ash_port.h"
 
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #define MAX_ACTIONS 128
@@ -69,6 +77,10 @@ static const char *SYSTEM_PROMPT =
     "Batch commands you are ready to run. Never repeat a command already "
     "executed. State the result, not the plan. No interim narration. Keep "
     "replies short.\n"
+    "A long command returns a shell id and an output file, then a completion "
+    "notification arrives automatically on a later turn.\n"
+    "Do not emit done while a background job is pending; wait for its "
+    "notification first.\n"
     "Use commas, semicolons, colons or plain sentences. Never use em dashes "
     "or en dashes.";
 
@@ -172,6 +184,26 @@ bounded_output(const char *raw, const char *cmd)
 	return out;
     }
     return red;
+}
+
+/* Same cap and marker as bounded_output for text ash generated itself. The
+ * background notice is trusted: its output-file path must reach the model
+ * unchanged, while its size is still bounded exactly like command output. */
+static char *
+bounded_text(const char *raw, const char *cmd)
+{
+    size_t cap = live_command(cmd) ? ASH_LIVE_OUTPUT_MAX : ASH_SINK_OUTPUT_MAX;
+    char *out;
+    size_t n = strlen(raw ? raw : "");
+    if (n <= cap)
+	return ash_strdup(raw ? raw : "");
+    out = (char *) malloc(cap + 80);
+    if (!out)
+	return ash_strdup("");
+    memcpy(out, raw, cap);
+    snprintf(out + cap, 80, "\n[ash: output capped at %zu bytes%s]", cap,
+	     live_command(cmd) ? ", live command" : "");
+    return out;
 }
 
 static void
@@ -285,6 +317,410 @@ static void
 add_bool(char **buf, size_t *len, size_t *cap, const char *key, int v)
 {
     ash_buf_add(buf, len, cap, "\"%s\":%s", key, v ? "true" : "false");
+}
+
+/* ------------------- managed background jobs ---------------------------
+ * A propose still running after ASH_BG_AFTER seconds is MOVED to a background
+ * job. The command bytes are unchanged and the child is never killed. stdout
+ * and stderr go through a small relay child that writes at most
+ * ASH_BG_FILE_CAP bytes to a stable output file and records the exit code in
+ * a sibling status file. Completion is reaped with waitpid(WNOHANG); the
+ * status file is the fallback if the shell's own reaper got there first. */
+#define ASH_BG_JOB_MAX  16
+#define ASH_BG_FILE_CAP ASH_CMD_OUTPUT_CAP
+#define ASH_BG_DRAIN_MS 600000
+#define ASH_BG_SLICE_MS 50
+
+typedef struct {
+    int       in_use;
+    pid_t     pid;
+    char      shell_id[64];
+    char      command[ASH_MAX_TEXT];
+    char      output_file[1024];
+    char      status_file[1040];
+    time_t    started;
+    int       done;
+    int       exit_code;
+} bg_job_t;
+
+static bg_job_t bg_jobs[ASH_BG_JOB_MAX];
+static int      bg_counter;
+
+static void
+bg_ensure_dir(const char *path)
+{
+    char tmp[1200];
+    char *p;
+    if (!path || !*path)
+	return;
+    snprintf(tmp, sizeof(tmp), "%s", path);
+    for (p = tmp + 1; *p; p++) {
+	if (*p == '/') {
+	    char save = *p;
+	    *p = '\0';
+	    mkdir(tmp, 0700);
+	    *p = save;
+	}
+    }
+    mkdir(tmp, 0700);
+}
+
+/* Stable per-session paths. ASH_SESSIONS_DIR is resolved at call time, like
+ * the transcript directories; the fallback is a bounded temp directory. */
+static void
+bg_paths(char *path, size_t pcap, char *status, size_t scap)
+{
+    char *dir = ash_env("ASH_SESSIONS_DIR");
+    const char *sess = ash_transcript_session();
+    char base[1024];
+    if (!dir || !*dir) {
+	free(dir);
+	dir = ash_strdup("/tmp/opencode/ash-bg");
+    }
+    snprintf(base, sizeof(base), "%.700s/%.200s", dir, sess ? sess : "ash");
+    bg_ensure_dir(base);
+    snprintf(path, pcap, "%.900s/bg_%d_%d.out", base, (int) getpid(),
+	     ++bg_counter);
+    snprintf(status, scap, "%s.status", path);
+    free(dir);
+}
+
+static void
+bg_write_all(int fd, const char *p, size_t n)
+{
+    while (n) {
+	ssize_t w = write(fd, p, n);
+	if (w > 0) {
+	    p += w;
+	    n -= (size_t) w;
+	    continue;
+	}
+	if (w < 0 && errno == EINTR)
+	    continue;
+	break;
+    }
+}
+
+static void
+bg_read_text(const char *path, char *out, size_t cap)
+{
+    FILE *f;
+    int c;
+    size_t n = 0;
+    if (out && cap)
+	out[0] = '\0';
+    if (!out || cap < 2)
+	return;
+    f = fopen(path, "r");
+    if (!f)
+	return;
+    while (n + 1 < cap && (c = fgetc(f)) != EOF)
+	out[n++] = (char) c;
+    out[n] = '\0';
+    fclose(f);
+}
+
+static int
+bg_read_status(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    int code = -1;
+    if (!f)
+	return -1;
+    if (fscanf(f, "%d", &code) != 1)
+	code = -1;
+    fclose(f);
+    return code;
+}
+
+static bg_job_t *
+bg_register(pid_t pid, const char *cmd, const char *path,
+	    const char *status, const char *shell_id)
+{
+    int i;
+    for (i = 0; i < ASH_BG_JOB_MAX; i++) {
+	bg_job_t *j = &bg_jobs[i];
+	if (j->in_use)
+	    continue;
+	memset(j, 0, sizeof(*j));
+	j->in_use = 1;
+	j->pid = pid;
+	snprintf(j->shell_id, sizeof(j->shell_id), "%s", shell_id);
+	snprintf(j->command, sizeof(j->command), "%s", cmd ? cmd : "");
+	snprintf(j->output_file, sizeof(j->output_file), "%s", path);
+	snprintf(j->status_file, sizeof(j->status_file), "%s", status);
+	j->started = time(NULL);
+	return j;
+    }
+    return NULL;
+}
+
+static void
+bg_reset(void)
+{
+    memset(bg_jobs, 0, sizeof(bg_jobs));
+}
+
+static int
+bg_pending_count(void)
+{
+    int i, n = 0;
+    for (i = 0; i < ASH_BG_JOB_MAX; i++)
+	if (bg_jobs[i].in_use && !bg_jobs[i].done)
+	    n++;
+    return n;
+}
+
+/* Wait at most bg_after seconds, then hand back a live job. Returns the exit
+ * code on a fast finish, -2 when backgrounded, -1 on spawn/table failure. */
+static int
+bg_run_command(const char *cmd, char *out, size_t cap, int timeout_s,
+	       int bg_after, bg_job_t **job_out)
+{
+    int pfd[2];
+    pid_t pid;
+    sigset_t set, oldset;
+    struct timespec deadline, now, slice;
+    char path[1024], status[1040], shell_id[64], tmp[4096];
+    int st = 0, finished = 0, rc;
+
+    if (job_out)
+	*job_out = NULL;
+    if (bg_after <= 0)
+	return ash_run_command(cmd, out, cap, timeout_s);
+    if (out && cap)
+	out[0] = '\0';
+    if (!cmd || !*cmd || pipe(pfd) < 0)
+	return -1;
+    bg_paths(path, sizeof(path), status, sizeof(status));
+    unlink(path); unlink(status);
+
+    sigemptyset(&set);
+    sigaddset(&set, SIGCHLD);
+    sigprocmask(SIG_BLOCK, &set, &oldset);
+    pid = fork();
+    if (pid == 0) {
+	int outfd, sfd, code = 127;
+	pid_t gpid;
+	size_t written = 0;
+	ssize_t r;
+	sigprocmask(SIG_SETMASK, &oldset, NULL);
+	gpid = fork();
+	if (gpid == 0) {
+	    int nullfd;
+	    close(pfd[0]);
+	    dup2(pfd[1], 1);
+	    dup2(pfd[1], 2);
+	    close(pfd[1]);
+	    nullfd = open("/dev/null", O_RDONLY);
+	    if (nullfd >= 0) {
+		dup2(nullfd, 0);
+		if (nullfd > 2)
+		    close(nullfd);
+	    }
+	    execlp("sh", "sh", "-c", cmd, (char *) NULL);
+	    _exit(127);
+	}
+	close(pfd[1]);
+	outfd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	while ((r = read(pfd[0], tmp, sizeof(tmp))) > 0) {
+	    if (outfd >= 0 && written < ASH_BG_FILE_CAP) {
+		size_t take = (size_t) r;
+		if (take > ASH_BG_FILE_CAP - written)
+		    take = ASH_BG_FILE_CAP - written;
+		bg_write_all(outfd, tmp, take);
+		written += take;
+	    }
+	}
+	close(pfd[0]);
+	if (gpid > 0) {
+	    int gst = 0;
+	    while (waitpid(gpid, &gst, 0) < 0 && errno == EINTR)
+		{}
+	    if (WIFEXITED(gst))
+		code = WEXITSTATUS(gst);
+	}
+	if (outfd >= 0)
+	    close(outfd);
+	sfd = open(status, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (sfd >= 0) {
+	    int n = snprintf(tmp, sizeof(tmp), "%d\n", code);
+	    if (n > 0)
+		bg_write_all(sfd, tmp, (size_t) n);
+	    close(sfd);
+	}
+	_exit(0);
+    }
+    if (pid < 0) {
+	close(pfd[0]); close(pfd[1]);
+	sigprocmask(SIG_SETMASK, &oldset, NULL);
+	return -1;
+    }
+    /* Neither end is needed in the waiting parent: the relay owns the read
+     * end and the grandchild owns the write end. */
+    close(pfd[0]); close(pfd[1]);
+    clock_gettime(CLOCK_MONOTONIC, &deadline);
+    deadline.tv_sec += bg_after;
+    for (;;) {
+	pid_t r = waitpid(pid, &st, WNOHANG);
+	if (r == pid) {
+	    finished = 1;
+	    break;
+	}
+	if (r < 0 && errno != EINTR) {
+	    if (access(status, F_OK) == 0)
+		finished = 1;
+	    break;
+	}
+	clock_gettime(CLOCK_MONOTONIC, &now);
+	if (now.tv_sec > deadline.tv_sec ||
+	    (now.tv_sec == deadline.tv_sec &&
+	     now.tv_nsec >= deadline.tv_nsec))
+	    break;
+	slice.tv_sec = 0;
+	slice.tv_nsec = 20000000L;
+	nanosleep(&slice, NULL);
+    }
+    if (finished) {
+	sigprocmask(SIG_SETMASK, &oldset, NULL);
+	bg_read_text(path, out, cap);
+	rc = bg_read_status(status);
+	if (rc < 0)
+	    rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+	unlink(path); unlink(status);
+	return rc;
+    }
+    /* Still running after the foreground wait. Move it, never kill it. */
+    snprintf(shell_id, sizeof(shell_id), "sh_%d_%d", (int) pid, bg_counter);
+    {
+	bg_job_t *j = bg_register(pid, cmd, path, status, shell_id);
+	if (!j) {
+	    kill(pid, SIGKILL);
+	    while (waitpid(pid, &st, 0) < 0 && errno == EINTR)
+		{}
+	    sigprocmask(SIG_SETMASK, &oldset, NULL);
+	    unlink(path); unlink(status);
+	    return -1;
+	}
+	*job_out = j;
+    }
+    sigprocmask(SIG_SETMASK, &oldset, NULL);
+    return -2;
+}
+
+static char *
+bg_start_message(const bg_job_t *j)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    ash_buf_add(&buf, &len, &cap,
+		"Command moved to the background (shell ID: %s).\n"
+		"PID: %d\n"
+		"Output file: %s\n"
+		"You will be notified automatically when the command finishes. "
+		"The notification will include the command's output.",
+		j->shell_id, (int) j->pid, j->output_file);
+    return buf;
+}
+
+static char *
+bg_complete_message(const bg_job_t *j, const char *output)
+{
+    char *buf = NULL, *capped;
+    size_t len = 0, cap = 0;
+    ash_buf_add(&buf, &len, &cap,
+		"The background shell command has finished.\n"
+		"Shell ID: %s\n"
+		"Command:\n%s\n"
+		"Exit code: %d\n"
+		"Output:\n%s",
+		j->shell_id, j->command, j->exit_code,
+		output && *output ? output : "(none)");
+    capped = bounded_output(buf, j->command);
+    free(buf);
+    return capped;
+}
+
+static void
+bg_add_disp(ash_disp_event_t *disp, int *n_disp,
+	    const char *kind, const char *text)
+{
+    ash_disp_event_t *d;
+    if (*n_disp >= MAX_DISP)
+	return;
+    d = &disp[(*n_disp)++];
+    memset(d, 0, sizeof(*d));
+    snprintf(d->kind, sizeof(d->kind), "%s", kind);
+    snprintf(d->reply, sizeof(d->reply), "%s", text ? text : "");
+}
+
+/* Poll every pending job once. Newly completed jobs get one transcript event
+ * and one appended USER element, in chronological completion order. */
+static void
+bg_poll(msgvec *v, ash_disp_event_t *disp, int *n_disp)
+{
+    sigset_t set, oldset;
+    int i;
+    sigemptyset(&set);
+    sigaddset(&set, SIGCHLD);
+    sigprocmask(SIG_BLOCK, &set, &oldset);
+    for (i = 0; i < ASH_BG_JOB_MAX; i++) {
+	bg_job_t *j = &bg_jobs[i];
+	pid_t r;
+	int st = 0, code;
+	char raw[ASH_CMD_OUTPUT_BUF];
+	char *out, *msg, *fields = NULL;
+	size_t fl = 0, fc = 0;
+	if (!j->in_use || j->done)
+	    continue;
+	r = waitpid(j->pid, &st, WNOHANG);
+	if (r == 0 || (r < 0 && errno == EINTR))
+	    continue;
+	if (r < 0 && access(j->status_file, F_OK) != 0)
+	    continue;
+	j->done = 1;
+	code = bg_read_status(j->status_file);
+	if (code < 0)
+	    code = (r == j->pid && WIFEXITED(st)) ? WEXITSTATUS(st) : -1;
+	j->exit_code = code;
+	bg_read_text(j->output_file, raw, sizeof(raw));
+	out = bounded_output(raw, j->command);
+	msg = bg_complete_message(j, out);
+	free(out);
+	add_str(&fields, &fl, &fc, "shell_id", j->shell_id, 0);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_int(&fields, &fl, &fc, "pid", (long long) j->pid);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_str(&fields, &fl, &fc, "command", j->command, 1);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_int(&fields, &fl, &fc, "exit_code", code);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_str(&fields, &fl, &fc, "output", msg, 0);
+	ash_buf_add(&fields, &fl, &fc, ",");
+	add_str(&fields, &fl, &fc, "output_file", j->output_file, 0);
+	ash_transcript_agent("background_complete", fields);
+	free(fields);
+	mv_add(v, "user", msg);
+	bg_add_disp(disp, n_disp, "bg", v->items[v->n - 1].content);
+	msg = NULL;
+    }
+    sigprocmask(SIG_SETMASK, &oldset, NULL);
+}
+
+/* Bounded wait so a deferred done never spins at full speed or hangs. */
+static void
+bg_drain(msgvec *v, ash_disp_event_t *disp, int *n_disp)
+{
+    long long deadline = ash_now_ms() + ASH_BG_DRAIN_MS;
+    struct timespec slice;
+    slice.tv_sec = 0;
+    slice.tv_nsec = (long) ASH_BG_SLICE_MS * 1000000L;
+    while (bg_pending_count() > 0 && ash_now_ms() < deadline) {
+	bg_poll(v, disp, n_disp);
+	if (!bg_pending_count())
+	    break;
+	nanosleep(&slice, NULL);
+    }
 }
 
 /* --------------------------- ordered messages ---------------------------- */
@@ -583,7 +1019,8 @@ mv_add_turn(msgvec *v, const char *raw, ash_disp_event_t *disp, int n_disp)
 	ash_buf_add(&buf, &len, &cap,
 		    "command: %s\nexit_code: %d\noutput:\n%s",
 		    d->command, d->exit_code, d->output);
-	capped = bounded_output(buf, d->command);
+	capped = d->pre_redacted ? bounded_text(buf, d->command)
+				 : bounded_output(buf, d->command);
 	free(buf);
 	mv_add(v, "tool", capped);
 	added++;
@@ -689,6 +1126,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     ash_attach_list_t atts;
     char attach_err[512];
     int trigger, turn, done_flag = 0, completed = 0;
+    int bg_after, deferred_done = 0, deferred_rounds = 0;
     const char *reason = "max-turns";
     char *dec_label = NULL;
     strlist executed = { 0 }, seen_replies = { 0 };
@@ -708,6 +1146,9 @@ ash_agent_turn(const char *query, const char *decision_json,
 
     memset(result, 0, sizeof(*result));
     memset(disp, 0, sizeof(disp));
+    /* Job state belongs to one agent invocation. A previous invocation always
+     * drains its jobs before returning, so nothing live is discarded here. */
+    bg_reset();
     last_output[0] = '\0'; last_command[0] = '\0';
     final_reply[0] = '\0';
     first_exec_cmd[0] = '\0'; first_exec_out[0] = '\0';
@@ -733,6 +1174,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	trigger = ASH_TRG_SIGIL;
     }
     free(dec_label);
+    bg_after = ash_bg_after();
 
     ash_transcript_init();
 
@@ -771,7 +1213,12 @@ ash_agent_turn(const char *query, const char *decision_json,
 	int turn_exec = 0;
 	int turn_proposes = 0, turn_duplicates = 0;
 	int turn_new_reply = 0, turn_denied = 0;
-	int disp_start = n_disp;
+	int disp_start;
+
+	/* Completion notifications are appended BEFORE the provider call, so
+	 * the next request sees them as ordinary USER elements in order. */
+	bg_poll(&mv, disp, &n_disp);
+	disp_start = n_disp;
 
 	perr[0] = '\0';
 	{
@@ -830,8 +1277,14 @@ ash_agent_turn(const char *query, const char *decision_json,
 		continue;
 	    }
 	    if (!strcmp(act->kind, "done")) {
-		done_flag = 1;
-		reason = "done";
+		/* A done with a live job is premature. Defer it: drain the
+		 * jobs and give the model a turn with their notifications. */
+		if (bg_pending_count() > 0)
+		    deferred_done = 1;
+		else {
+		    done_flag = 1;
+		    reason = "done";
+		}
 		continue;
 	    }
 	    if (!strcmp(act->kind, "state")) {
@@ -874,12 +1327,64 @@ ash_agent_turn(const char *query, const char *decision_json,
 		continue;
 	    }
 
-	    /* Execute the EXACT proposed bytes, byte-for-byte. */
-		code = ash_run_command(act->text, out, sizeof(out),
-				       cfg.timeout > 0 ? cfg.timeout : 20);
+	    /* Execute the EXACT proposed bytes, byte-for-byte. A command still
+	     * running after the foreground wait becomes a background job. */
+	    {
+		bg_job_t *bgj = NULL;
+		code = bg_run_command(act->text, out, sizeof(out),
+				      cfg.timeout > 0 ? cfg.timeout : 20,
+				      bg_after, &bgj);
 		n_executed++;
 		sl_add(&executed, act->text);
 		turn_exec++;
+		if (code == -2 && bgj) {
+		    char *msg = bg_start_message(bgj);
+		    char *fields = NULL;
+		    size_t fl = 0, fc = 0;
+		    add_str(&fields, &fl, &fc, "command", act->text, 1);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_str(&fields, &fl, &fc, "text", act->text, 1);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_int(&fields, &fl, &fc, "exit_code", 0);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_str(&fields, &fl, &fc, "output", msg, 0);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_bool(&fields, &fl, &fc, "acted", 1);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_bool(&fields, &fl, &fc, "background", 1);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_str(&fields, &fl, &fc, "shell_id", bgj->shell_id, 0);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_int(&fields, &fl, &fc, "pid", (long long) bgj->pid);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_str(&fields, &fl, &fc, "output_file",
+			    bgj->output_file, 0);
+		    ash_transcript_agent("agent_exec", fields);
+		    free(fields);
+		    if (n_disp < MAX_DISP) {
+			ash_disp_event_t *d = &disp[n_disp++];
+			memset(d, 0, sizeof(*d));
+			snprintf(d->kind, sizeof(d->kind), "exec");
+			snprintf(d->command, sizeof(d->command), "%s",
+				 act->text);
+			snprintf(d->output, sizeof(d->output), "%s", msg);
+			d->exit_code = 0;
+			d->status_ok = 1;
+			d->pre_redacted = 1;
+		    }
+		    bg_add_disp(disp, &n_disp, "bg", msg);
+		    if (!have_exec) {
+			have_exec = 1;
+			snprintf(first_exec_cmd, sizeof(first_exec_cmd), "%s",
+				 act->text);
+			snprintf(first_exec_out, sizeof(first_exec_out), "%s",
+				 msg);
+			first_exec_code = 0;
+		    }
+		    free(msg);
+		    continue;
+		}
+	    }
 		{
 		    char *red = ash_clean_and_redact(out);
 		    char *fields = NULL;
@@ -925,6 +1430,18 @@ ash_agent_turn(const char *query, const char *decision_json,
 	free_actions(actions, na);
 	completed = turn;
 
+	if (deferred_done) {
+	    /* Never stop on a done while a job is pending. Wait in bounded
+	     * slices, append every completion element, then give the model
+	     * one more turn so it can answer with the real result. */
+	    bg_drain(&mv, disp, &n_disp);
+	    deferred_done = 0;
+	    if (bg_pending_count() > 0 && ++deferred_rounds >= 2) {
+		reason = "background-timeout";
+		done_flag = 1;
+		break;
+	    }
+	}
 	if (done_flag)
 	    break;
 
@@ -943,6 +1460,11 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    stall_streak = 0;
 	}
     }
+    /* A guard or the turn cap can end the loop with a job still live. Drain
+     * it here too, so no child is left behind and every completion element
+     * is in the messages array before it is freed. */
+    if (bg_pending_count() > 0)
+	bg_drain(&mv, disp, &n_disp);
     mv_free(&mv);
 
     /* ---- Final reply: the model's own words, else the freshest output. ---- */

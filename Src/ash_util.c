@@ -320,6 +320,17 @@ ash_atoi_bounded(const char *s, int lo, int hi, int dflt)
     return (int) v;
 }
 
+/* Bounded background threshold. A missing or malformed ASH_BG_AFTER falls
+ * back to the default; the value is clamped, never allowed to run away. */
+int
+ash_bg_after(void)
+{
+    char *v = ash_env("ASH_BG_AFTER");
+    int n = ash_atoi_bounded(v, 0, ASH_BG_AFTER_MAX, ASH_BG_AFTER_DEFAULT);
+    free(v);
+    return n;
+}
+
 /* Bounded /bin/sh -c runner. Blocks SIGCHLD while waiting so zsh's job
  * reaper cannot consume the child's status before we do. */
 int

@@ -1,0 +1,43 @@
+# Default prompt shipped with ash, bash parity edition.
+# ash is a zsh fork; this file mirrors the zshrc prompt for bash users so both
+# shells show the same [ dir:branch !?+ ] > prompt.  It is self-contained and
+# does not source any of the owner's personal dotfiles.
+
+# ! staged, ? unstaged, + untracked.  Git data stays in variables, not in PS1
+# itself, so a branch named `$(cmd)` is printed rather than executed.
+__set_git_segment() {
+    GIT_SEGMENT=""
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return
+
+    local branch markers="" green=$'\001\e[32m\002'
+    branch=$(git symbolic-ref --short -q HEAD 2>/dev/null || git rev-parse --short HEAD 2>/dev/null)
+    git diff --cached --no-ext-diff --quiet 2>/dev/null || markers+="${green}!"
+    git diff --no-ext-diff --quiet 2>/dev/null || markers+="${green}?"
+    [[ -n "$(git ls-files --others --exclude-standard 2>/dev/null | head -n1)" ]] && markers+="${green}+"
+
+    GIT_SEGMENT=":${branch}"
+    [[ -n $markers ]] && GIT_SEGMENT+=" ${markers}"
+}
+
+# Runs before each prompt; bash has no chpwd hook.  Preserve the status of the
+# last command so prompt rendering never clobbers $?.
+__prompt_command() {
+    local last_status=$?
+    __set_git_segment
+    if (( EUID == 0 )); then
+        PROMPT_ARROW=$'\001\e[31m\002>\001\e[39m\002'
+    else
+        PROMPT_ARROW=$'\001\e[32m\002>\001\e[39m\002'
+    fi
+    return $last_status
+}
+
+PS1='[ \[\e[36m\]\W\[\e[39m\]\[\e[38;5;242m\]${GIT_SEGMENT}\[\e[39m\] ] ${PROMPT_ARROW} '
+
+# PROMPT_COMMAND may be a string or an array; keep any existing entries and
+# avoid adding this hook twice when the file is re-sourced.
+if [[ "$(declare -p PROMPT_COMMAND 2>/dev/null)" == "declare -a"* ]]; then
+    [[ " ${PROMPT_COMMAND[*]} " == *" __prompt_command "* ]] || PROMPT_COMMAND=(__prompt_command "${PROMPT_COMMAND[@]}")
+elif [[ $PROMPT_COMMAND != *__prompt_command* ]]; then
+    PROMPT_COMMAND="__prompt_command${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+fi

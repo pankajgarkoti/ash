@@ -7,7 +7,40 @@
 #
 
 # THIS FILE IS NOT INTENDED TO BE USED AS /etc/zshrc, NOR WITHOUT EDITING
-return 0	# Remove this line after editing this file as appropriate
+
+# Default prompt shipped with ash: the owner's real zsh prompt, kept 1:1 with
+# ~/.zshrc.  It lives in a startup file rather than in the binary so the zsh
+# Test suite still sees the compiled-in default prompt under `zsh -f`.
+autoload -Uz vcs_info
+setopt prompt_subst
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:*' max-exports 2
+zstyle ':vcs_info:git:*' check-for-changes true
+zstyle ':vcs_info:git:*' stagedstr '%F{green}!'
+zstyle ':vcs_info:git:*' unstagedstr '%F{green}?'
+zstyle ':vcs_info:git:*' formats ':%b' '%c%u'
+
+git_untracked_marker() {
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || return
+    [[ -n "$(git ls-files --others --exclude-standard 2>/dev/null | head -n1)" ]] &&
+        echo '%F{green}+'
+}
+
+precmd() {
+    vcs_info
+    GIT_SEGMENT="${vcs_info_msg_0_}"
+    local markers="${vcs_info_msg_1_}$(git_untracked_marker)"
+    [[ -n "$markers" ]] && GIT_SEGMENT+=" ${markers}"
+    if (( EUID == 0 )); then
+        PROMPT_ARROW='%F{red}>%f'
+    else
+        PROMPT_ARROW='%F{green}>%f'
+    fi
+}
+
+PROMPT='[ %F{cyan}%1~%f%F{242}${GIT_SEGMENT}%f ] ${PROMPT_ARROW} '
+
+return 0	# The legacy sample below stays for reference but is intentionally inert.
 
 # Search path for the cd command
 cdpath=(.. ~ ~/src ~/zsh)

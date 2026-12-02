@@ -7,6 +7,7 @@
  */
 #include "ash_port.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -296,6 +297,35 @@ parse_level(const char *s, int dflt)
     return -1;
 }
 
+/* Turn bound. Zero means no numeric ceiling: the loop keeps working until
+ * done, a provider error, the grounded stop, a duplicate stall or an owner
+ * interrupt. A positive value is an OPTIONAL explicit bound; a large typo is
+ * capped at ASH_TURNS_HARD_CAP. Absent, empty, "unlimited", "inf" and "0"
+ * all mean unlimited. A malformed value falls back to one turn, the smallest
+ * explicit bound, so a bad value cannot silently run forever. */
+static int
+parse_turns(const char *s)
+{
+    char *end;
+    long v;
+    if (!s || !*s)
+	return 0;
+    if (!strcasecmp(s, "unlimited") || !strcasecmp(s, "inf") ||
+	!strcasecmp(s, "infinite"))
+	return 0;
+    errno = 0;
+    v = strtol(s, &end, 10);
+    while (*end == ' ' || *end == '\t')
+	end++;
+    if (errno || *end || v < 0)
+	return 1;
+    if (v == 0)
+	return 0;
+    if (v > ASH_TURNS_HARD_CAP)
+	return ASH_TURNS_HARD_CAP;
+    return (int) v;
+}
+
 int
 ash_config_load(ash_config_t *cfg)
 {
@@ -308,7 +338,7 @@ ash_config_load(ash_config_t *cfg)
 
     memset(cfg, 0, sizeof(*cfg));
     cfg->wire = ASH_WIRE_OPENAI;
-    cfg->turns = 1;
+    cfg->turns = 0;              /* no numeric ceiling unless explicitly set */
     cfg->level = 1;
     cfg->offline = ash_env_on("ASH_OFFLINE");
     cfg->timeout = 60;
@@ -395,7 +425,7 @@ ash_config_load(ash_config_t *cfg)
     /* Turns. */
     v = ash_env("ASH_TURNS");
     if (!v || !*v) { free(v); v = rc.turns[0] ? ash_strdup(rc.turns) : NULL; }
-    cfg->turns = ash_atoi_bounded(v, 1, ASH_MAX_TURNS, 1);
+    cfg->turns = parse_turns(v);
     free(v);
 
     /* Level. */

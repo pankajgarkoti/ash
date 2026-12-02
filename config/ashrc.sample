@@ -20,7 +20,8 @@ ash_model "opencode-go/hy4-flash#high"
 # ash_api_key_env OPENAI_API_KEY
 # ash_key "$HOME/.config/ash/key"
 
-# Loop bound (1..8, clamped). Default 1. Override: ASH_TURNS.
+# Optional loop bound (1..500, clamped). Absent, 0, inf or unlimited means no
+# numeric ceiling. The C agent loop is unlimited by default. Override: ASH_TURNS.
 ash_turns 2
 
 # Intervention level L0..L3. Default L1. Override: ASH_LEVEL.

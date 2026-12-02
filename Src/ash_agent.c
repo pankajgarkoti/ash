@@ -42,6 +42,12 @@
  * appended on failure, so the request keeps the byte-stable prefix and ends
  * on the last tool/user element that actually ran, never an assistant reply. */
 #define ASH_PROVIDER_RETRIES 2
+/* If those retries fail, a bounded recovery stage asks the provider to
+ * continue in the same turn. Each attempt adds one USER element and one
+ * provider_recovery event; the prefix before them stays byte-identical. */
+#define ASH_PROVIDER_RECOVERY_ATTEMPTS 2
+#define ASH_PROVIDER_RECOVERY_TIMEOUT_S 15
+#define ASH_PROVIDER_RECOVERY_BUDGET_MS 60000
 
 /* The system message: ash's identity, protocol and grounding rules. */
 static const char *SYSTEM_PROMPT =
@@ -65,6 +71,7 @@ static const char *SYSTEM_PROMPT =
     "  propose: <text> - runs byte-for-byte in the shell\n"
     "  state: <text>   - logged only, never applied\n"
     "  done            - stop the loop\n"
+    "Emit only these tags and no other text.\n"
     "Anything after a tag up to the next tag is that item's text. A propose: "
     "may span several lines; its indentation and newlines are preserved "
     "exactly.\n"
@@ -79,14 +86,15 @@ static const char *SYSTEM_PROMPT =
     "replies short.\n"
     "A long command returns a shell id and an output file, then a completion "
     "notification arrives automatically on a later turn.\n"
-    "Do not emit done while a background job is pending; wait for its "
-    "notification first.\n"
+    "You may emit done while a background job is pending. Control returns "
+    "to the prompt and the completion notification arrives on a later turn.\n"
     "Use commas, semicolons, colons or plain sentences. Never use em dashes "
     "or en dashes.";
 
 typedef struct {
     char  kind[16];      /* reply | propose | state | done */
     char *text;          /* malloc'd, byte-exact for propose */
+    int   malformed;     /* propose with no command after structural cleanup */
 } action_t;
 
 /* Ordered session history sent to the provider as a `messages` array.  The
@@ -220,13 +228,89 @@ trim(char *s)
 	s[--k] = '\0';
 }
 
+/* Case-insensitive substring. Used only to recognise leaked harness markup,
+ * never to classify or rewrite a genuine command. */
+static int
+contains_ci(const char *hay, const char *needle)
+{
+    size_t n = strlen(needle);
+    const char *p;
+    if (!n)
+	return 1;
+    for (p = hay; *p; p++)
+	if (strncasecmp(p, needle, n) == 0)
+	    return 1;
+    return 0;
+}
+
+/* A structural delimiter line ends an open action. Prose, closing markup and
+ * harness token notices are never continuation bytes of a command. */
+static int
+structural_stop(const char *det)
+{
+    static const char *closing[] = {
+	"</parameter>", "</manager>", "</think>", "</analysis>",
+	"</antArtifact>", NULL
+    };
+    int i;
+    if (!strncmp(det, "```", 3))
+	return 1;
+    for (i = 0; closing[i]; i++)
+	if (contains_ci(det, closing[i]))
+	    return 1;
+    if (contains_ci(det, "weighted tokens left"))
+	return 1;
+    return 0;
+}
+
+/* First accepted tag in a trimmed line. With no open action, prose before a
+ * tag is dropped. With an open action only a tag at the start of the line
+ * begins a new action, so heredoc bodies may mention tags without breaking. */
+static int
+line_tag(const char *det, int open, const char **body)
+{
+    static const char *tags[] = { "reply:", "propose:", "state:", "done" };
+    const char *best = NULL;
+    int besti = -1, i;
+    for (i = 0; i < 4; i++) {
+	const char *p;
+	size_t n = strlen(tags[i]);
+	if (open && strncasecmp(det, tags[i], n) != 0)
+	    continue;
+	for (p = det; *p; p++) {
+	    if (strncasecmp(p, tags[i], n) != 0)
+		continue;
+	    if (!strcmp(tags[i], "done")) {
+		char after;
+		if (p != det)          /* done is never found inside prose */
+		    continue;
+		after = p[n];
+		if (after && after != ' ' && after != '\t' &&
+		    after != '\r' && after != '\n')
+		    continue;
+	    }
+	    if (!best || p < best) {
+		best = p;
+		besti = i;
+	    }
+	    break;
+	}
+    }
+    if (!best)
+	return -1;
+    *body = best + strlen(tags[besti]);
+    return besti;
+}
+
 /* Parse only the four accepted tags. Continuation lines keep their leading
- * whitespace verbatim, so indented heredocs survive byte-for-byte. */
+ * whitespace verbatim, so indented heredocs survive byte-for-byte. Leaked
+ * reasoning and markup are dropped at the first tag or structural delimiter
+ * and are never appended to an action that can execute. */
 static int
 parse_protocol(const char *raw, action_t **out)
 {
     action_t *arr = (action_t *) calloc(MAX_ACTIONS, sizeof(action_t));
-    int n = 0;
+    int n = 0, i;
     const char *p = raw ? raw : "";
     action_t *cur = NULL;
 
@@ -239,35 +323,39 @@ parse_protocol(const char *raw, action_t **out)
 	size_t len = e ? (size_t) (e - p) : strlen(p);
 	char *line = ash_strndup(p, len);
 	char *det = ash_strdup(line);
-	size_t l;
+	const char *body = NULL;
+	int tag;
 	if (len && line[len - 1] == '\r')
 	    line[len - 1] = '\0';
 	trim(det);
-	if (n < MAX_ACTIONS && strncasecmp(det, "reply:", 6) == 0) {
+	tag = line_tag(det, cur != NULL, &body);
+	if (tag >= 0 && n < MAX_ACTIONS) {
 	    cur = &arr[n++];
-	    snprintf(cur->kind, sizeof(cur->kind), "reply");
-	    cur->text = ash_strdup(det + 6);
-	    trim(cur->text);
-	} else if (n < MAX_ACTIONS && strncasecmp(det, "propose:", 8) == 0) {
-	    cur = &arr[n++];
-	    snprintf(cur->kind, sizeof(cur->kind), "propose");
-	    cur->text = ash_strdup(det + 8);
-	    trim(cur->text);
-	} else if (n < MAX_ACTIONS && strncasecmp(det, "state:", 6) == 0) {
-	    cur = &arr[n++];
-	    snprintf(cur->kind, sizeof(cur->kind), "state");
-	    cur->text = ash_strdup(det + 6);
-	    trim(cur->text);
-	    cur = NULL;              /* state: never mutates state */
-	} else if (n < MAX_ACTIONS && !strcasecmp(det, "done")) {
-	    cur = &arr[n++];
-	    snprintf(cur->kind, sizeof(cur->kind), "done");
-	    cur->text = NULL;
-	    cur = NULL;
-	} else if (cur && n > 0) {
-	    /* Continuation line: append RAW bytes, preserving indentation. */
-	    l = strlen(cur->text ? cur->text : "");
-	    {
+	    memset(cur, 0, sizeof(*cur));
+	    if (tag == 0) {
+		snprintf(cur->kind, sizeof(cur->kind), "reply");
+		cur->text = ash_strdup(body);
+		trim(cur->text);
+	    } else if (tag == 1) {
+		snprintf(cur->kind, sizeof(cur->kind), "propose");
+		cur->text = ash_strdup(body);
+		trim(cur->text);
+	    } else if (tag == 2) {
+		snprintf(cur->kind, sizeof(cur->kind), "state");
+		cur->text = ash_strdup(body);
+		trim(cur->text);
+		cur = NULL;              /* state: never mutates state */
+	    } else {
+		snprintf(cur->kind, sizeof(cur->kind), "done");
+		cur->text = NULL;
+		cur = NULL;
+	    }
+	} else if (cur) {
+	    if (structural_stop(det)) {
+		cur = NULL;              /* close here, ignore all following junk */
+	    } else {
+		/* Continuation line: append RAW bytes, preserving indentation. */
+		size_t l = strlen(cur->text ? cur->text : "");
 		size_t add = strlen(line) + 2;
 		char *nb = (char *) realloc(cur->text, l + add);
 		if (nb) {
@@ -282,6 +370,11 @@ parse_protocol(const char *raw, action_t **out)
 	if (!e)
 	    break;
     }
+    /* A propose left with no command after cleanup is audited, not run. */
+    for (i = 0; i < n; i++)
+	if (!strcmp(arr[i].kind, "propose") &&
+	    (!arr[i].text || !*arr[i].text))
+	    arr[i].malformed = 1;
     *out = arr;
     return n;
 }
@@ -328,8 +421,6 @@ add_bool(char **buf, size_t *len, size_t *cap, const char *key, int v)
  * status file is the fallback if the shell's own reaper got there first. */
 #define ASH_BG_JOB_MAX  16
 #define ASH_BG_FILE_CAP ASH_CMD_OUTPUT_CAP
-#define ASH_BG_DRAIN_MS 600000
-#define ASH_BG_SLICE_MS 50
 
 typedef struct {
     int       in_use;
@@ -434,31 +525,44 @@ bg_read_status(const char *path)
 }
 
 static bg_job_t *
+bg_fill(bg_job_t *j, pid_t pid, const char *cmd, const char *path,
+	const char *status, const char *shell_id)
+{
+    memset(j, 0, sizeof(*j));
+    j->in_use = 1;
+    j->pid = pid;
+    snprintf(j->shell_id, sizeof(j->shell_id), "%s", shell_id);
+    snprintf(j->command, sizeof(j->command), "%s", cmd ? cmd : "");
+    snprintf(j->output_file, sizeof(j->output_file), "%s", path);
+    snprintf(j->status_file, sizeof(j->status_file), "%s", status);
+    j->started = time(NULL);
+    return j;
+}
+
+/* The registry lives for the whole process, not one agent run. When it is
+ * full, reclaim the oldest FINISHED record only. A live job is never evicted
+ * and a completion is never dropped. */
+static bg_job_t *
 bg_register(pid_t pid, const char *cmd, const char *path,
 	    const char *status, const char *shell_id)
 {
     int i;
-    for (i = 0; i < ASH_BG_JOB_MAX; i++) {
-	bg_job_t *j = &bg_jobs[i];
-	if (j->in_use)
-	    continue;
-	memset(j, 0, sizeof(*j));
-	j->in_use = 1;
-	j->pid = pid;
-	snprintf(j->shell_id, sizeof(j->shell_id), "%s", shell_id);
-	snprintf(j->command, sizeof(j->command), "%s", cmd ? cmd : "");
-	snprintf(j->output_file, sizeof(j->output_file), "%s", path);
-	snprintf(j->status_file, sizeof(j->status_file), "%s", status);
-	j->started = time(NULL);
-	return j;
+    for (i = 0; i < ASH_BG_JOB_MAX; i++)
+	if (!bg_jobs[i].in_use)
+	    return bg_fill(&bg_jobs[i], pid, cmd, path, status, shell_id);
+    {
+	bg_job_t *oldest = NULL;
+	for (i = 0; i < ASH_BG_JOB_MAX; i++) {
+	    bg_job_t *j = &bg_jobs[i];
+	    if (!j->in_use || !j->done)
+		continue;
+	    if (!oldest || j->started < oldest->started)
+		oldest = j;
+	}
+	if (oldest)
+	    return bg_fill(oldest, pid, cmd, path, status, shell_id);
     }
     return NULL;
-}
-
-static void
-bg_reset(void)
-{
-    memset(bg_jobs, 0, sizeof(bg_jobs));
 }
 
 static int
@@ -707,20 +811,20 @@ bg_poll(msgvec *v, ash_disp_event_t *disp, int *n_disp)
     sigprocmask(SIG_SETMASK, &oldset, NULL);
 }
 
-/* Bounded wait so a deferred done never spins at full speed or hangs. */
-static void
-bg_drain(msgvec *v, ash_disp_event_t *disp, int *n_disp)
+/* A done with a live job stops the loop at once. The notice names the shell
+ * id and output file so the owner can read the result while the completion
+ * is still on its way to a later turn. */
+static char *
+bg_pending_message(const bg_job_t *j)
 {
-    long long deadline = ash_now_ms() + ASH_BG_DRAIN_MS;
-    struct timespec slice;
-    slice.tv_sec = 0;
-    slice.tv_nsec = (long) ASH_BG_SLICE_MS * 1000000L;
-    while (bg_pending_count() > 0 && ash_now_ms() < deadline) {
-	bg_poll(v, disp, n_disp);
-	if (!bg_pending_count())
-	    break;
-	nanosleep(&slice, NULL);
-    }
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    ash_buf_add(&buf, &len, &cap,
+		"Command still running in the background (shell ID: %s).\n"
+		"Output file: %s\n"
+		"You will be notified automatically when the command finishes.",
+		j->shell_id, j->output_file);
+    return buf;
 }
 
 /* --------------------------- ordered messages ---------------------------- */
@@ -1126,7 +1230,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     ash_attach_list_t atts;
     char attach_err[512];
     int trigger, turn, done_flag = 0, completed = 0;
-    int bg_after, deferred_done = 0, deferred_rounds = 0;
+    int bg_after;
     const char *reason = "max-turns";
     char *dec_label = NULL;
     strlist executed = { 0 }, seen_replies = { 0 };
@@ -1146,9 +1250,9 @@ ash_agent_turn(const char *query, const char *decision_json,
 
     memset(result, 0, sizeof(*result));
     memset(disp, 0, sizeof(disp));
-    /* Job state belongs to one agent invocation. A previous invocation always
-     * drains its jobs before returning, so nothing live is discarded here. */
-    bg_reset();
+    /* The job registry is process-wide and is never reset here. A command
+     * that finished while no run was active is delivered at the start of this
+     * run, and a job still pending has already returned control to the owner. */
     last_output[0] = '\0'; last_command[0] = '\0';
     final_reply[0] = '\0';
     first_exec_cmd[0] = '\0'; first_exec_out[0] = '\0';
@@ -1187,6 +1291,11 @@ ash_agent_turn(const char *query, const char *decision_json,
      * appends new assistant / tool elements, so provider input caching
      * can hit. */
     mv = build_initial_messages(query, &atts);
+
+    /* A job that finished while no run was active is injected as a USER
+     * element before the first provider call, exactly like a later-turn
+     * notification. Jobs already delivered carry done=1 and are skipped. */
+    bg_poll(&mv, disp, &n_disp);
 
     /* ---- agent_query marker (opens this query's transcript window). ---- */
     {
@@ -1228,6 +1337,51 @@ ash_agent_turn(const char *query, const char *decision_json,
 		perr[0] = '\0';
 		raw = ash_provider_call_messages(&cfg, mv.items, mv.n,
 						perr, sizeof(perr));
+	    }
+	}
+	/* Bounded recovery in the same turn. Each attempt asks the provider to
+	 * continue from the last executed tool and appends one USER note, so
+	 * the earlier elements stay byte-identical for provider caching. */
+	if (!raw) {
+	    long long rec_start = ash_now_ms();
+	    int attempt;
+	    for (attempt = 1;
+		 attempt <= ASH_PROVIDER_RECOVERY_ATTEMPTS && !raw &&
+		 ash_now_ms() - rec_start < ASH_PROVIDER_RECOVERY_BUDGET_MS;
+		 attempt++) {
+		char *note = NULL;
+		size_t nl = 0, nc = 0;
+		ash_buf_add(&note, &nl, &nc,
+			    "The previous provider call failed: %s\n"
+			    "Please continue the task from where it stopped.",
+			    perr[0] ? perr : "provider failed");
+		mv_add(&mv, "user", note);
+		{
+		    char *fields = NULL;
+		    size_t fl = 0, fc = 0;
+		    add_int(&fields, &fl, &fc, "attempt", attempt);
+		    ash_buf_add(&fields, &fl, &fc, ",");
+		    add_str(&fields, &fl, &fc, "error", perr, 1);
+		    ash_transcript_agent("provider_recovery", fields);
+		    free(fields);
+		}
+		{
+		    ash_config_t rcfg = cfg;
+		    long long remain = ASH_PROVIDER_RECOVERY_BUDGET_MS -
+				       (ash_now_ms() - rec_start);
+		    int tmo = ASH_PROVIDER_RECOVERY_TIMEOUT_S;
+		    if (remain <= 0)
+			break;
+		    if (remain / 1000 < tmo)
+			tmo = (int) (remain / 1000);
+		    if (tmo < 1)
+			tmo = 1;
+		    if (rcfg.timeout <= 0 || rcfg.timeout > tmo)
+			rcfg.timeout = tmo;
+		    perr[0] = '\0';
+		    raw = ash_provider_call_messages(&rcfg, mv.items, mv.n,
+						    perr, sizeof(perr));
+		}
 	    }
 	}
 	if (!raw) {
@@ -1277,14 +1431,34 @@ ash_agent_turn(const char *query, const char *decision_json,
 		continue;
 	    }
 	    if (!strcmp(act->kind, "done")) {
-		/* A done with a live job is premature. Defer it: drain the
-		 * jobs and give the model a turn with their notifications. */
-		if (bg_pending_count() > 0)
-		    deferred_done = 1;
-		else {
-		    done_flag = 1;
-		    reason = "done";
+		if (bg_pending_count() > 0) {
+		    int p;
+		    /* Stop at once and hand control back to the prompt. The
+		     * completion is delivered on a later run, never dropped and
+		     * never waited for here. */
+		    for (p = 0; p < ASH_BG_JOB_MAX; p++) {
+			bg_job_t *j = &bg_jobs[p];
+			char *msg, *fields = NULL;
+			size_t fl = 0, fc = 0;
+			if (!j->in_use || j->done)
+			    continue;
+			msg = bg_pending_message(j);
+			add_str(&fields, &fl, &fc, "shell_id", j->shell_id, 0);
+			ash_buf_add(&fields, &fl, &fc, ",");
+			add_int(&fields, &fl, &fc, "pid", (long long) j->pid);
+			ash_buf_add(&fields, &fl, &fc, ",");
+			add_str(&fields, &fl, &fc, "command", j->command, 1);
+			ash_buf_add(&fields, &fl, &fc, ",");
+			add_str(&fields, &fl, &fc, "output_file",
+				j->output_file, 0);
+			ash_transcript_agent("background_pending", fields);
+			free(fields);
+			bg_add_disp(disp, &n_disp, "bg", msg);
+			free(msg);
+		    }
 		}
+		done_flag = 1;
+		reason = "done";
 		continue;
 	    }
 	    if (!strcmp(act->kind, "state")) {
@@ -1294,6 +1468,20 @@ ash_agent_turn(const char *query, const char *decision_json,
 		ash_buf_add(&fields, &fl, &fc, ",");
 		add_bool(&fields, &fl, &fc, "acted", 0);
 		ash_transcript_agent("agent_action", fields);
+		free(fields);
+		continue;
+	    }
+	    if (act->malformed) {
+		/* Empty after structural cleanup: audit it and let the model
+		 * issue a clean command. No shell, no policy, no classification. */
+		char *fields = NULL;
+		size_t fl = 0, fc = 0;
+		add_str(&fields, &fl, &fc, "action", "propose", 0);
+		ash_buf_add(&fields, &fl, &fc, ",");
+		add_bool(&fields, &fl, &fc, "acted", 0);
+		ash_buf_add(&fields, &fl, &fc, ",");
+		add_bool(&fields, &fl, &fc, "malformed", 1);
+		ash_transcript_agent("malformed_proposal", fields);
 		free(fields);
 		continue;
 	    }
@@ -1430,18 +1618,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 	free_actions(actions, na);
 	completed = turn;
 
-	if (deferred_done) {
-	    /* Never stop on a done while a job is pending. Wait in bounded
-	     * slices, append every completion element, then give the model
-	     * one more turn so it can answer with the real result. */
-	    bg_drain(&mv, disp, &n_disp);
-	    deferred_done = 0;
-	    if (bg_pending_count() > 0 && ++deferred_rounds >= 2) {
-		reason = "background-timeout";
-		done_flag = 1;
-		break;
-	    }
-	}
 	if (done_flag)
 	    break;
 
@@ -1460,11 +1636,9 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    stall_streak = 0;
 	}
     }
-    /* A guard or the turn cap can end the loop with a job still live. Drain
-     * it here too, so no child is left behind and every completion element
-     * is in the messages array before it is freed. */
-    if (bg_pending_count() > 0)
-	bg_drain(&mv, disp, &n_disp);
+    /* A live job is deliberately left running. The next run polls it and
+     * injects its completion before its first provider call, so nothing is
+     * dropped and this turn returns control immediately. */
     mv_free(&mv);
 
     /* ---- Final reply: the model's own words, else the freshest output. ---- */

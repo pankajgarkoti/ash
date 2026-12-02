@@ -248,6 +248,33 @@ turn 8 and provider input caching can hit. Every turn still goes through exact
 duplicate suppression, the per-call timeout and the output caps listed above.
 There is no policy gate and no attempt cap.
 
+#### Multimodal input and wire shapes
+
+Export `ASH_ATTACH` with one or more colon-separated paths before an ask, for
+example `ASH_ATTACH=/tmp/picture.png`. PNG, JPEG, GIF, WebP, common text files
+and directories are accepted. Each file must be a regular readable file and at
+most 65536 decoded bytes; unsupported types, missing paths and oversize files
+are rejected with a clear message before any provider call. The MIME allowlist
+is in `Src/ash_attach.c`. Text attachments become an `Attached file:` text part
+with the decoded UTF-8 body, directories become an `Attached directory:` part,
+and images become an `Attached file:` text part plus a media part. Identical
+image payloads on one message are deduplicated.
+
+Every attachment is recorded in both transcripts as an `attachment` event with
+`attachment_kind`, `mime`, `bytes`, `name` and bounded base64 `data`. On both
+wires a text-only message keeps the plain `"content":"..."` string, so the
+byte-stable prefix is unchanged. With an image, the OpenAI
+`/chat/completions` body carries an `image_url` part whose URL is
+`data:<mime>;base64,<b64>`; the Anthropic `/messages` body carries an `image`
+part with a `base64` source, `media_type` and `data`. Prior attachments are
+reconstructed as media-bearing user elements. The prior window still caps at 48
+elements and 131072 characters, counts base64 in full and drops image elements
+before text when the budget is tight. A failed provider call is retried twice
+on the same message vector, so a retry ends on the last executed tool or user
+element rather than an assistant reply. Owner-typed plain commands enter the
+array as a user element framed with `Command:` and `Output:`, using the exact
+output text already stored by the transcript.
+
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
 `ash_exec_bridge.py` calls `shell.ask(...)` from the ash repo, so exporting

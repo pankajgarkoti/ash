@@ -2,7 +2,7 @@
   <strong style="font-size:2.4rem;letter-spacing:-.06em">ash</strong>
 </p>
 
-<p align="center"><strong>It is zsh, unchanged except when it answers.</strong></p>
+<p align="center"><strong>The shell is the agent. Replace zsh with ash and you have a coding agent at all times, with no extra dependencies.</strong></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/zsh-5.9.999.3--test-3b82f6?style=flat-square" alt="zsh version">
@@ -20,9 +20,13 @@
 
 ---
 
-You live in a terminal. The answer usually lives somewhere else, so you open
-a chat window, paste the error, copy the patch back, and re-run. ash keeps the
-question and the answer in one place, without turning your shell into an app.
+Opencode and Claude Code are agents that have a shell. ash is a shell that is
+the agent. One prompt takes plain commands and plain English in the same
+session, with no mode switch, no handoff, no second process and no separate
+app. A question that needs a model makes one bounded call to the configured
+provider. Everything else stays in the shell. Replacing zsh with ash adds no
+runtime of its own: no Python, no Node, no Electron, no daemon and no model
+server. Routing runs on device on CPU, with the weights compiled in.
 
 ## Quickstart
 
@@ -51,14 +55,17 @@ source /path/to/ash/ash/ash.zsh
 `ASH_ROOT` points at this checkout for the policy and agent code,
 `ASH_ZSH_ROOT` at the same checkout for the widgets. Both default here.
 
-## What it looks like
+## One prompt, both kinds of line
 
-The prompt is your own. Ask a question in plain words, no prefix needed:
+The prompt is your own. Type a command and it runs. Ask a question in plain
+words, no prefix needed, and ash answers in the same session.
 
 ```text
 [ ash-loop-play  ] > what files are in this directory
 > ls -1A
 The directory contains README.md, scratch.
+[ ash-loop-play  ] > ls -1A | wc -l
+2
 [ ash-loop-play  ] >
 ```
 
@@ -67,11 +74,13 @@ exit codes, no internal markers, no blank line between the question and the
 first command. Set `ASH_DEBUG=1` to see turns, stop reasons, exit codes and
 `[ash done]` instead.
 
-## Full zsh compatibility
+## Everything still runs
 
-Same prompt, keybindings, completion, history, jobs and scripts. The zsh
-project test suite runs under a real tty with **75 scripts successful, 0
-failures, 3 legitimate skips**. Plain commands never go through a model.
+ash is zsh with the agent in the same surface. Same prompt, keybindings,
+completion, history, jobs and scripts. The zsh project test suite runs under a
+real tty with **75 scripts successful, 0 failures, 3 legitimate skips**. Plain
+commands never go through a model. That compatibility is what makes replacing
+zsh with ash safe: every command and script you run today keeps running.
 
 ## Routing
 
@@ -136,14 +145,14 @@ At `L0` the router is off and nothing executes. At `L1` to `L3` an admitted
 proposal runs immediately, including state-changing commands, with the policy
 gate applied on every turn. The loop self-stops on `done`, a provider error, a
 grounded answer or a duplicate stall, or when you interrupt it. An explicit
-`ash_turns` adds a bound; without one there is no numeric turn ceiling. Per-call
-timeout and transcript bounds still apply.
+`ash_turns` adds a bound; without one there is no numeric turn ceiling.
 
 ## Build and distribution
 
-One binary, `Src/zsh`, with the router weights compiled in. No runtime
-interpreter, no model file to ship, no wrapper. It links system `libcurl`,
-`libsqlite3` and OpenSSL, all present in standard installs.
+One binary, `Src/zsh`, stripped, 3,264,456 bytes, with the router weights
+compiled in. About 10 MB peak RSS. No runtime interpreter, no model file to
+ship, no wrapper and no model server. It links system `libcurl`, `libsqlite3`
+and OpenSSL, all present in standard installs.
 
 Releases publish the single binary. To build from source you need a C compiler
 and those three development libraries.

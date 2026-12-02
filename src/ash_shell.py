@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 import ash_agent  # noqa: E402
-from ash_sink import append, clean_and_redact  # noqa: E402
+from ash_sink import clean_and_redact  # noqa: E402
 
 
 def should_invoke(line, decision=None, level=None):
@@ -44,6 +44,27 @@ def should_invoke(line, decision=None, level=None):
     return True, "nl"
 
 
+def resolve_provider(provider=None):
+    """Pick the provider for one shell-path turn.
+
+    Direct HTTP is the default, so an injected CLI wrapper (the fork bridge's
+    BoundedProvider) is replaced by DirectProvider unless the caller selected
+    the CLI explicitly with ASH_PROVIDER_MODE=opencode, or no stored
+    credential exists, or the injected provider is a test double marked
+    ``test_provider`` (FakeProvider in smoke fixtures).
+    """
+    if provider is None:
+        return ash_agent.make_provider()
+    if getattr(provider, "test_provider", False):
+        return provider
+    if ash_agent.provider_mode() != "direct":
+        return provider
+    try:
+        return ash_agent.DirectProvider()
+    except ash_agent.AuthUnavailable:
+        return provider
+
+
 def ask(line, session, decision=None, level=None, provider=None, stream=None,
         turns=None):
     """Append the user turn, run the bounded agent loop, return its outputs.
@@ -59,18 +80,25 @@ def ask(line, session, decision=None, level=None, provider=None, stream=None,
     if not invoke:
         return []
     bound = ash_agent.resolve_turns(turns)
-    append(session, {"kind": "agent_query", "text": text, "trigger": trigger,
-                     "turns": bound})
-    return ash_agent.run(session, provider=provider, stream=stream,
-                         level=level, trigger=trigger, turns=bound)
+    # The query marker opens this invocation's transcript window. It is
+    # written with a timestamp to both stores so build_prompt can window the
+    # prompt to exactly this ask; earlier tasks stay on disk for audit.
+    ash_agent.append_audit(session, "agent_query", text=text,
+                           trigger=trigger, turns=bound)
+    return ash_agent.run(session, provider=resolve_provider(provider),
+                         stream=stream, level=level, trigger=trigger,
+                         turns=bound)
 
 
 class FakeProvider:
     """For tests only: one fixed reply, no network."""
+    test_provider = True       # resolve_provider must never replace a fake
+
     def __init__(self, reply="reply: test reply"):
         self.reply = reply
     def call(self, prompt):
         return self.reply
+
 
 
 def main(argv=None):

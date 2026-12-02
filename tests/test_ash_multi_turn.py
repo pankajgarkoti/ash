@@ -16,12 +16,15 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 import ash_agent  # noqa: E402
+import ash_shell  # noqa: E402
 
 _FAKE_TOKEN = "ghp_" + "abcdefghijklmnopqrstuvwxyz012345"
 
 
 class ScriptedProvider:
     """One call per turn; records prompts and the exact call count."""
+
+    test_provider = True   # a test double; resolve_provider must keep it
 
     def __init__(self, *responses, fallback="reply: no more turns scripted"):
         self.responses = list(responses)
@@ -49,6 +52,8 @@ class MultiTurnTest(unittest.TestCase):
             "ASH_OFFLINE": "",
             "ASH_CONTEXT_TURNS": "20",
             "ASH_PROMPT_MAX_CHARS": "12000",
+            # Never touch the real opencode credential store from tests.
+            "ASH_OPENCODE_DB": str(Path(self.tmp.name) / "no-store.db"),
         })
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -123,7 +128,7 @@ class MultiTurnTest(unittest.TestCase):
         self.assertEqual((stop[0]["turns"], stop[0]["reason"],
                           stop[0]["max_turns"]), (2, "done", 5))
         block = self.reply_text(emitted)
-        self.assertIn("step one", block)
+        self.assertNotIn("step one", block)   # question-only: final reply only
         self.assertIn("finished", block)
 
     def test_no_extra_provider_call_after_done(self):
@@ -232,6 +237,103 @@ class MultiTurnTest(unittest.TestCase):
             kept.append(line)
         for command, _, _ in commands:
             self.assertIn(command, "\n".join(kept))
+
+    def test_repeated_identical_reply_is_dropped(self):
+        same = "I am ash, the assistant in your shell."
+        provider = ScriptedProvider("reply: " + same,
+                                    "reply: " + same + "\ndone")
+        _, emitted = self.run_loop(provider, turns=3)
+        replies = [r for r in self.rows if r["kind"] == "agent_reply"]
+        self.assertEqual(len(replies), 1)          # one transcript row, not two
+        block = self.reply_text(emitted)
+        self.assertEqual(block.count(same), 1)     # shown once in the pane
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
+
+    def test_punctuation_and_case_variant_reply_is_dropped(self):
+        first = "I am ash, the assistant inside your zsh shell."
+        variant = "I AM ASH: the assistant; inside your   zsh shell!"
+        provider = ScriptedProvider("reply: " + first,
+                                    "reply: " + variant + "\ndone")
+        _, emitted = self.run_loop(provider, turns=3)
+        replies = [r for r in self.rows if r["kind"] == "agent_reply"]
+        self.assertEqual(len(replies), 1)
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
+
+    def test_question_only_invocation_shows_only_the_final_reply(self):
+        provider = ScriptedProvider(
+            "reply: I am ash, the assistant inside your zsh shell.",
+            "reply: I am ash; I run shell commands for you inside zsh.\ndone")
+        _, emitted = self.run_loop(provider, turns=4)
+        block = self.reply_text(emitted)
+        self.assertNotIn("the assistant inside your zsh shell.", block)
+        self.assertIn("I run shell commands for you inside zsh.", block)
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
+        rows = [r for r in self.rows if r["kind"] == "agent_reply"]
+        self.assertEqual(len(rows), 2)   # audit keeps both turns
+
+    def test_typographic_dashes_never_reach_the_pane(self):
+        dashed = "I am ash \u2014 the assistant \u2013 inside your zsh."
+        provider = ScriptedProvider("reply: " + dashed + "\ndone")
+        _, emitted = self.run_loop(provider, turns=2)
+        block = self.reply_text(emitted)
+        self.assertNotIn("\u2014", block)
+        self.assertNotIn("\u2013", block)
+        self.assertIn("I am ash, the assistant, inside your zsh.", block)
+        row = [r for r in self.rows if r["kind"] == "agent_reply"][0]
+        self.assertNotIn("\u2014", row["text"])
+        self.assertIn("I am ash, the assistant", row["text"])
+
+    def test_final_outcome_reply_precedes_done_in_the_block(self):
+        commands = ["echo FOURTH >> scratch/note.txt",
+                    "echo FIFTH >> scratch/note.txt",
+                    "wc -l scratch/note.txt"]
+
+        def runner(command, cwd=None, timeout=None):
+            self.exec_calls.append(command)
+            return subprocess.CompletedProcess([], 0, "4 scratch/note.txt", "")
+
+        proposal_lines = "\n".join("propose: " + c for c in commands)
+        provider = ScriptedProvider(
+            "reply: I will append the two lines\n" + proposal_lines,
+            "reply: scratch/note.txt now has 4 lines\ndone")
+        _, emitted = self.run_loop(provider, turns=2, level="L3",
+                                   trigger="repair", runner=runner)
+        block = self.reply_text(emitted)
+        wc = block.index("3. wc -l scratch/note.txt")
+        outcome = block.index("scratch/note.txt now has 4 lines")
+        done = block.index("[ash done] turns=2 reason=done")
+        self.assertLess(wc, outcome)
+        self.assertLess(outcome, done)             # the pane ends with the outcome
+
+    def test_second_query_window_excludes_the_first_task(self):
+        decision = json.dumps({"label": "query", "confidence": 0.9})
+        first = ScriptedProvider(
+            "reply: task one done\npropose: echo FIRST >> scratch/note.txt")
+        ash_shell.ask("? add FIRST to scratch/note.txt", self.session,
+                      decision=decision, provider=first, stream=StringIO())
+        second = ScriptedProvider("reply: task two done\ndone")
+        ash_shell.ask("? report the line count", self.session,
+                      decision=decision, provider=second, stream=StringIO())
+        prompt = second.prompts[0]
+        self.assertIn("report the line count", prompt)   # own query is visible
+        self.assertIn("cwd=", prompt)
+        self.assertNotIn("FIRST", prompt)               # stale task is gone
+        self.assertNotIn("task one", prompt)
+        # the full session stays on disk for audit and attempt counting
+        self.assertTrue(any(r.get("action") == "propose" for r in self.rows))
+
+    def test_within_one_query_all_turns_stay_in_the_window(self):
+        decision = json.dumps({"label": "query", "confidence": 0.9})
+        provider = ScriptedProvider(
+            "reply: adding FOURTH\npropose: echo FOURTH >> scratch/note.txt",
+            "reply: done counting\ndone")
+        ash_shell.ask("? add FOURTH and report the count", self.session,
+                      decision=decision, provider=provider, stream=StringIO(),
+                      turns=2)
+        self.assertEqual(provider.calls, 2)
+        prompt = provider.prompts[1]
+        self.assertIn("add FOURTH", prompt)    # same marker frames turn 2
+        self.assertIn("echo FOURTH", prompt)   # turn 1's proposal is visible
 
     def test_l0_denies_every_turn(self):
         provider = ScriptedProvider("propose: mkdir -p out",

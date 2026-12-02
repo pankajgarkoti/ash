@@ -53,7 +53,10 @@ class ShellTurnsTest(unittest.TestCase):
     """ASH_TURNS pass-through on the shell path used by the zsh fork bridge."""
 
     class Scripted:
+        test_provider = True   # a test double; resolve_provider must keep it
+
         def __init__(self, *replies):
+
             self.replies = list(replies)
             self.calls = 0
 
@@ -67,7 +70,10 @@ class ShellTurnsTest(unittest.TestCase):
         self.env = patch.dict("os.environ", {
             "ASH_SESSIONS_DIR": str(Path(self.tmp.name) / "sessions"),
             "ASH_TRANSCRIPT_DIR": str(Path(self.tmp.name) / "sink"),
+            # Never touch the real opencode credential store from tests.
+            "ASH_OPENCODE_DB": str(Path(self.tmp.name) / "no-such-store.db"),
         })
+
         self.env.start()
         self.addCleanup(self.env.stop)
 

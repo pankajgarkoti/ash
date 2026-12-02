@@ -287,10 +287,11 @@ class AgentLoopTest(unittest.TestCase):
 
     def test_default_model_and_provider_alias(self):
         self.assertEqual(ash_agent.configured_model(),
-                         "opencode/hy4-flash-free#high")
-        with mock.patch.dict(os.environ, {"ASH_AGENT_PROVIDER": "hy4-flash-free"}):
+                         "opencode-go/glm-5.3#high")
+        with mock.patch.dict(os.environ, {"ASH_AGENT_PROVIDER": "glm-5.3"}):
             self.assertEqual(ash_agent.configured_model(),
-                             "opencode/hy4-flash-free#high")
+                             "opencode/glm-5.3#high")
+
 
     def test_offline_refuses_remote_call(self):
         with mock.patch.dict(os.environ, {"ASH_OFFLINE": "1"}), \

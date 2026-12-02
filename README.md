@@ -73,12 +73,15 @@ Press `Ctrl-X a` to open the `ash> ` minibuffer. One bounded agent turn runs, an
 
 ## The opt-in gate
 
-`ASH_AGENT_ENABLED=1` (also `true` or `yes` for the shim) is the only human gate for the agent. With it off, `ash-ask` exits 2 and writes no agent event. With it on, the agent runs one provider call per explicit turn, and at L1+ it executes admitted proposals itself. Provider auth is whatever the `opencode` CLI already has configured; ash reads no credentials. `ASH_OFFLINE=1` refuses the remote call. See [docs/agent-loop.md](docs/agent-loop.md).
+`ASH_AGENT_ENABLED=1` (also `true` or `yes` for the shim) is the only human gate for the agent. With it off, `ash-ask` exits 2 and writes no agent event. With it on, the agent runs one provider call per explicit turn, and at L1+ it executes admitted proposals itself. Provider auth is the stored opencode credential (or `OPENCODE_API_KEY`), read at runtime and never printed; `ASH_PROVIDER_MODE=opencode` falls back to the CLI wrapper. `ASH_OFFLINE=1` refuses the remote call. See [docs/agent-loop.md](docs/agent-loop.md).
 
 ## Execution authority and policy levels
 
 At L1, L2 and L3 both `allow` and `confirm` decisions execute the exact proposed command immediately, including state-changing, destructive and outward commands, with no confirmation step. `deny` blocks execution and L0 is deny-all. Every execution emits a redacted `ash_exec` line and an `agent_exec` transcript row with `acted:true`. The owner explicitly accepted this authority and its risk on 1 Dec 2026. `ash-confirm` is no longer the execution path; it survives as an optional manual replay tool for records that never auto-executed ([docs/confirm.md](docs/confirm.md)).
-Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals. The loop is one turn by default; `--turns N` or `ASH_TURNS=N` selects a bounded multi-turn loop (hard maximum 8) that self-stops on `done` or reports `max-turns`. See `docs/agent-loop.md`.
+Phase 1 still only logs the route and never intervenes. The standalone agent loop's `propose:` gate reads `ASH_LEVEL` (default L1) and applies these rules to proposals. The zsh hooks do not run proposals. The provider is a direct HTTPS call to `opencode-go/glm-5.3#high`: ash's protocol is the system message, the transcript is user data, and the stored credential is read at runtime and never printed. `ASH_PROVIDER_MODE=opencode` keeps the CLI wrapper as an explicit fallback. See `docs/agent-loop.md`.
+
+The loop is one turn by default; `--turns N` or `ASH_TURNS=N` selects a bounded multi-turn loop (hard maximum 8) that self-stops on `done` or reports `max-turns`, with every command's own exit code and output in one ordered block.
+
 
 To enable multi-turn in the zsh playground, export the value in the rc that starts the shell, before sourcing the fork's `ash.zsh`:
 

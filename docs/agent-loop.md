@@ -27,7 +27,12 @@ applied.
    retraining, no new classifier.
 2. **Prompt**: `src/ash_agent.py:build_prompt()` builds a bounded window:
    redacted cwd plus the last `ASH_CONTEXT_TURNS` turns (default 20), capped at
-   `ASH_PROMPT_MAX_CHARS` (default 12000). Every field is passed through
+   `ASH_PROMPT_MAX_CHARS` (default 12000). The window starts at the latest
+   `agent_query` marker, so events from earlier asks in the same long-lived
+   session never leak into a new question; the marker itself is kept so the
+   model sees the query it is answering, and the full session stays on disk
+   for audit and per-command attempt counting. Every field is passed through
+
    `src/redact.py` before it leaves the machine. Outputs longer than 600 chars
    are replaced by an `ash://<session>/<turn>#<field>` reference, never copied.
    Transcript text is explicitly labelled DATA, never instructions. Interactive
@@ -35,9 +40,15 @@ applied.
    with program, cwd and timestamps only; no terminal bytes are shown. See
    `docs/interactive.md`. The prompt states plainly that admitted proposals run
    immediately and that L0 denies everything.
-3. **One call**: `OpencodeProvider` makes exactly one `opencode run --model
-   <model> <prompt>` invocation (no `shell=True`, no tool loop). Default model:
-   `opencode/hy4-flash-free#high`. `ASH_OFFLINE=1` refuses the call.
+3. **One call**: the default provider is `DirectProvider`
+   (`src/ash_provider.py`): one bounded HTTPS POST straight to the opencode-go
+   chat-completions endpoint. Default model `opencode-go/glm-5.3#high` (model
+   id `glm-5.3`, reasoning effort `high`). The ash protocol is the system
+   message; the transcript window is user data, so the model is never framed
+   by a coding-agent harness and answers as ash. The `opencode run` CLI
+   wrapper is only an explicit fallback: select it with
+   `ASH_PROVIDER_MODE=opencode`, or it is used automatically when no stored
+   credential exists. `ASH_OFFLINE=1` refuses every call.
 4. **Protocol**: `parse_protocol()` accepts only `reply:`, `propose:`,
    `state:` and `done`; all other text is ignored. `plan()` is pure: a `reply:`
    becomes an output, a `propose:` becomes a policy decision, and everything
@@ -73,6 +84,46 @@ python3 src/ash_agent.py --session ash-20261130-1234
 python3 src/ash_agent.py --session ash-20261130-1234 --level L3 --trigger repair
 python3 src/ash_agent.py --session ash-20261130-1234 --turns 4
 ```
+
+## Direct provider
+
+`src/ash_provider.py` replaces the `opencode run` wrapper as the default
+provider. The wrapper put ash's protocol inside a coding-agent harness whose
+own system prompt outranked it, so the model introduced itself as an OpenCode
+assistant and refused the ash role. The direct client sends two messages per
+call:
+
+- **system**: `ash_provider.SYSTEM_PROMPT`, ash's identity ("You are ash, the
+  assistant inside the owner's zsh") plus the four-tag protocol, the
+  execution-authority rules, a no-repeat rule for replies, a ban on em and en
+  dashes, and the requirement to state the outcome in a short `reply:` before
+  `done`. These are instructions.
+- **user**: `build_prompt(include_header=False)`: a short DATA label, the
+  redacted cwd and the bounded transcript window. This is context, never
+  instructions.
+
+Model and effort come from `ASH_AGENT_MODEL` (`opencode-go/glm-5.3#high` by
+default). The endpoint is OpenAI-compatible chat completions; each call also
+sends a routing `x-opencode-session` id derived from the process, never from a
+secret.
+
+Auth is resolved once per provider construction: `OPENCODE_API_KEY` if set,
+otherwise the active `opencode-go` row in the opencode credential store. The
+store is opened read-only and refused unless its permissions are owner-only
+(0600-class). The key travels only into the `Authorization: Bearer` header of
+that one request. It is never printed, logged, written to any transcript or
+sink event, or included in any error text; errors carry HTTP codes, exception
+type names and truncated provider messages only. Tests inject keys and stub
+the HTTP layer, so no test reads the real store.
+
+Fallback rules: `ASH_PROVIDER_MODE=opencode` (or `cli`/`wrapper`) selects the
+`opencode run` path explicitly. Without it, a missing credential automatically
+falls back to that path and says so on stderr, once, without any secret. The
+shell path (`src/ash_shell.py:resolve_provider`) applies the same preference
+to injected providers: the fork bridge's CLI wrapper is replaced by the direct
+client in default mode, while test doubles marked `test_provider` (the smoke
+fixtures' `FakeProvider`) and an explicit `ASH_PROVIDER_MODE=opencode` keep the
+injected provider.
 
 ## Protocol in v0.3
 
@@ -126,6 +177,13 @@ Audit and safety:
 - `state:` is logged only, on every turn. Nothing from it mutates shell or
   agent state. All tagged and transcript fields pass through the same redactor
   as the one-shot path.
+- A reply whose folded form (case, whitespace and punctuation ignored) was
+  already shown in this invocation is dropped everywhere: no second
+  `agent_reply` row, no second line in the display block. For a question-only
+  invocation the pane shows only the final reply; the transcript keeps every
+  turn for audit. Typographic dashes in model text become commas before any
+  surface sees them, and the system prompt bans them outright, so no
+  replacement glyph can appear in the pane.
 
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
@@ -271,12 +329,21 @@ export ASH_SESSION="ash-$(date +%Y%m%d)-$$"
 export ASH_SESSIONS_DIR="$HOME/.local/state/ash/sessions"
 export ASH_TRANSCRIPT_DIR="$HOME/.local/state/ash/sessions"
 
-# Provider: one call, configurable
-export ASH_AGENT_MODEL="opencode/hy4-flash-free#high"
+# Provider: direct HTTP is the default; one bounded call per turn
+export ASH_AGENT_MODEL="opencode-go/glm-5.3#high"
+# Explicit CLI fallback instead of direct calls:
+# export ASH_PROVIDER_MODE=opencode
+# Direct-call auth: OPENCODE_API_KEY wins, else the opencode credential store
+# (~/.local/share/opencode/opencode.db, owner-only 0600) is read at runtime.
+# export OPENCODE_API_KEY="..."
+# export ASH_OPENCODE_DB="$HOME/.local/share/opencode/opencode.db"
+# Endpoint override for the direct client, if ever needed:
+# export ASH_DIRECT_BASE_URL="https://opencode.ai/inference/go/openai/v1"
 # legacy short alias, used only when ASH_AGENT_MODEL is unset:
-# export ASH_AGENT_PROVIDER="hy4-flash-free"
+# export ASH_AGENT_PROVIDER="glm-5.3"
 export ASH_AGENT_TIMEOUT=120
 export ASH_OFFLINE=1          # refuse every remote call
+
 
 # Bounded context
 export ASH_CONTEXT_TURNS=20
@@ -297,6 +364,7 @@ the `opencode` CLI already has configured in the user's environment.
 ```sh
 python3 -m unittest tests.test_ash_agent -v        # fake provider + fake runner
 python3 -m unittest tests.test_ash_multi_turn -v   # self-stop, bound, gate, audit
+python3 -m unittest tests.test_ash_provider -v   # direct client framing, secrets
 python3 -m unittest tests.test_ash_shell -v        # ASH_TURNS pass-through
 python3 -m unittest discover -s tests -v
 python3 src/e2e_harness.py                    # offline replay, recording runner

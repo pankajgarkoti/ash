@@ -71,12 +71,13 @@ class MultiTurnTest(unittest.TestCase):
         return subprocess.CompletedProcess([], 0, "runner output", "")
 
     def run_loop(self, provider, turns=None, level="L1", trigger="?",
-                 runner=None):
+                 runner=None, session=None):
         out = StringIO()
         with mock.patch.object(ash_agent, "OpencodeProvider",
                                side_effect=AssertionError("network used!")):
-            outputs = ash_agent.run(self.session, provider=provider, stream=out,
-                                    level=level, trigger=trigger, turns=turns,
+            outputs = ash_agent.run(session or self.session, provider=provider,
+                                    stream=out, level=level, trigger=trigger,
+                                    turns=turns,
                                     runner=runner or self.recording_runner)
         return outputs, out.getvalue()
 
@@ -208,8 +209,9 @@ class MultiTurnTest(unittest.TestCase):
         proposal_lines = "\n".join("propose: " + c for c, _, _ in commands)
         provider = ScriptedProvider("reply: writing\n" + proposal_lines,
                                     "reply: counted\ndone")
-        _, emitted = self.run_loop(provider, turns=2, level="L3",
-                                   trigger="repair", runner=runner)
+        with mock.patch.dict(os.environ, {"ASH_DEBUG": "1"}):
+            _, emitted = self.run_loop(provider, turns=2, level="L3",
+                                       trigger="repair", runner=runner)
         block = self.reply_text(emitted)
         self.assertEqual(self.exec_calls, [c for c, _, _ in commands])
         self.assertTrue(block.startswith("[ash executed] 3 command(s), in order:"))
@@ -223,6 +225,8 @@ class MultiTurnTest(unittest.TestCase):
         self.assertGreater(block.index("3 scratch/note.txt"), third)
         self.assertNotIn("3 scratch/note.txt", block[first:second])
         self.assertIn("[ash done] turns=2 reason=done", block)
+        self.assertIn("[ash debug] turns=2/2 reason=done proposals=3 "
+                      "executed=3 denied=0 duplicates=0", block)
 
         # The fork bridge drops a second line starting with the exec header.
         # Only the summary header is allowed to use it; all three commands
@@ -283,6 +287,34 @@ class MultiTurnTest(unittest.TestCase):
         self.assertNotIn("\u2014", row["text"])
         self.assertIn("I am ash, the assistant", row["text"])
 
+    def test_normal_mode_shows_only_the_query_result(self):
+        commands = [
+            ("echo FOURTH >> scratch/note.txt", 0, ""),
+            ("echo FIFTH >> scratch/note.txt", 0, ""),
+            ("wc -l scratch/note.txt", 0, "3 scratch/note.txt"),
+        ]
+
+        def runner(command, cwd=None, timeout=None):
+            self.exec_calls.append(command)
+            for name, code, output in commands:
+                if command == name:
+                    return subprocess.CompletedProcess([], code, output, "")
+            raise AssertionError("unexpected command: %s" % command)
+
+        proposal_lines = "\n".join("propose: " + c for c, _, _ in commands)
+        provider = ScriptedProvider("reply: writing\n" + proposal_lines,
+                                    "reply: the line count is 3\ndone")
+        _, emitted = self.run_loop(provider, turns=2, level="L3",
+                                   trigger="repair", runner=runner)
+        block = self.reply_text(emitted)
+        for internal in ("[ash executed]", "[ash done]", "[ash debug]",
+                         "exit=", "turns=", "reason=", "writing"):
+            self.assertNotIn(internal, block)
+        self.assertIn("3 scratch/note.txt", block)
+        self.assertTrue(block.rstrip().endswith("the line count is 3"))
+        # The tagged ash_done line stays machine-facing in normal mode.
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
+
     def test_final_outcome_reply_precedes_done_in_the_block(self):
         commands = ["echo FOURTH >> scratch/note.txt",
                     "echo FIFTH >> scratch/note.txt",
@@ -296,14 +328,17 @@ class MultiTurnTest(unittest.TestCase):
         provider = ScriptedProvider(
             "reply: I will append the two lines\n" + proposal_lines,
             "reply: scratch/note.txt now has 4 lines\ndone")
-        _, emitted = self.run_loop(provider, turns=2, level="L3",
-                                   trigger="repair", runner=runner)
+        with mock.patch.dict(os.environ, {"ASH_DEBUG": "1"}):
+            _, emitted = self.run_loop(provider, turns=2, level="L3",
+                                       trigger="repair", runner=runner)
         block = self.reply_text(emitted)
         wc = block.index("3. wc -l scratch/note.txt")
         outcome = block.index("scratch/note.txt now has 4 lines")
         done = block.index("[ash done] turns=2 reason=done")
         self.assertLess(wc, outcome)
         self.assertLess(outcome, done)             # the pane ends with the outcome
+        self.assertIn("[ash debug] turns=2/2 reason=done proposals=3 "
+                      "executed=3 denied=0 duplicates=0", block)
 
     def test_second_query_window_excludes_the_first_task(self):
         decision = json.dumps({"label": "query", "confidence": 0.9})
@@ -365,27 +400,94 @@ class MultiTurnTest(unittest.TestCase):
         self.assertEqual(len(self.tagged(emitted, "ash_exec")), 2)
         self.assertEqual(self.done_fields(emitted)["reason"], "done")
 
-    def test_exact_repeat_across_turns_still_hits_the_cap(self):
+    def test_exact_repeat_across_turns_stops_grounded(self):
         command = "printf SAME >> scratch/note.txt"
         provider = ScriptedProvider("propose: " + command,
                                     "propose: " + command,
                                     "propose: " + command + "\ndone")
         outputs, emitted = self.run_loop(provider, turns=3, level="L3",
                                          trigger="repair")
+        # The repeat turn is wasted: the loop stops without a third call.
+        self.assertEqual(provider.calls, 2)
         proposals = [o for o in outputs if o.kind == "ash_propose"]
-        self.assertEqual([o.attempt for o in proposals], [1, 2, 3])
-        self.assertEqual([o.decision for o in proposals],
-                         ["allow", "allow", "deny"])
-        self.assertIn("attempt cap of 2 reached", proposals[2].reason)
-        # No duplicate execution, and the capped attempt runs nothing.
+        self.assertEqual([o.attempt for o in proposals], [1, 2])
+        self.assertEqual([o.decision for o in proposals], ["allow", "allow"])
         self.assertEqual(self.exec_calls, [command])
         self.assertEqual(len(self.tagged(emitted, "ash_exec")), 1)
+        self.assertEqual(self.done_fields(emitted)["reason"], "grounded")
         rows = [r for r in self.of_kind("agent_action")
                 if r["action"] == "propose"]
-        self.assertEqual(len(rows), 3)
+        self.assertEqual(len(rows), 2)
         self.assertTrue(rows[1]["duplicate"])
         self.assertFalse(rows[1]["executed"])
-        self.assertFalse(rows[2]["executed"])
+        end = self.of_kind("agent_turn_end")[-1]
+        self.assertIs(end["guarded"], True)
+
+    def _note_task_runner(self, command, cwd=None, timeout=None):
+        self.exec_calls.append(command)
+        if command == "wc -l scratch/note.txt":
+            return subprocess.CompletedProcess([], 0, "3", "")
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    def test_guarded_stop_grounds_the_result_after_duplicate_reproposals(self):
+        writes = ["echo FOURTH >> scratch/note.txt",
+                  "echo FIFTH >> scratch/note.txt"]
+        session = "grounded-violation"
+        provider = ScriptedProvider(
+            "reply: I will append the two lines\n"
+            + "\n".join("propose: " + c for c in writes)
+            + "\npropose: wc -l scratch/note.txt",
+            # The violating turn: same writes again plus a hallucinated count.
+            "reply: The line count is 5.\n"
+            + "\n".join("propose: " + c for c in writes))
+        _, emitted = self.run_loop(provider, turns=4, level="L3",
+                                   trigger="repair",
+                                   runner=self._note_task_runner,
+                                   session=session)
+        self.assertEqual(provider.calls, 2)          # no third provider call
+        self.assertEqual(self.exec_calls,
+                         writes + ["wc -l scratch/note.txt"])
+        block = self.reply_text(emitted)
+        self.assertNotIn("5", block)                # the hallucination is gone
+        self.assertTrue(block.rstrip().endswith("3"))
+        self.assertEqual(self.done_fields(emitted)["reason"], "grounded")
+        stop = [r for r in ash_agent.read_events(session)
+                if r["kind"] == "agent_done"][0]
+        self.assertEqual(stop["reason"], "grounded")
+        with mock.patch.dict(os.environ, {"ASH_DEBUG": "1"}):
+            provider = ScriptedProvider(
+                "reply: I will append the two lines\n"
+                + "\n".join("propose: " + c for c in writes)
+                + "\npropose: wc -l scratch/note.txt",
+                "reply: The line count is 5.\n"
+                + "\n".join("propose: " + c for c in writes))
+            self.exec_calls = []
+            _, emitted = self.run_loop(provider, turns=4, level="L3",
+                                       trigger="repair",
+                                       runner=self._note_task_runner,
+                                       session="grounded-debug")
+        debug_block = self.reply_text(emitted)
+        self.assertIn("[ash grounded] 3", debug_block)
+        self.assertIn("reason=grounded", emitted)
+
+    def test_complying_report_turn_states_the_captured_value(self):
+        writes = ["echo FOURTH >> scratch/note.txt",
+                  "echo FIFTH >> scratch/note.txt"]
+        provider = ScriptedProvider(
+            "reply: I will append the two lines\n"
+            + "\n".join("propose: " + c for c in writes)
+            + "\npropose: wc -l scratch/note.txt",
+            "reply: the line count is 3\ndone")
+        _, emitted = self.run_loop(provider, turns=3, level="L3",
+                                   trigger="repair",
+                                   runner=self._note_task_runner,
+                                   session="grounded-comply")
+        self.assertEqual(provider.calls, 2)
+        self.assertEqual(self.exec_calls,
+                         writes + ["wc -l scratch/note.txt"])
+        block = self.reply_text(emitted)
+        self.assertTrue(block.rstrip().endswith("the line count is 3"))
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
 
     # ---- bounds, audit and redaction ------------------------------------- #
 

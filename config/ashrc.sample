@@ -1,0 +1,31 @@
+# Sample .ashrc — copy to ~/.ashrc (user defaults) and/or ./.ashrc
+# (project-local overrides). ash reads this file directly; nothing here is
+# executed. The lines are zsh-syntax on purpose: when the fork grows real
+# ash_* builtins, the same file works unchanged as sourced shell config.
+#
+# Precedence, lowest to highest:
+#   ~/.ashrc  <  ./.ashrc  <  ASH_* environment  <  CLI flags / call args
+
+# Official provider: direct HTTPS calls to the opencode-go endpoint using the
+# stored opencode credential (read at runtime, never printed). This is the
+# default; the line is shown for clarity.
+ash_provider "opencode"
+
+# Model and reasoning effort for the provider, as <model-id>#<effort>.
+# Overrides: ASH_AGENT_MODEL; default opencode-go/glm-5.3#high.
+ash_model "opencode-go/glm-5.3#high"
+
+# Optional loop bound (1..8, clamped). Overrides: ASH_TURNS; default 1.
+# ash_turns 2
+
+# Optional intervention level L0..L3. Overrides: ASH_LEVEL; default L1.
+# ash_level L2
+
+# Debug mode: OFF by default. When on, the pane exposes turns, stop reasons,
+# per-command exit codes and an audit summary for diagnosis; when off, the
+# pane shows only the query's result. Overrides: ASH_DEBUG=1.
+# ash_debug on
+
+# Explicit CLI wrapper instead of direct calls (rare; the wrapper frames the
+# model in the opencode coding harness):
+# ash_provider "cli"

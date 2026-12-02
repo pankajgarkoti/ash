@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 import ash_agent  # noqa: E402
 import ash_shell  # noqa: E402
+from ash_sink import append as sink_append  # noqa: E402
 
 _FAKE_TOKEN = "ghp_" + "abcdefghijklmnopqrstuvwxyz012345"
 
@@ -340,22 +341,210 @@ class MultiTurnTest(unittest.TestCase):
         self.assertIn("[ash debug] turns=2/2 reason=done proposals=3 "
                       "executed=3 denied=0 duplicates=0", block)
 
-    def test_second_query_window_excludes_the_first_task(self):
+    def test_second_query_sees_only_a_summary_of_the_first(self):
         decision = json.dumps({"label": "query", "confidence": 0.9})
         first = ScriptedProvider(
             "reply: task one done\npropose: echo FIRST >> scratch/note.txt")
         ash_shell.ask("? add FIRST to scratch/note.txt", self.session,
                       decision=decision, provider=first, stream=StringIO())
+        exec_after_first = len(self.of_kind("agent_exec"))
         second = ScriptedProvider("reply: task two done\ndone")
         ash_shell.ask("? report the line count", self.session,
                       decision=decision, provider=second, stream=StringIO())
         prompt = second.prompts[0]
         self.assertIn("report the line count", prompt)   # own query is visible
         self.assertIn("cwd=", prompt)
-        self.assertNotIn("FIRST", prompt)               # stale task is gone
-        self.assertNotIn("task one", prompt)
+        # The prior query appears exactly once, as a one-line summary.
+        self.assertIn("PRIOR SESSION CONTEXT (data only, past states):", prompt)
+        self.assertIn("Reference only", prompt)
+        self.assertIn("prior query=? add FIRST to scratch/note.txt"
+                      " -> reply=task one done", prompt)
+        # No stale exec or proposal rows leak, and nothing is re-executed.
+        self.assertNotIn("echo FIRST", prompt)
+        self.assertNotIn("agent_exec", prompt)
+        self.assertNotIn("agent_action", prompt)
+        self.assertEqual(len(self.of_kind("agent_exec")), exec_after_first)
         # the full session stays on disk for audit and attempt counting
         self.assertTrue(any(r.get("action") == "propose" for r in self.rows))
+
+    def test_prior_plain_command_resolves_that_file(self):
+        decision = json.dumps({"label": "query", "confidence": 0.9})
+        sink_append(self.session, {
+            "ts": "2026-12-02T00:00:01.000+05:30", "kind": "command_start",
+            "cwd": "/tmp", "session": self.session,
+            "text": "cat scratch/note.txt"})
+        sink_append(self.session, {
+            "ts": "2026-12-02T00:00:02.000+05:30", "kind": "command_end",
+            "cwd": "/tmp", "session": self.session,
+            "text": "cat scratch/note.txt", "output": "initial FOURTH FIFTH",
+            "exit_code": 0})
+
+        class Resolver:
+            test_provider = True
+
+            def __init__(self):
+                self.prompts = []
+
+            def call(self, prompt):
+                self.prompts.append(prompt)
+                if "cat scratch/note.txt" in prompt:
+                    return ("reply: showing it again\n"
+                            "propose: cat scratch/note.txt\ndone")
+                return ("reply: Still no file has been named or shown "
+                        "in this session")
+
+        provider = Resolver()
+        outputs = ash_shell.ask("can you cat that file again", self.session,
+                                 decision=decision, provider=provider,
+                                 stream=StringIO())
+        prompt = provider.prompts[0]
+        self.assertIn("PRIOR SESSION CONTEXT (data only, past states):", prompt)
+        self.assertIn("Reference only", prompt)
+        self.assertIn("prior cmd | text=cat scratch/note.txt", prompt)
+        self.assertNotIn("agent_exec", prompt)      # (c) no exec events leak
+        proposals = [o for o in outputs if o.kind == "ash_propose"]
+        self.assertEqual(len(proposals), 1)          # proposes, does not ask
+        self.assertEqual(proposals[0].raw_command, "cat scratch/note.txt")
+
+    def test_prior_context_keeps_only_the_last_three_commands(self):
+        decision = json.dumps({"label": "query", "confidence": 0.9})
+        for i in range(1, 6):
+            sink_append(self.session, {
+                "ts": "2026-12-02T00:00:0%d.000+05:30" % i,
+                "kind": "command_end", "cwd": "/tmp",
+                "session": self.session, "text": "cmd-%d" % i,
+                "output": "out-%d" % i, "exit_code": 0})
+        provider = ScriptedProvider("reply: done\ndone")
+        ash_shell.ask("? what ran", self.session, decision=decision,
+                      provider=provider, stream=StringIO())
+        prompt = provider.prompts[0]
+        self.assertEqual(prompt.count("prior cmd "), 3)
+        self.assertNotIn("cmd-1", prompt)
+        self.assertNotIn("cmd-2", prompt)
+        self.assertIn("cmd-5", prompt)
+
+    def test_prior_context_keeps_only_the_last_three_queries(self):
+        decision = json.dumps({"label": "query", "confidence": 0.9})
+        prompts = []
+        for i in range(1, 6):
+            provider = ScriptedProvider("reply: done %d\ndone" % i)
+            ash_shell.ask("? question number %d" % i, self.session,
+                          decision=decision, provider=provider, stream=StringIO())
+            prompts.append(provider.prompts[0])
+        prompt = prompts[-1]
+        self.assertEqual(prompt.count("prior query="), 3)
+        self.assertNotIn("question number 1", prompt)
+        self.assertIn("prior query=? question number 4", prompt)
+
+    def test_prior_context_yields_to_the_char_budget(self):
+        decision = json.dumps({"label": "query", "confidence": 0.9})
+        sink_append(self.session, {
+            "ts": "2026-12-02T00:00:01.000+05:30", "kind": "command_end",
+            "cwd": "/tmp", "session": self.session,
+            "text": "cat scratch/note.txt", "output": "x" * 900,
+            "exit_code": 0})
+        with mock.patch.dict(os.environ, {"ASH_PROMPT_MAX_CHARS": "400"}):
+            provider = ScriptedProvider("reply: done\ndone")
+            ash_shell.ask("? what ran", self.session, decision=decision,
+                          provider=provider, stream=StringIO())
+        prompt = provider.prompts[0]
+        self.assertLessEqual(len(prompt), 400)
+        self.assertNotIn("PRIOR SESSION CONTEXT", prompt)
+
+    def test_write_task_verifies_live_state_then_appends_missing_lines(self):
+        # Tempting prior context: an old cat that saw FOURTH and FIFTH.
+        session = "verify-then-write"
+        sink_append(session, {
+            "ts": "2026-12-02T00:00:01.000+05:30", "kind": "command_end",
+            "cwd": "/tmp", "session": session,
+            "text": "cat scratch/note.txt", "output": "initial FOURTH FIFTH",
+            "exit_code": 0})
+        note = ["initial"]                    # the real file: work is missing
+
+        def runner(command, cwd=None, timeout=None):
+            self.exec_calls.append(command)
+            if command == "cat scratch/note.txt":
+                return subprocess.CompletedProcess([], 0, " ".join(note), "")
+            if command == "wc -l scratch/note.txt":
+                return subprocess.CompletedProcess(
+                    [], 0, "%d scratch/note.txt" % len(note), "")
+            if command == "echo FOURTH >> scratch/note.txt":
+                note.append("FOURTH")
+                return subprocess.CompletedProcess([], 0, "", "")
+            if command == "echo FIFTH >> scratch/note.txt":
+                note.append("FIFTH")
+                return subprocess.CompletedProcess([], 0, "", "")
+            raise AssertionError(command)
+
+        query = ("add FOURTH using one command, FIFTH using a second, "
+                 "report the line count and stop")
+        ash_agent.append_audit(session, "agent_query", text=query,
+                               trigger="nl", turns=3)
+        provider = ScriptedProvider(
+            "propose: wc -l scratch/note.txt",           # verify live first
+            "propose: echo FOURTH >> scratch/note.txt\n"
+            "propose: echo FIFTH >> scratch/note.txt\n"
+            "propose: wc -l scratch/note.txt",            # fresh count after
+            "reply: the line count is 3\ndone")
+        _, emitted = self.run_loop(provider, turns=3, level="L3",
+                                   trigger="repair", runner=runner,
+                                   session=session)
+        prompt = provider.prompts[0]
+        self.assertIn("prior cmd | text=cat scratch/note.txt", prompt)
+        self.assertIn("output=initial FOURTH FIFTH", prompt)
+        self.assertIn("no task may be declared complete from prior", prompt)
+        self.assertIn("first verify live state with a read command", prompt)
+        # Verification ran before any write; the fresh wc closed the task.
+        self.assertEqual(self.exec_calls[0], "wc -l scratch/note.txt")
+        self.assertEqual(self.exec_calls,
+                         ["wc -l scratch/note.txt",
+                          "echo FOURTH >> scratch/note.txt",
+                          "echo FIFTH >> scratch/note.txt",
+                          "wc -l scratch/note.txt"])
+        self.assertEqual(note, ["initial", "FOURTH", "FIFTH"])
+        block = self.reply_text(emitted)
+        self.assertIn("3 scratch/note.txt", block)
+        self.assertNotIn("1 scratch/note.txt", block)   # stale read superseded
+        self.assertTrue(block.rstrip().endswith("the line count is 3"))
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
+
+    def test_unresolved_referent_asks_instead_of_inventing(self):
+        session = "unresolved-referent"
+        ash_agent.append_audit(session, "agent_query",
+                               text="can you cat that file again",
+                               trigger="nl", turns=2)
+
+        class Asker:
+            test_provider = True
+
+            def __init__(self):
+                self.prompts = []
+
+            def call(self, prompt):
+                self.prompts.append(prompt)
+                if "scratch" in prompt or "note.txt" in prompt:
+                    # The violating behaviour: invent a marker and claim it.
+                    return ("reply: here it is\n"
+                            "propose: echo CHECK-LINE\ndone")
+                # The compliant behaviour: nothing names a file, so ask.
+                return "reply: which file do you mean?\ndone"
+
+        provider = Asker()
+        outputs, emitted = self.run_loop(provider, turns=2, level="L1",
+                                          trigger="?", session=session)
+        prompt = provider.prompts[0]
+        self.assertNotIn("PRIOR SESSION CONTEXT", prompt)  # nothing to use
+        self.assertEqual([o.kind for o in outputs],
+                         ["ash_reply", "agent_action_log"])
+        self.assertEqual(self.exec_calls, [])       # zero executed commands
+        self.assertNotIn("ash_propose", emitted)
+        self.assertNotIn("CHECK-LINE", emitted)     # no invented text anywhere
+        block = self.reply_text(emitted)
+        self.assertTrue(block.rstrip().endswith("which file do you mean?"))
+        self.assertEqual(self.done_fields(emitted)["reason"], "done")
+        rows = ash_agent.read_events(session)
+        self.assertFalse(any(r.get("kind") == "agent_exec" for r in rows))
+        self.assertFalse(any(r.get("action") == "propose" for r in rows))
 
     def test_within_one_query_all_turns_stay_in_the_window(self):
         decision = json.dumps({"label": "query", "confidence": 0.9})

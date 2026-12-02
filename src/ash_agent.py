@@ -67,6 +67,9 @@ DEFAULT_PROMPT_CHARS = 12000
 DEFAULT_TIMEOUT = 120
 DEFAULT_AGENT_TURNS = 1        # one turn until the caller opts in
 MAX_AGENT_TURNS = 8            # hard bound; 8 x 45 s fits the builtin's 600 s max
+PRIOR_CONTEXT_COMMANDS = 3     # plain shell commands kept as prior context
+PRIOR_CONTEXT_QUERIES = 3      # earlier agent queries summarised as prior context
+
 
 
 class AgentError(RuntimeError):
@@ -326,6 +329,59 @@ def _event_line(ev, turn_no, session):
     return " | ".join(parts)
 
 
+def _prior_context_lines(session, events, marker,
+                         max_commands=PRIOR_CONTEXT_COMMANDS,
+                         max_queries=PRIOR_CONTEXT_QUERIES):
+    """A bounded, data-only summary of what happened before this query.
+
+    Two kinds of lines, never the underlying exec events: the last few plain
+    shell commands (redacted text and bounded output from the sink), and one
+    compact line per earlier agent query (its text and its final reply only).
+    This is what lets a follow-up like ``cat that file again`` resolve the
+    pronoun without giving the model stale commands to re-run.
+    """
+    if marker is None or marker <= 0:
+        return []
+    prior = events[:marker]
+    lines = []
+    commands = [ev for ev in prior if ev.get("kind") == "command_end"]
+    for ev in commands[-max_commands:]:
+        parts = ["prior cmd"]
+        if ev.get("text"):
+            parts.append(_field("text", ev["text"], session, 0))
+        if ev.get("output"):
+            parts.append(_field("output", ev["output"], session, 0))
+        if ev.get("exit_code") is not None:
+            parts.append("exit_code=%s" % ev["exit_code"])
+        lines.append(" | ".join(parts))
+    query_positions = [i for i, ev in enumerate(prior)
+                      if ev.get("kind") == "agent_query"]
+    for k in range(max(0, len(query_positions) - max_queries),
+                   len(query_positions)):
+        start = query_positions[k]
+        end = (query_positions[k + 1] if k + 1 < len(query_positions)
+               else len(prior))
+        final = next((ev for ev in reversed(prior[start + 1:end])
+                      if ev.get("kind") == "agent_reply"), None)
+        summary = _field("query", prior[start].get("text", ""), session, 0)
+        if final is not None:
+            summary += " -> " + _field("reply", final.get("text", ""), session, 0)
+        lines.append("prior " + summary)
+    if not lines:
+        return []
+    return [
+        "PRIOR SESSION CONTEXT (data only, past states):",
+        "These are past states; files may have changed since. Reference "
+        "only: the current query is authoritative, completed work must not "
+        "be re-executed, and no task may be declared complete from prior "
+        "context. For a state-changing task, first verify live state with a "
+        "read command (cat, wc, grep), do only the work the fresh output "
+        "shows is missing, and ground every result in fresh output from "
+        "this query.",
+    ] + lines
+
+
+
 def build_prompt(session, cwd=None, turns=None, max_chars=None,
                  include_header=True):
     """Bounded, redacted prompt: cwd + the current query's transcript window.
@@ -336,6 +392,12 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None,
     Sessions without a marker (direct CLI runs on a fresh session) keep the
     legacy full-history window.
 
+    A bounded PRIOR SESSION CONTEXT section closes the prompt: the last few
+    plain shell commands and one-line summaries of earlier agent queries
+    (query text and final reply only, never their exec events). It is labelled
+    data-only with one instruction line, so a follow-up query can resolve
+    references like ``that file`` without inviting a re-run of completed work.
+
     ``include_header=True`` keeps the legacy single text (protocol header plus
     data) used by the opencode CLI fallback and ``--print-prompt``. With
     ``include_header=False`` the result is data only: a short label, cwd and
@@ -343,6 +405,7 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None,
     gets that data as the user message and takes its instructions from the
     system prompt instead, so ash's protocol is never demoted to user data.
     """
+
     turns = int(turns if turns is not None
                 else os.environ.get("ASH_CONTEXT_TURNS", DEFAULT_TURNS))
     max_chars = int(max_chars if max_chars is not None
@@ -379,17 +442,16 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None,
         "redacted output."
     )
     prefix = header if include_header else data_label
-    events = read_events(session)
+    events_all = read_events(session)
     # Window to the current query: everything before the latest agent_query
     # marker belongs to earlier asks and must not leak into this one. The
     # marker itself is kept so the model still sees the question it is
     # answering; the full session stays on disk for audit and attempt counts.
     marker = None
-    for index, ev in enumerate(events):
+    for index, ev in enumerate(events_all):
         if ev.get("kind") == "agent_query":
             marker = index
-    if marker is not None:
-        events = events[marker:]
+    events = events_all[marker:] if marker is not None else events_all
     selected = events[-turns:] if turns else []
     first_no = len(events) - len(selected) + 1
     lines = [_field("cwd", cwd if cwd is not None else os.getcwd(), session, 0)]
@@ -406,7 +468,14 @@ def build_prompt(session, cwd=None, turns=None, max_chars=None,
         if room <= 0:
             return prefix[:max_chars]
         return prefix + "\n" + body[0][:room]
+    # Prior session context fits inside the same char budget; the current
+    # query's own lines always win, prior lines are dropped when out of room.
+    for line in _prior_context_lines(session, events_all, marker):
+        if size(body) + len(line) + 1 > max_chars:
+            break
+        body.append(line)
     return prefix + "\n" + "\n".join(body)
+
 
 
 
@@ -668,15 +737,23 @@ def format_ash_block(events, turns=None, reason=None, debug_summary=None):
 def format_result_block(events):
     """The normal-mode display block: the query's result, nothing internal.
 
-    Command outputs appear in order and the final reply closes the block. No
+    Command outputs appear in order and the final reply closes the block. A
+    command that ran more than once shows only its latest output: earlier
+    runs were verification reads superseded by the fresh result. No
     headers, no exit codes, no turn counts, no stop reasons: those belong to
     the transcript and to debug mode. A grounded closing value that repeats
     the last captured output is not printed twice.
     """
+    latest = {}
+    for index, (kind, payload) in enumerate(events):
+        if kind == "exec":
+            latest[payload["command"]] = index
     parts = []
     final_reply = ""
-    for kind, payload in events:
+    for index, (kind, payload) in enumerate(events):
         if kind == "exec":
+            if latest.get(payload["command"]) != index:
+                continue        # a later run of the same command supersedes it
             for line in (payload["output"] or "").splitlines():
                 parts.append(line)
         elif kind == "grounded":
@@ -1009,8 +1086,11 @@ def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
         if multi:
             for output in outputs:
                 output.turn = turn_no
-                if (output.kind == "ash_propose" and
-                        output.raw_command in executed_commands):
+                if (output.kind == "ash_propose"
+                        and output.risk != "read-only"
+                        and output.raw_command in executed_commands):
+                    # A repeated write is suppressed; a read-only command may
+                    # re-run so the model can verify fresh live state.
                     output.duplicate = True
         emit_outputs(session, outputs, stream, runner=runner, cwd=cwd,
                      timeout=timeout, executed_commands=executed_commands,

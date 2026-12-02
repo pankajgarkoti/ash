@@ -249,6 +249,12 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
 			 ev->reason);
 		add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap, b);
 	    }
+	} else if (!strcmp(ev->kind, "bg")) {
+	    /* Background start and completion notices are user-visible in
+	     * normal mode, without becoming the final model reply. */
+	    if (ev->reply[0])
+		add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap,
+			 ash_strdup(ev->reply));
 	} else if (!strcmp(ev->kind, "reply")) {
 	    free(final_reply);
 	    final_reply = ash_strdup(ev->reply);

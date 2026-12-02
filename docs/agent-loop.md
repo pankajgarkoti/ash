@@ -496,10 +496,12 @@ wrapper fallback inherits whatever auth the `opencode` CLI has configured.
 running after the wait is moved to a background job, never killed. It gets a
 shell id, a PID and a bounded output file under `ASH_SESSIONS_DIR`. The next
 turn carries a `background_complete` transcript event and a USER notification
-element with the exit code and bounded output. `done` with a pending job stops
-the turn immediately, emits a `background_pending` event and display notice
-with the shell id and output file, and returns control to the prompt. The
-completion is injected before the first provider call of a later run. The job
+element with the exit code and bounded output. A backgrounded command ends the
+turn immediately and unconditionally, whether or not the model emitted `done`,
+with stop reason `backgrounded`. It emits a `background_pending` event and
+display notice with the shell id and output file, and returns control to the
+prompt without waiting for the job. The completion is injected before the first
+provider call of a later run. The job
 registry lives for the whole process and only reclaims finished records when
 the table is full. A failed provider call is first retried on the unchanged
 message array, then gets at most two bounded recovery attempts that each add a

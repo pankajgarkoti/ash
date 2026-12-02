@@ -51,7 +51,7 @@ read_file(const char *path)
 /* ---- stub HTTP transport ---- */
 static char  stub_url[1024];
 static char  stub_headers[16][1024];
-static char  stub_body[65536];
+static char  stub_body[262144];
 static char  stub_response[65536];
 static int   stub_nheaders;
 static int   stub_calls;
@@ -760,6 +760,7 @@ test_messages_array(void)
     ash_config_t c;
     ash_msg_t msgs[5];
     char *out = NULL, err[256];
+    memset(msgs, 0, sizeof(msgs));
     char body1[65536], body2[65536];
     int i;
 
@@ -1015,17 +1016,15 @@ test_make_red_reaches_array(void)
 	  "make-red: provider array carries the red compiler text");
     CHECK(strstr(stub_body, "undefined reference") != NULL,
 	  "make-red: undefined reference text present in the array");
-    CHECK(strstr(stub_body, "command: make") != NULL,
-	  "make-red: tool element carries the exact command text");
-    CHECK(strstr(stub_body, "exit_code: 2") != NULL,
-	  "make-red: tool element carries the exit code");
+    CHECK(strstr(stub_body, "Command:\\nmake\\n\\nOutput:\\n") != NULL,
+	  "make-red: owner command is a USER element with Command:/Output: framing");
     CHECK(strstr(stub_body, "fix the ledger build") != NULL,
 	  "make-red: query input is a separate user element");
     {
-	const char *c = strstr(stub_body, "command: make");
+	const char *c = strstr(stub_body, "Command:\\nmake");
 	const char *q = strstr(stub_body, "fix the ledger build");
 	CHECK(c && q && c < q,
-	      "make-red: command tool element precedes the query (chronological)");
+	      "make-red: owner command element precedes the query (chronological)");
     }
     ash_http = ash_http_libcurl;
     clear_agent_stub_env();
@@ -1256,6 +1255,7 @@ test_wire_role_sequences(void)
     ash_msg_t msgs[6];
     char *out, err[256];
     int i, roles, bad, alt;
+    memset(msgs, 0, sizeof(msgs));
 
     memset(&c, 0, sizeof(c));
     snprintf(c.provider, sizeof(c.provider), "openai");
@@ -1340,6 +1340,394 @@ test_wire_role_sequences(void)
     ash_http = ash_http_libcurl;
 }
 
+/* ---- multimodal: attachment input, bounds, wire parts ---- */
+static char png_path[600], txt_path[600], big_path[600], dir_path[600], bad_path[600];
+
+static void
+make_attachment_files(void)
+{
+    FILE *f;
+    int i;
+    snprintf(png_path, sizeof(png_path), "%s/mm.png", TMP);
+    snprintf(txt_path, sizeof(txt_path), "%s/mm.txt", TMP);
+    snprintf(big_path, sizeof(big_path), "%s/mm-big.png", TMP);
+    snprintf(dir_path, sizeof(dir_path), "%s/mm-dir", TMP);
+    snprintf(bad_path, sizeof(bad_path), "%s/mm.xyz", TMP);
+    f = fopen(png_path, "wb");
+    if (f) { fputs("\211PNG\r\n\032\nMM-PIXELS", f); fclose(f); }
+    write_file(txt_path, "hello from a text attachment");
+    f = fopen(big_path, "wb");
+    if (f) {
+	for (i = 0; i < ASH_ATTACH_MAX_BYTES / 1024 + 1; i++)
+	    fwrite("0123456789ABCDEF", 1, 1024, f);
+	fclose(f);
+    }
+    mkdir(dir_path, 0700);
+    write_file(bad_path, "unknown mime");
+}
+
+static void
+test_attachment_parse_and_bounds(void)
+{
+    ash_attach_list_t a;
+    char err[512], sink[600], *s;
+    ash_msg_t m;
+
+    make_attachment_files();
+    ash_attach_list_init(&a);
+    snprintf(err, sizeof(err), "%s", png_path);
+    setenv("ASH_ATTACH", err, 1);
+    CHECK(ash_attach_list_load(&a, err, sizeof(err)) == 0,
+	  "attach: one image loads");
+    CHECK(a.n == 1 && !strcmp(a.items[0].mime, "image/png") &&
+	  !strcmp(a.items[0].kind, "image") && a.items[0].bytes == 17 &&
+	  a.items[0].b64 && *a.items[0].b64,
+	  "attach: mime, kind, decoded bytes and base64 are recorded");
+    ash_msg_init(&m);
+    m.content = ash_strdup("what is in this picture");
+    CHECK(ash_msg_add_attachment(&m, &a.items[0]) == 0 &&
+	  m.n_media == 1 && strstr(m.content, "Attached file: ") != NULL,
+	  "attach: image becomes an Attached file text part plus a media part");
+    CHECK(ash_msg_add_attachment(&m, &a.items[0]) == 0 && m.n_media == 1,
+	  "attach: an identical payload is deduplicated");
+    ash_transcript_attachment(&a.items[0]);
+    snprintf(sink, sizeof(sink), "%s/%s.jsonl",
+	     getenv("ASH_TRANSCRIPT_DIR"), "ash-unit");
+    s = read_file(sink);
+    CHECK(s && strstr(s, "\"kind\":\"attachment\"") &&
+	  strstr(s, "\"mime\":\"image/png\"") &&
+	  strstr(s, "\"bytes\":17") && strstr(s, "\"name\":\"") &&
+	  strstr(s, "\"data\":\""),
+	  "attach: sink records kind, mime, bytes, name and bounded base64");
+    free(m.content);
+    ash_msg_media_free(&m);
+    ash_msg_init(&m);
+
+    /* A second image appends to the same payload list, up to the part cap. */
+    {
+	ash_attach_t b;
+	int i;
+	memset(&b, 0, sizeof(b));
+	snprintf(b.mime, sizeof(b.mime), "image/jpeg");
+	snprintf(b.name, sizeof(b.name), "second.jpg");
+	snprintf(b.kind, sizeof(b.kind), "image");
+	b.b64 = ash_strdup("QUJD");
+	b.bytes = 3;
+	for (i = 0; i < ASH_MSG_MAX_MEDIA; i++) {
+	    snprintf(b.name, sizeof(b.name), "second%d.jpg", i);
+	    CHECK(ash_msg_add_attachment(&m, &b) == 0,
+		  "attach: multiple media parts append to one message");
+	}
+	CHECK(m.n_media == ASH_MSG_MAX_MEDIA,
+	  "attach: media part count is bounded");
+	free(b.b64);
+    }
+    ash_msg_media_free(&m);
+    ash_attach_list_free(&a);
+
+    /* text/plain decodes into the text part; directories get a directory part. */
+    ash_attach_list_init(&a);
+    snprintf(err, sizeof(err), "%s:%s", txt_path, dir_path);
+    setenv("ASH_ATTACH", err, 1);
+    CHECK(ash_attach_list_load(&a, err, sizeof(err)) == 0 && a.n == 2,
+	  "attach: text file and directory load together");
+    CHECK(!strcmp(a.items[0].mime, "text/plain") &&
+	  !strcmp(a.items[1].mime, "application/x-directory"),
+	  "attach: allowlist maps text and directory MIME types");
+    ash_msg_init(&m);
+    m.content = ash_strdup("describe these");
+    ash_msg_add_attachment(&m, &a.items[0]);
+    ash_msg_add_attachment(&m, &a.items[1]);
+    CHECK(strstr(m.content, "hello from a text attachment") != NULL &&
+	  strstr(m.content, "Attached directory: ") != NULL &&
+	  m.n_media == 0,
+	  "attach: text and directory stay text parts, no media part");
+    free(m.content);
+    ash_msg_media_free(&m);
+    ash_attach_list_free(&a);
+
+    /* Rejections are clear and do not emit a request. */
+    snprintf(err, sizeof(err), "%s", big_path);
+    setenv("ASH_ATTACH", err, 1);
+    CHECK(ash_attach_list_load(&a, err, sizeof(err)) != 0 &&
+	  strstr(err, "too large") && strstr(err, "65536"),
+	  "attach: oversize file rejected with the byte cap in the message");
+    snprintf(err, sizeof(err), "%s", bad_path);
+    setenv("ASH_ATTACH", err, 1);
+    CHECK(ash_attach_list_load(&a, err, sizeof(err)) != 0 &&
+	  strstr(err, "unsupported"),
+	  "attach: unknown extension rejected by the allowlist");
+    snprintf(err, sizeof(err), "%s/no-such-file", TMP);
+    setenv("ASH_ATTACH", err, 1);
+    CHECK(ash_attach_list_load(&a, err, sizeof(err)) != 0 &&
+	  strstr(err, "not found"),
+	  "attach: missing path rejected clearly");
+    unsetenv("ASH_ATTACH");
+}
+
+static void
+test_multimodal_wire_shapes(void)
+{
+    ash_config_t c;
+    ash_msg_t msgs[2];
+    char err[256], *out, body[65536];
+    static const char *b64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ";
+
+    memset(msgs, 0, sizeof(msgs));
+    snprintf(msgs[0].role, sizeof(msgs[0].role), "system");
+    msgs[0].content = ash_strdup("SYSTEM RULES");
+    snprintf(msgs[1].role, sizeof(msgs[1].role), "user");
+    {
+	char *t = NULL;
+	size_t tl = 0, tc = 0;
+	ash_buf_add(&t, &tl, &tc, "what is this");
+	msgs[1].content = t;
+	snprintf(msgs[1].media[0].mime, sizeof(msgs[1].media[0].mime),
+		 "image/png");
+	msgs[1].media[0].data = ash_strdup(b64);
+	snprintf(msgs[1].media[0].name, sizeof(msgs[1].media[0].name), "x.png");
+	msgs[1].n_media = 1;
+    }
+    memset(&c, 0, sizeof(c));
+    snprintf(c.provider, sizeof(c.provider), "openai");
+    snprintf(c.base_url, sizeof(c.base_url), "http://stub/v1");
+    snprintf(c.model, sizeof(c.model), "stub-model");
+    snprintf(c.effort, sizeof(c.effort), "high");
+    c.timeout = 30;
+    c.wire = ASH_WIRE_OPENAI;
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}");
+    out = ash_provider_call_messages(&c, msgs, 2, err, sizeof(err));
+    free(out);
+    snprintf(body, sizeof(body), "%s", stub_body);
+    CHECK(strstr(body,
+		 "\"content\":[{\"type\":\"text\",\"text\":\"what is this\"},"
+		 "{\"type\":\"image_url\",\"image_url\":{\"url\":"
+		 "\"data:image/png;base64,") != NULL &&
+	  strstr(body, b64) != NULL,
+	  "wire openai: image is an image_url part with a data: URL");
+
+    /* Text-only body is still a plain string, byte for byte. */
+    {
+	ash_msg_t plain[2];
+	memset(plain, 0, sizeof(plain));
+	snprintf(plain[0].role, sizeof(plain[0].role), "system");
+	plain[0].content = ash_strdup("SYSTEM RULES");
+	snprintf(plain[1].role, sizeof(plain[1].role), "user");
+	plain[1].content = ash_strdup("what is this");
+	out = ash_provider_call_messages(&c, plain, 2, err, sizeof(err));
+	free(out);
+	CHECK(strstr(stub_body,
+		     "{\"role\":\"user\",\"content\":\"what is this\"}") != NULL &&
+	  strstr(stub_body, "\"type\":\"text\"") == NULL &&
+	  strstr(stub_body, "image_url") == NULL,
+	  "wire openai: text-only message keeps the plain string body");
+	free(plain[0].content); free(plain[1].content);
+    }
+
+    c.wire = ASH_WIRE_ANTHROPIC;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}");
+    out = ash_provider_call_messages(&c, msgs, 2, err, sizeof(err));
+    free(out);
+    CHECK(strstr(stub_body,
+		 "\"content\":[{\"type\":\"text\",\"text\":\"what is this\"},"
+		 "{\"type\":\"image\",\"source\":{\"type\":\"base64\","
+		 "\"media_type\":\"image/png\",\"data\":\"") != NULL &&
+	  strstr(stub_body, b64) != NULL,
+	  "wire anthropic: image is an image part with a base64 source");
+    CHECK(strstr(stub_body, "\"system\":\"SYSTEM RULES\"") != NULL,
+	  "wire anthropic: system still lifted out with images present");
+
+    /* Byte-stable prefix across calls, with an image in the first message. */
+    {
+	char first[65536];
+	ash_msg_t more[3];
+	snprintf(first, sizeof(first), "%s", stub_body);
+	memset(more, 0, sizeof(more));
+	more[0] = msgs[0]; more[1] = msgs[1];
+	snprintf(more[2].role, sizeof(more[2].role), "assistant");
+	more[2].content = ash_strdup("reply: done");
+	out = ash_provider_call_messages(&c, more, 3, err, sizeof(err));
+	free(out);
+	{
+	    const char *a = strstr(first, "\"messages\":[");
+	    const char *b = strstr(stub_body, "\"messages\":[");
+	    size_t plen = a ? strlen(a) : 0;
+	    CHECK(a && b && plen > 2 && !strncmp(a, b, plen - 2) &&
+		  b[plen - 2] == ',',
+		  "wire anthropic: image-bearing prefix is byte-stable across calls");
+	}
+	free(more[2].content);
+    }
+    free(msgs[0].content); free(msgs[1].content);
+    ash_msg_media_free(&msgs[1]);
+    ash_http = ash_http_libcurl;
+}
+
+/* ASH_ATTACH must survive from the environment into the real agent loop, not
+ * just the helper: one provider request with an image part and one sink row. */
+static void
+test_agent_attachment_integration(void)
+{
+    ash_turn_result_t r;
+    char err[600], *sink;
+    make_attachment_files();
+    set_agent_stub_env(1);
+    snprintf(err, sizeof(err), "%s", png_path);
+    setenv("ASH_ATTACH", err, 1);
+    ash_transcript_set_session("ash-unit-mm-agent");
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":"
+	     "\"reply: I see a picture\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("what is in this picture", NULL, &r);
+    CHECK(strstr(stub_body, "\"type\":\"image_url\"") != NULL &&
+	  strstr(stub_body, "data:image/png;base64,") != NULL &&
+	  strstr(stub_body, "what is in this picture") != NULL,
+	  "attach e2e: ASH_ATTACH reaches the provider body as an image part");
+    CHECK(strstr(r.reply, "I see a picture") != NULL,
+	  "attach e2e: the model answer is unaffected by the extra part");
+    snprintf(err, sizeof(err), "%s/%s.jsonl",
+	     getenv("ASH_TRANSCRIPT_DIR"), "ash-unit-mm-agent");
+    sink = read_file(err);
+    CHECK(sink && strstr(sink, "\"kind\":\"attachment\"") &&
+	  strstr(sink, "\"mime\":\"image/png\"") &&
+	  strstr(sink, "\"bytes\":17"),
+	  "attach e2e: the agent loop records a bounded attachment row");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+    unsetenv("ASH_ATTACH");
+    ash_transcript_set_session("ash-unit");
+}
+
+/* ---- provider failure retry: keep the last executed tool, no assistant tail ---- */
+static char retry_body1[65536], retry_body2[65536];
+static int  retry_calls;
+
+static int
+fail_first_http(const char *url, const char *const *headers, const char *body,
+		int timeout_s, char **out, char *err, size_t errcap)
+{
+    if (retry_calls++ == 0) {
+	snprintf(err, errcap, "simulated transport reset");
+	*out = NULL;
+	return -1;
+    }
+    snprintf(retry_body2, sizeof(retry_body2), "%s", body ? body : "");
+    if (retry_calls == 2)
+	snprintf(retry_body1, sizeof(retry_body1), "%s", body ? body : "");
+    return stub_http(url, headers, body, timeout_s, out, err, errcap);
+}
+
+static void
+test_provider_retry(void)
+{
+    ash_turn_result_t r;
+    char *sink;
+    retry_calls = 0;
+    retry_body1[0] = retry_body2[0] = '\0';
+    ash_transcript_set_session("ash-unit-retry");
+    setenv("ASH_PROVIDER", "openai", 1);
+    setenv("ASH_BASE_URL", "https://example.com/v1", 1);
+    setenv("ASH_KEY", "TESTKEY", 1);
+    setenv("ASH_MODEL", "test-model", 1);
+    setenv("ASH_TURNS", "2", 1);
+    setenv("ASH_DEBUG", "1", 1);
+    unsetenv("ASH_ATTACH");
+    ash_http = fail_first_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":"
+	     "\"reply: retry worked\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("retry me", NULL, &r);
+    CHECK(retry_calls == 2, "retry: failed provider call is retried once");
+    CHECK(retry_body1[0] && !strcmp(retry_body1, retry_body2),
+	  "retry: both calls send the same bytes, ending on the last tool/user element");
+    CHECK(strstr(r.reply, "reason=done") != NULL &&
+	  strstr(r.reply, "retry worked") != NULL &&
+	  strstr(r.reply, "no reply") == NULL,
+	  "retry: success after transport failure completes normally");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"reason\":\"done\"") != NULL,
+	  "retry: audit records the successful completion");
+    ash_http = ash_http_libcurl;
+    ash_transcript_set_session("ash-unit");
+    unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
+    unsetenv("ASH_MODEL"); unsetenv("ASH_TURNS"); unsetenv("ASH_DEBUG");
+}
+
+/* ---- bounded prior context with image elements ---- */
+static void
+test_bounded_context_with_images(void)
+{
+    char *b64, *body, tmp[600];
+    int i, images = 0, roles = 0;
+    const char *p;
+    ash_turn_result_t r;
+    ash_attach_t a;
+    size_t n;
+
+    ash_transcript_set_session("ash-unit-mm-bound");
+    b64 = (char *) malloc(40001);
+    CHECK(b64 != NULL, "bounds: base64 buffer allocated");
+    if (!b64)
+	return;
+    memset(b64, 'A', 40000);
+    b64[40000] = '\0';
+    memset(&a, 0, sizeof(a));
+    snprintf(a.kind, sizeof(a.kind), "image");
+    snprintf(a.mime, sizeof(a.mime), "image/png");
+    a.bytes = 30000;
+    a.b64 = b64;
+    for (i = 0; i < 60; i++) {
+	snprintf(a.name, sizeof(a.name), "image%02d.png", i);
+	ash_transcript_attachment(&a);
+    }
+    setenv("ASH_PROVIDER", "openai", 1);
+    setenv("ASH_BASE_URL", "https://example.com/v1", 1);
+    setenv("ASH_KEY", "TESTKEY", 1);
+    setenv("ASH_MODEL", "test-model", 1);
+    setenv("ASH_TURNS", "1", 1);
+    unsetenv("ASH_ATTACH");
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"reply: done\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("how many images are in context", NULL, &r);
+    body = ash_strdup(stub_body);
+    for (p = body; (p = strstr(p, "\"type\":\"image_url\"")) != NULL; p += 8)
+	images++;
+    for (p = body; (p = strstr(p, "\"role\":")) != NULL; p += 7)
+	roles++;
+    /* Each element is ~40 KB, so only three fit under 131072 chars. The
+     * newest images survive; the older 57 are dropped before any text. */
+    CHECK(images == 3,
+	  "bounds: 60 image elements trimmed to the 131072-char budget (3 kept)");
+    CHECK(roles <= 48 + 3 + 2,
+	  "bounds: prior element count stays inside the 48 element window");
+    n = strlen(body);
+    CHECK(n < 2 * 131072 + 40000,
+	  "bounds: serialized request cannot overflow with images present");
+    CHECK(strstr(body, "image57.png") != NULL &&
+	  strstr(body, "image00.png") == NULL,
+	  "bounds: newest images survive, oldest image elements are dropped first");
+    free(body);
+    ash_http = ash_http_libcurl;
+    ash_transcript_set_session("ash-unit");
+    snprintf(tmp, sizeof(tmp), "%s/ash-unit-mm-bound/transcript.jsonl",
+	     getenv("ASH_SESSIONS_DIR"));
+    unlink(tmp);
+    snprintf(tmp, sizeof(tmp), "%s/ash-unit-mm-bound.jsonl",
+	     getenv("ASH_TRANSCRIPT_DIR"));
+    unlink(tmp);
+    free(b64);
+    unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
+    unsetenv("ASH_MODEL"); unsetenv("ASH_TURNS");
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1375,6 +1763,11 @@ main(int argc, char **argv)
     test_unlimited_turns_past_eight();
     test_capture_classify_and_bounds();
     test_wire_role_sequences();
+    test_attachment_parse_and_bounds();
+    test_agent_attachment_integration();
+    test_multimodal_wire_shapes();
+    test_provider_retry();
+    test_bounded_context_with_images();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

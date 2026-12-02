@@ -40,6 +40,14 @@
 #define ASH_MSG_PRIOR_EVENTS 20     /* bounded prior-session seed events     */
 #define ASH_MSG_MAX_CONTENT  (ASH_CMD_OUTPUT_CAP + 1024)
 
+/* Attachment bounds (owner 2 Dec, multimodal brief). Decoded bytes are
+ * capped BEFORE base64, so one image can never overflow the transcript or
+ * the bounded prior-context window. 64 KiB decoded becomes ~87 KiB base64,
+ * comfortably below ASH_PRIOR_MAX_CHARS (131072). */
+#define ASH_ATTACH_MAX_BYTES  65536
+#define ASH_ATTACH_MAX_PATHS  16
+#define ASH_MSG_MAX_MEDIA     8
+
 /* ------------------------------------------------------------------ */
 /* ash_util.c - small, allocation-owning helpers (caller frees).        */
 /* ------------------------------------------------------------------ */
@@ -156,10 +164,52 @@ int  ash_http_libcurl(const char *url, const char *const *headers,
 /* An ordered turn in the session history sent to the provider.  The array
  * prefix is byte-stable across turns so provider input caching hits: earlier
  * elements are appended, never rewritten. */
+/* One image part on a message. Text-only messages carry no media at all, so
+ * their serialized bytes stay exactly what they were before multimodal
+ * support landed. */
 typedef struct {
-    char  role[16];      /* system | user | assistant | tool */
-    char *content;       /* malloc'd, already redacted and bounded */
+    char  mime[64];      /* image/png, image/jpeg, image/gif, image/webp */
+    char *data;          /* malloc'd base64, no line breaks, bounded        */
+    char  name[256];     /* file name used in the "Attached file:" text     */
+} ash_media_t;
+
+typedef struct {
+    char  role[16];       /* system | user | assistant | tool */
+    char *content;        /* malloc'd, already redacted and bounded */
+    ash_media_t media[ASH_MSG_MAX_MEDIA];
+    int   n_media;        /* 0 means a plain text body, byte-stable */
 } ash_msg_t;
+
+void  ash_msg_init(ash_msg_t *m);
+void  ash_msg_media_free(ash_msg_t *m);
+
+/* ------------------------------------------------------------------ */
+/* ash_attach.c - ASH_ATTACH input, allowlist, bounds, wire parts.      */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    char  kind[24];       /* image | text | directory */
+    char  mime[64];       /* allowlisted media type */
+    char  name[256];      /* basename or directory path */
+    long long bytes;      /* decoded bytes actually read */
+    char *b64;            /* malloc'd base64 of decoded bytes, bounded */
+} ash_attach_t;
+
+typedef struct {
+    ash_attach_t items[ASH_ATTACH_MAX_PATHS];
+    int n;
+} ash_attach_list_t;
+
+void ash_attach_list_init(ash_attach_list_t *a);
+/* Reads ASH_ATTACH (':' separated paths), validates regular readable files
+ * or directories, enforces the decoded-byte cap. Returns 0 on success, -1
+ * with a clear, secret-free message in err on any rejection. */
+int  ash_attach_list_load(ash_attach_list_t *a, char *err, size_t errcap);
+void ash_attach_list_free(ash_attach_list_t *a);
+/* Append opencode-shaped parts to an existing message: "Attached file:" text
+ * plus, for images, a media part. Deduplicates identical payloads. */
+int  ash_msg_add_attachment(ash_msg_t *m, const ash_attach_t *att);
+/* Structured, bounded record written to sink and agent transcript. */
+void ash_transcript_attachment(const ash_attach_t *att);
 
 /* Backwards-compatible two-message wrapper (system + one user text).
  * New code uses ash_provider_call_messages below so the WHOLE ordered

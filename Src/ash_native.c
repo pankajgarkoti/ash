@@ -94,7 +94,7 @@ ash_root(void)
     return out;
 }
 
-/* Where this fork's Python bridge lives.  ASH_ROOT may point elsewhere. */
+/* Where this repo's Python bridge lives.  ASH_ROOT may point elsewhere. */
 static char *
 ash_zsh_root(void)
 {
@@ -111,11 +111,11 @@ ash_zsh_root(void)
     if (!home || !*home) {
 	if (home)
 	    zsfree(home);
-	return ztrdup("/home/pankajgarkoti/Desktop/code/ash-zsh");
+	return ztrdup("/home/pankajgarkoti/Desktop/code/ash");
     }
-    len = strlen(home) + strlen("/Desktop/code/ash-zsh") + 1;
+    len = strlen(home) + strlen("/Desktop/code/ash") + 1;
     out = zalloc(len);
-    snprintf(out, len, "%s/Desktop/code/ash-zsh", home);
+    snprintf(out, len, "%s/Desktop/code/ash", home);
     zsfree(home);
     return out;
 }

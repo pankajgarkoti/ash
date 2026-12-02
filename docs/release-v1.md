@@ -29,7 +29,7 @@ not keystrokes. These gates still hold in the beta and are sourced in
 The plan was to source `zsh/ash.zsh` from `~/.zshrc` and set
 `ASH_AGENT_ENABLED=1` to expose the explicit `ash-ask <text>` function, with
 shell-only observability by default. Both install paths, including the
-`ash-zsh` fork and the plain-SSH shims, are documented in the
+`ash` fork and the plain-SSH shims, are documented in the
 [README](../README.md) and `docs/shell.md`.
 
 ## Original rollback note (historical)

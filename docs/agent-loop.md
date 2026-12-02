@@ -241,7 +241,7 @@ bridge and the ash loop inherit the exported value:
 # rc used to launch the playground zsh
 export ASH_TURNS=3
 export ASH_ASK_TIMEOUT=180      # total builtin wait must cover all turns
-source "$HOME/Desktop/code/ash-zsh/ash/ash.zsh"
+source "$HOME/Desktop/code/ash/ash/ash.zsh"
 ```
 
 Then issue one multi-step ask, either through the `Ctrl-X a` widget or as a

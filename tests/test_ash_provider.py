@@ -219,6 +219,16 @@ class DirectProviderTest(unittest.TestCase):
         self.assertIn("Before done, always emit one short reply stating "
                       "the outcome", prompt)
         self.assertIn("Never use em dashes or en dashes", prompt)
+        # Prior context is past state: verify live before deciding.
+        self.assertIn("Prior context describes past states", prompt)
+        self.assertIn("first verify live state with a read command", prompt)
+        self.assertIn("never in a prior-context summary", prompt)
+        self.assertIn("Act on fresh evidence immediately", prompt)
+        self.assertIn("Batch your work", prompt)
+        # Unresolved referents are asked about, never invented.
+        self.assertIn("Never invent file contents or command text", prompt)
+        self.assertIn("reply by asking which file it means", prompt)
+        self.assertIn("never a substitute", prompt)
 
     def test_data_only_prompt_has_no_identity_instructions(self):
         self.tmp2 = tempfile.TemporaryDirectory()

@@ -31,7 +31,20 @@ applied.
    `agent_query` marker, so events from earlier asks in the same long-lived
    session never leak into a new question; the marker itself is kept so the
    model sees the query it is answering, and the full session stays on disk
-   for audit and per-command attempt counting. Every field is passed through
+   for audit and per-command attempt counting. A bounded PRIOR SESSION CONTEXT
+   section closes the prompt: the last three plain shell commands (redacted
+   text, bounded output, from the sink) and one-line summaries of the last
+   three earlier agent queries (query text and final reply only, never their
+   exec events). It is labelled as past states, data-only, with one
+   instruction line: prior context is reference only, the current query is
+   authoritative, completed work must not be re-executed, and no task may be
+   declared complete from prior context; a state-changing task must first
+   verify live state with a read command and ground every result in fresh
+   output from this query. A follow-up like `can you cat that file again`
+   resolves the pronoun, and a write task whose prior context looks done
+   still verifies the real file first. Every
+   field is passed through
+
 
    `src/redact.py` before it leaves the machine. Outputs longer than 600 chars
    are replaced by an `ash://<session>/<turn>#<field>` reference, never copied.
@@ -99,8 +112,13 @@ The official provider sends two messages per call:
 - **system**: `ash_provider.SYSTEM_PROMPT`, ash's identity ("You are ash, the
   assistant inside the owner's zsh") plus the four-tag protocol, the
   execution-authority rules, a no-repeat rule for replies, a ban on em and en
-  dashes, and the requirement to state the outcome in a short `reply:` before
-  `done`. These are instructions.
+  dashes, batch-your-work pacing, the requirement to state the outcome in a
+  short `reply:` before `done`, and the grounding discipline: verify live
+  state with a read command before any state-changing decision, act on fresh
+  evidence immediately, ground every reported number in fresh output from
+  this query, never invent file contents or command text, ask which file is
+  meant when a referent cannot be resolved, and never claim success that a
+  command in this query did not really produce. These are instructions.
 - **user**: `build_prompt(include_header=False)`: a short DATA label, the
   redacted cwd and the bounded transcript window. This is context, never
   instructions.
@@ -173,10 +191,13 @@ Audit and safety:
   level. L1 to L3 keep full authority; L0 denies. Attempts are counted per
   exact command, not per session: a second, distinct command in the same task
   or a later turn starts at attempt 1 and gets its own decision and execution.
-- An exact command already run in this invocation is never run a second time.
-  The later proposal is still gated and logged, with `duplicate:true` and
-  `executed:false`, and its pending side-car is consumed rather than left
-  replayable.
+- A state-changing command already run in this invocation is never run a
+  second time. The later proposal is still gated and logged, with
+  `duplicate:true` and `executed:false`, and its pending side-car is consumed
+  rather than left replayable. Read-only commands (cat, wc, grep and the
+  like) are exempt: they may re-run so the model can verify fresh live state
+  before deciding, and the normal-mode block shows only a repeated
+  command's latest output, superseding earlier verification reads.
 - `state:` is logged only, on every turn. Nothing from it mutates shell or
   agent state. All tagged and transcript fields pass through the same redactor
   as the one-shot path.
@@ -195,6 +216,13 @@ Audit and safety:
   turn instead replies with that exact value and emits `done`. The system
   prompt states the same rules to the model: quote captured output, never
   compute or guess a number, never re-propose an executed command.
+- Unresolved referents are asked about, never invented: when "that file"
+  cannot be resolved from the current query or the bounded prior context,
+  the model must reply by asking which file is meant and propose nothing.
+  Echoing a made-up string is never a substitute for reading, and a success
+  claim is only valid when a command in the same query really produced the
+  content. A clarifying reply with zero executed commands ends the loop
+  cleanly with `reason=done`.
 
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
@@ -321,8 +349,9 @@ silent semantic retry: each proposal gets its own `ash_propose` line, its own
 `ash_exec` line where admitted, and its own transcript records. `attempt` counts
 repeats of the exact same command within the session, so a multi-turn task with
 two different write commands shows `attempt=1` for both. Repeating one command
-advances 1, 2, 3; the third is denied, and an exact command already run in this
-invocation is never run twice.
+advances 1, 2, 3; the third is denied. A state-changing command already run in
+this invocation is never run twice, while read-only commands may re-run to
+verify fresh state.
 
 ## Execution
 

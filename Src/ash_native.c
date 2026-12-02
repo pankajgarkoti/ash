@@ -3,7 +3,7 @@
  *
  * This is the ONLY file that includes zsh headers. Everything else in Src/ash_*.c
  * is self-contained C. There is no Python and no opencode CLI wrapper at
- * runtime: the command hooks write redacted JSONL directly through
+ * runtime: the command hooks write real-text JSONL directly through
  * ash_transcript.c; ash-ask runs the bounded loop in-process through
  * ash_agent.c; ash-route runs the embedded router in-process through
  * ash_router.c and records the decision through ash_transcript.c.

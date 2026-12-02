@@ -1,11 +1,11 @@
-/* ash_transcript.c - redacted JSONL transcripts, pure C.
+/* ash_transcript.c - JSONL transcripts with real text, pure C.
  *
  * Two stores, matching the Python source of truth:
  *   sink:    ASH_TRANSCRIPT_DIR/<session>.jsonl   (command_* + router_decision)
  *   agent:   ASH_SESSIONS_DIR/<session>/transcript.jsonl (agent_* events)
- * agent_query/agent_done are written to both (append_audit). Everything is
- * redacted by the caller before it is passed here. Sessions are per-pid
- * unless ASH_SESSION_SHARED opts in.
+ * agent_query/agent_done are written to both (append_audit). Text is stored
+ * as real bytes; only explicit caps bound it, no redactor is applied.
+ * Sessions are per-pid unless ASH_SESSION_SHARED opts in.
  *
  * Third-parity fix (owner 2 Dec): the DIRECTORIES are resolved lazily, at
  * call time, not snapshotted at ash_native_init(). The Python bridge read
@@ -206,7 +206,7 @@ common_fields(char **buf, size_t *len, size_t *cap, const char *kind)
     ash_now_iso(ts, sizeof(ts));
     if (getcwd(cwd, sizeof(cwd)) == NULL)
 	snprintf(cwd, sizeof(cwd), ".");
-    cwdr = ash_clean_and_redact(cwd);
+    cwdr = ash_strdup(cwd);
     esckind = ash_json_escape(kind);
     escsess = ash_json_escape(ash_session);
     esccwd = ash_json_escape(cwdr ? cwdr : "");
@@ -222,8 +222,8 @@ ash_transcript_cmd(const char *kind, const char *text, int have_exit,
 {
     char *buf = NULL;
     size_t len = 0, cap = 0;
-    char *red = ash_clean_and_redact(text ? text : "");
-    char *esc = ash_json_escape(red ? red : "");
+    char *txt = ash_strdup(text ? text : "");
+    char *esc = ash_json_escape(txt ? txt : "");
     common_fields(&buf, &len, &cap, kind);
     ash_buf_add(&buf, &len, &cap, ",\"text\":\"%s\"", esc);
     if (have_exit) {
@@ -236,7 +236,7 @@ ash_transcript_cmd(const char *kind, const char *text, int have_exit,
     }
     ash_buf_add(&buf, &len, &cap, "}");
     ash_transcript_write(buf, 1, 0);
-    free(red); free(esc); free(buf);
+    free(txt); free(esc); free(buf);
     return 0;
 }
 
@@ -266,22 +266,22 @@ static char *
 bounded_output(const char *raw, const char *cmd)
 {
     size_t cap = live_command(cmd) ? ASH_LIVE_OUTPUT_MAX : ASH_SINK_OUTPUT_MAX;
-    char *red = ash_clean_and_redact(raw ? raw : "");
+    char *txt = ash_strdup(raw ? raw : "");
     char *out;
     size_t n;
-    if (!red)
+    if (!txt)
 	return ash_strdup("");
-    n = strlen(red);
+    n = strlen(txt);
     if (n > cap) {
-	red[cap] = '\0';
-	out = (char *) malloc(strlen(red) + 80);
-	snprintf(out, strlen(red) + 80,
-		 "%s\n[ash: output capped at %zu bytes%s]", red, cap,
+	txt[cap] = '\0';
+	out = (char *) malloc(strlen(txt) + 80);
+	snprintf(out, strlen(txt) + 80,
+		 "%s\n[ash: output capped at %zu bytes%s]", txt, cap,
 		 live_command(cmd) ? ", live command" : "");
-	free(red);
+	free(txt);
 	return out;
     }
-    return red;
+    return txt;
 }
 
 int
@@ -291,8 +291,8 @@ ash_transcript_cmd_output(const char *kind, const char *text, int have_exit,
 {
     char *buf = NULL;
     size_t len = 0, cap = 0;
-    char *red = ash_clean_and_redact(text ? text : "");
-    char *esc = ash_json_escape(red ? red : "");
+    char *txt = ash_strdup(text ? text : "");
+    char *esc = ash_json_escape(txt ? txt : "");
     char *out = output ? bounded_output(output, text) : NULL;
     char *outesc = out ? ash_json_escape(out) : NULL;
     common_fields(&buf, &len, &cap, kind);
@@ -309,7 +309,7 @@ ash_transcript_cmd_output(const char *kind, const char *text, int have_exit,
 	ash_buf_add(&buf, &len, &cap, ",\"output\":\"%s\"", outesc);
     ash_buf_add(&buf, &len, &cap, "}");
     ash_transcript_write(buf, 1, 0);
-    free(red); free(esc); free(out); free(outesc); free(buf);
+    free(txt); free(esc); free(out); free(outesc); free(buf);
     return 0;
 }
 
@@ -318,13 +318,13 @@ ash_transcript_router(const char *text, const char *decision_json)
 {
     char *buf = NULL;
     size_t len = 0, cap = 0;
-    char *red = ash_clean_and_redact(text ? text : "");
-    char *esc = ash_json_escape(red ? red : "");
+    char *txt = ash_strdup(text ? text : "");
+    char *esc = ash_json_escape(txt ? txt : "");
     common_fields(&buf, &len, &cap, "router_decision");
     ash_buf_add(&buf, &len, &cap, ",\"text\":\"%s\",\"router\":%s}",
 		esc, decision_json && *decision_json ? decision_json : "{}");
     ash_transcript_write(buf, 1, 0);
-    free(red); free(esc); free(buf);
+    free(txt); free(esc); free(buf);
     return 0;
 }
 

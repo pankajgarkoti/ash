@@ -2,7 +2,7 @@
 
 The smallest useful agent loop: exact context in, one provider call per turn,
 bounded self-stop. No planner, no subagents, no tool registry, no streaming UI.
-Power comes from a bounded, redacted window, not from a heavyweight coding
+Power comes from a bounded window of real text, not from a heavyweight coding
 agent.
 
 The Python reference CLI at `src/ash_agent.py` still defaults to one turn, so
@@ -87,13 +87,13 @@ commands.
 5. **Output and execution**: tagged, shell-escaped lines on stdout. `reply:`
    produces `ash_reply '<text>'`. Every `propose:` runs the exact command
    immediately at any level, producing one `ash_exec` line and one `agent_exec`
-   transcript row with `acted:true`, `exit_code` and redacted output. No
+   transcript row with `acted:true`, `exit_code` and output text. No
    `decision`, `reason` or `risk` classification field is written. A single
    `agent_reply` turn is appended per reply. Exact duplicates are suppressed as
-   a loop guard and audited with `duplicate:true` and `acted:false`. Reply,
-   proposal, execution output and command text are redacted again before they
-   reach a visible surface, so a secret in provider output or command output
-   never becomes a permanent log or a tagged shell line.
+   a loop guard and audited with `duplicate:true` and `acted:false`. In the
+   Python reference CLI, reply, proposal, execution output and command text
+   pass through `src/redact.py` before a visible surface. The shipped C loop
+   does not redact: those surfaces carry the real bytes (see below).
 
 ## Session layout
 
@@ -361,8 +361,8 @@ last turn instead of one reply line per turn. What the block contains depends
 on debug mode (see `.ashrc` below; `ash_debug on` or `ASH_DEBUG=1`, OFF by
 default).
 
-Normal mode shows only the query's result: each executed command's redacted
-output in order, closed by the final reply. No internal tags, no exit codes,
+Normal mode shows only the query's result: each executed command's output in
+order, closed by the final reply. No internal tags, no exit codes,
 no turn counts, no stop reasons:
 
 ```
@@ -419,6 +419,33 @@ pending work, the explicit bound, or an owner interrupt. Query text is never
 inspected to decide what the agent may do. A task such as `commit this` or
 `clean this up` is not classified and is not stopped after a single read.
 
+## Real text, no redactor
+
+The shipped C loop has no redactor. `Src/ash_redact.c` is no longer linked into
+`Src/zsh` or the unit harness. Its source stays in the tree only because
+deleting the file would disturb the build for no gain. Tool command and output
+text, transcript fields, display text and every element of the provider
+`messages` array carry the real bytes. The only transformations left are the
+explicit output caps and the no-typographic-dash rule.
+
+The reason is a real failure, not a preference. The old redactor replaced any
+slash or hyphen token of 24 or more characters with `[REDACTED]`, so ordinary
+absolute paths were mangled before the model saw them. Shell agents then read
+a different brief from the one on disk, doubted files they had just written,
+and looped on `od`, `base64` and `sudo`. See
+`~/Desktop/notes/orchestrator/ash-shell-agent-quirks.md`, failures 2, 3 and 4.
+A path is data the agent must be able to read back exactly; losing it costs
+more than the theoretical benefit of hiding a secret-shaped token.
+
+What is deliberately unchanged: the 8192 char stored and 1024 char live output
+caps, the 48 element / 131072 char prior window, byte-stable text-only wire
+bodies, protocol parsing, provider recovery, the unconditional background turn,
+multimodal parts and standing-instruction loading. No policy, keyword
+classification, confirmation or refusal was added. Config API keys still live
+only in the `Authorization` header and are never printed or logged. The Python
+reference CLI keeps its own `src/redact.py` behavior; no Python file was changed
+by this work.
+
 ## Execution
 
 In the shipped C agent, a parsed `propose:` is executed directly:
@@ -426,7 +453,7 @@ In the shipped C agent, a parsed `propose:` is executed directly:
 1. the exact bytes are passed to `/bin/sh -c`, preserving heredoc indentation;
 2. an `ash_exec` display line is produced;
 3. an `agent_exec` transcript row is written with `acted:true`, `exit_code`
-   and redacted output, with no decision or risk field;
+   and real output text, with no decision or risk field;
 4. an exact repeat is suppressed as a duplicate and audited, not executed.
 
 A non-zero exit is recorded with `acted:true` and the real exit code. It is

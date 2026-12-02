@@ -10,7 +10,8 @@
  *   - No Python, no host interpreter, no runtime model/weight file reads.
  *   - Secrets live only in ash_config_t.api_key and the Authorization header;
  *     they are never printed, logged, or written to a transcript.
- *   - Every string that reaches stdout or a transcript is redacted first.
+ *   - Text reaching stdout, a transcript or the messages array is carried
+ *     verbatim; only explicit output caps bound it. No secret redaction.
  *   - No typographic dashes in user-visible text.
  */
 #ifndef ASH_PORT_H
@@ -37,7 +38,7 @@
 
 /* Command output TEXT storage (owner 2 Dec, turns fix). Generous per-command
  * budget so a compiler error wall from `make` survives into the prompt; the
- * cap is applied to RAW bytes before redaction, exactly like ash_ni.bound(). */
+ * cap is applied to RAW bytes, exactly like ash_ni.bound(). */
 #define ASH_CMD_OUTPUT_CAP   8192   /* chars, per command, stored + replayed */
 #define ASH_CMD_OUTPUT_BUF   (ASH_CMD_OUTPUT_CAP + 256)
 #define ASH_CMD_LIVE_CAP     256    /* live/streaming commands: marker only  */
@@ -117,9 +118,8 @@ int   ash_capture_end(char *out, size_t cap);
 int   ash_capture_active(void);
 
 /* ------------------------------------------------------------------ */
-/* ash_redact.c - port of src/redact.py (subset, conservative).        */
+/* No redactor: agent and transcript text is carried as real bytes.   */
 /* ------------------------------------------------------------------ */
-char  *ash_clean_and_redact(const char *text); /* malloc'd */
 
 /* ------------------------------------------------------------------ */
 /* ash_json.c - extraction helpers on the vendored jsmn tokenizer.     */
@@ -182,7 +182,7 @@ typedef struct {
 
 typedef struct {
     char  role[16];       /* system | user | assistant | tool */
-    char *content;        /* malloc'd, already redacted and bounded */
+    char *content;        /* malloc'd real bytes, bounded by explicit caps */
     ash_media_t media[ASH_MSG_MAX_MEDIA];
     int   n_media;        /* 0 means a plain text body, byte-stable */
 } ash_msg_t;
@@ -265,7 +265,7 @@ const char *ash_risk_name(int risk);
 const char *ash_decision_name(int decision);
 
 /* ------------------------------------------------------------------ */
-/* ash_transcript.c - redacted JSONL, per-pid sessions, flock.         */
+/* ash_transcript.c - JSONL with verbatim text, per-pid sessions, flock. */
 /* ------------------------------------------------------------------ */
 void        ash_transcript_init(void);
 const char *ash_transcript_session(void);
@@ -278,14 +278,14 @@ int  ash_transcript_write(const char *object_json, int to_sink, int to_agent);
 /* command_start/command_end, matching ash_sink.py build_event schema.   */
 int  ash_transcript_cmd(const char *kind, const char *text,
 			int have_exit, int exit_code, long long started_ms);
-/* Like ash_transcript_cmd, plus bounded, redacted command output TEXT.
+/* Like ash_transcript_cmd, plus bounded verbatim command output TEXT.
  * Live/streaming commands (tail -f, watch, journalctl -f) are capped hard. */
 int  ash_transcript_cmd_output(const char *kind, const char *text,
 			int have_exit, int exit_code, long long started_ms,
 			const char *output);
 /* router_decision: text + nested "router":<decision_json>.              */
 int  ash_transcript_router(const char *text, const char *decision_json);
-/* agent_* event: caller supplies extra "key":<json> pairs (redacted).   */
+/* agent_* event: caller supplies extra "key":<json> pairs (verbatim).   */
 int  ash_transcript_agent(const char *kind, const char *extra_fields);
 
 /* ------------------------------------------------------------------ */
@@ -305,8 +305,6 @@ typedef struct {
     char output[ASH_MAX_OUTPUT];
     int  exit_code;
     int  status_ok;
-    /* Trusted generated text (background notices) keeps its paths intact. */
-    int  pre_redacted;
     char reason[256];
     char reply[ASH_MAX_OUTPUT];
 } ash_disp_event_t;

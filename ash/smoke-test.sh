@@ -40,27 +40,28 @@ pass() { printf 'PASS %s\n' "$1"; }
 fail() { printf 'FAIL %s\n' "$1" >&2; exit 1; }
 
 # ---------------------------------------------------------------------------
-# 1. Native command_start / command_end pair, session and redaction.
+# 1. Native command_start / command_end pair, session and real text.
 # ---------------------------------------------------------------------------
 export ASH_SESSION=ash-smoke-native
 unset ASH_AGENT_ENABLED
 "$ZSH" -fc 'print smoke-ok password=swordfish' >"$TMP/native.out" 2>"$TMP/native.err"
 grep -q 'smoke-ok' "$TMP/native.out" || fail 'native command output'
-python3 - "$ASH_TRANSCRIPT_DIR/$ASH_SESSION.jsonl" <<'PY' || fail 'native event pair / redaction'
+python3 - "$ASH_TRANSCRIPT_DIR/$ASH_SESSION.jsonl" <<'PY' || fail 'native event pair / real text'
 import json, sys
 rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
 starts = [r for r in rows if r.get("kind") == "command_start"]
 ends = [r for r in rows if r.get("kind") == "command_end"]
 assert starts and ends, (starts, ends)
 assert all(r.get("session") == "ash-smoke-native" for r in starts + ends)
-assert all("password=[REDACTED]" in r.get("text", "") for r in starts + ends)
-assert all("swordfish" not in json.dumps(r) for r in rows)
+assert all("print smoke-ok password=swordfish" in r.get("text", "")
+           for r in starts + ends), (starts, ends)
+assert all("[REDACTED]" not in json.dumps(r) for r in rows)
 assert isinstance(ends[0].get("exit_code"), int)
 assert isinstance(ends[0].get("duration_ms"), int)
 print("  native events:", len(starts), "start /", len(ends), "end;",
       "text:", starts[0]["text"])
 PY
-pass 'native command_start/command_end with session and redaction'
+pass 'native command_start/command_end with session and real text'
 
 # ---------------------------------------------------------------------------
 # 2. ash-ask widget: real reply, via non-interactive widget invocation.

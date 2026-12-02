@@ -8,6 +8,9 @@
  *       Src/ash_provider.c Src/ash_policy.c Src/ash_transcript.c \
  *       Src/ash_display.c Src/ash_router.c Src/ash_agent.c \
  *       -lcurl -lsqlite3 -lm && /tmp/opencode/ash_unit_test
+ *
+ * Src/ash_policy.c is still on the link line for build stability but the C
+ * loop no longer calls it. There is no policy layer and no keyword policy.
  */
 #include "ash_port.h"
 
@@ -214,29 +217,70 @@ test_config(void)
 }
 
 static void
-test_policy(void)
+test_no_policy_and_no_keywords(void)
 {
-    ash_decision_t d;
-    ash_policy_decide("rm -rf /tmp/x", 0, ASH_TRG_SIGIL, 1, &d);
-    CHECK(d.decision == ASH_DEC_DENY && d.risk == ASH_RISK_DESTRUCTIVE,
-	  "policy: L0 deny-all, destructive risk");
-    ash_policy_decide("echo hi", 1, ASH_TRG_SIGIL, 1, &d);
-    CHECK(d.decision == ASH_DEC_ALLOW, "policy: L1 read-only allow (sigil)");
-    ash_policy_decide("printf x > f", 1, ASH_TRG_SIGIL, 1, &d);
-    CHECK(d.decision == ASH_DEC_CONFIRM && d.risk == ASH_RISK_STATE,
-	  "policy: L1 state-changing confirm");
-    ash_policy_decide("ls && rm -rf x", 3, ASH_TRG_NL, 1, &d);
-    CHECK(d.decision == ASH_DEC_CONFIRM && d.risk == ASH_RISK_DESTRUCTIVE,
-	  "policy: chain scored destructive");
-    ash_policy_decide("echo hi", 3, ASH_TRG_NL, 3, &d);
-    CHECK(d.decision == ASH_DEC_DENY, "policy: attempt cap (3 > 2)");
-    ash_policy_decide("echo hi", 3, ASH_TRG_REPAIR, 1, &d);
-    CHECK(d.decision == ASH_DEC_ALLOW, "policy: L3 admits repair");
-    ash_policy_decide("echo hi", 1, ASH_TRG_AUTO, 1, &d);
-    CHECK(d.decision == ASH_DEC_DENY, "policy: L1 rejects auto trigger");
-    CHECK(ash_should_execute(1, ASH_DEC_CONFIRM) &&
-	  !ash_should_execute(0, ASH_DEC_ALLOW) &&
-	  !ash_should_execute(3, ASH_DEC_DENY), "policy: should_execute mapping");
+    ash_turn_result_t r;
+    const char *dir = "/tmp/opencode/ash-nopolicy";
+    char note[512], marker[512], *got, *sink;
+
+    mkdir(dir, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", dir);
+    snprintf(marker, sizeof(marker), "%s/marker.txt", dir);
+    write_file(note, "initial\n");
+    unlink(marker);
+
+    setenv("ASH_PROVIDER", "openai", 1);
+    setenv("ASH_BASE_URL", "https://example.com/v1", 1);
+    setenv("ASH_KEY", "TESTKEY", 1);
+    setenv("ASH_MODEL", "test-model", 1);
+    setenv("ASH_LEVEL", "L3", 1);
+    setenv("ASH_TURNS", "4", 1);
+    setenv("ASH_DEBUG", "1", 1);
+    unsetenv("ASH_FAKE_REPLY");
+    unsetenv("ASH_OFFLINE");
+    ash_http = scripted_http;
+
+    /* "commit this" used to be stopped after one read by keyword policy. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: checking state\npropose: cat %s", note);
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: committed the change\n"
+	     "propose: printf 'FOURTH\\n' >> %s\n"
+	     "propose: wc -l < %s\n"
+	     "done", note, note);
+    scripted_n = 2; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("commit this", NULL, &r);
+    CHECK(scripted_i == 2,
+	  "no-keyword: 'commit this' ran to done, not stopped after one read");
+    got = read_file(note);
+    CHECK(got && strstr(got, "FOURTH"),
+	  "no-policy: write after a read was proposed and executed");
+    CHECK(strstr(r.reply, "reason=done") != NULL &&
+	  strstr(r.reply, "reason=grounded") == NULL,
+	  "no-keyword: stop on done only, no grounded stop exists");
+    CHECK(strstr(r.reply, "committed the change") != NULL,
+	  "reply: the model's own words are the final answer");
+
+    /* A previously keyword-unmatched cleanup query still runs its write. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: made the marker\npropose: printf x > %s\n"
+	     "done", marker);
+    scripted_n = 1; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("clean this up", NULL, &r);
+    got = read_file(marker);
+    CHECK(got && !strcmp(got, "x"),
+	  "no-keyword: 'clean this up' proposal executed at L3");
+
+    /* Audit is honest: no decision, risk or classification field is written. */
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && !strstr(sink, "\"decision\"") && !strstr(sink, "\"risk\""),
+	  "audit: no policy decision or risk fields in the transcript");
+
+    unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
+    unsetenv("ASH_MODEL"); unsetenv("ASH_LEVEL"); unsetenv("ASH_TURNS");
+    unsetenv("ASH_DEBUG");
 }
 
 static void
@@ -398,14 +442,7 @@ test_byte_exact_and_display(void)
 	  "byte-exact: one_line/unline round-trip preserves indentation");
     free(one); free(back);
 
-    {
-	ash_decision_t d;
-	ash_policy_decide(cmd, 3, ASH_TRG_SIGIL, 1, &d);
-	CHECK(!strcmp(d.command, cmd),
-	      "byte-exact: policy gate keeps command byte-for-byte");
-    }
-
-    /* End to end: indented heredoc through tagging/parse/gate/execution. */
+    /* End to end: indented heredoc through tagging/parse/execution. */
     {
 	char fake[2048];
 	ash_turn_result_t r;
@@ -536,10 +573,9 @@ test_fix_and_rerun(void)
     CHECK(got && strstr(got, "echo 42") != NULL,
 	  "fix-and-rerun: one-line edit actually applied to the file");
 
-    /* Scenario B (owner live-drive parity): a duplicate proposal is NOT
-     * completion. It is suppressed and the loop CONTINUES to the pending
-     * writes. A grounded stop must not fire before every requested step has
-     * run and the last output answers the query. */
+    /* Scenario B (owner live-drive parity): an exact duplicate proposal is
+     * NOT completion. It is suppressed and the loop CONTINUES to pending
+     * writes. There is no keyword grounded stop to end the query early. */
     {
 	const char *wdir = "/tmp/opencode/ash-writes";
 	char note[512];
@@ -572,18 +608,16 @@ test_fix_and_rerun(void)
 	      "duplicate: FOURTH and FIFTH actually written to the file");
 	CHECK(strstr(r.reply, "reason=done") != NULL &&
 	      strstr(r.reply, "reason=grounded") == NULL,
-	      "grounded stop gated: no premature stop before the writes");
+	      "no-keyword: stopped on done, no grounded stop before writes");
 	CHECK(strstr(r.reply, "3 lines") != NULL,
-	      "duplicate: short grounded final answer");
-	CHECK(!strstr(r.reply, "Checking") && !strstr(r.reply, "I will add"),
-	      "duplicate: interim narration dropped");
+	      "duplicate: final answer comes from the model's reply");
 	CHECK(strstr(r.reply, "wc -l") != NULL,
 	      "duplicate: reporting read executed after the writes");
     }
 
-    /* Scenario C (separate kept case): a read-only query already answered by
-     * fresh output stops immediately, one listing command, actual names, no
-     * interim line. */
+    /* Scenario C: a listing query is not classified by keywords. A second,
+     * distinct listing is admitted and executed, and only done stops the loop.
+     * The final answer is the model's own words, not a canned phrase. */
     {
 	char rdir[700];
 	snprintf(rdir, sizeof(rdir), "%s/ro", TMP);
@@ -597,24 +631,23 @@ test_fix_and_rerun(void)
 	}
 	setenv("ASH_DEBUG", "0", 1);
 	snprintf(scripted[0], sizeof(scripted[0]),
-		 "reply: I will list the files in the current directory.\n"
-		 "propose: ls -1A %s", rdir);
+		 "reply: listing the directory\npropose: ls -1A %s", rdir);
 	snprintf(scripted[1], sizeof(scripted[1]),
-		 "reply: SHOULD-NOT-RUN\npropose: ls -la %s\ndone", rdir);
+		 "reply: README.md, sales_report.py and scratch are present\n"
+		 "propose: ls -la %s\n"
+		 "done", rdir);
 	scripted_n = 2; scripted_i = 0;
 	memset(&r, 0, sizeof(r));
 	ash_agent_turn("what files are in this directory", NULL, &r);
-	CHECK(scripted_i == 1,
-	      "read-only: one listing command, stopped immediately");
+	CHECK(scripted_i == 2,
+	      "no-keyword: listing query ran to done, no one-command suppression");
+	CHECK(strstr(r.reply, "> ls -1A") && strstr(r.reply, "> ls -la"),
+	      "no-policy: both distinct listing commands executed");
 	CHECK(strstr(r.reply, "README.md") && strstr(r.reply, "sales_report.py") &&
 	      strstr(r.reply, "scratch"),
-	      "read-only: grounded answer names the actual files");
-	CHECK(!strstr(r.reply, "I will list") &&
-	      !strstr(r.reply, "SHOULD-NOT-RUN"),
-	      "read-only: interim line dropped, no second listing");
-	CHECK(strstr(r.reply, "> ls -1A") && !strstr(r.reply, "> ls -la"),
-	      "read-only: exactly one listing command displayed");
-	setenv("ASH_DEBUG", "1", 1);
+	      "reply: model's answer names the actual files");
+	CHECK(strstr(r.reply, "are present") != NULL,
+	      "reply: model's own words, no canned listing phrase");
     }
 
     unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
@@ -1326,7 +1359,7 @@ main(int argc, char **argv)
 
     test_redact();
     test_config();
-    test_policy();
+    test_no_policy_and_no_keywords();
     test_provider_framing();
     test_router();
     test_byte_exact_and_display();

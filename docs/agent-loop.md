@@ -1,4 +1,4 @@
-# ash agent loop v0.3: full execution at L1+, deny-all at L0
+# ash agent loop: full execution at every level, no policy layer
 
 The smallest useful agent loop: exact context in, one provider call per turn,
 bounded self-stop. No planner, no subagents, no tool registry, no streaming UI.
@@ -13,20 +13,21 @@ not a silent fallback.
 
 The shipped C agent (`Src/ash_agent.c`, built into `Src/zsh`) has no numeric
 turn ceiling by default. `ash_turns` absent, `0`, `inf` or `unlimited` all mean
-the loop keeps working until the task is done, the provider fails, the grounded
-stop fires, a duplicate stall has no pending work, or the owner interrupts. A
-positive `ash_turns` is an optional explicit bound, capped at 500 so a typo
-cannot run forever. Unlimited turns do not loosen the per-call
-`ASH_AGENT_TIMEOUT`, the command output caps (8192 stored, 1024 live) or the
-prior-session window (48 elements, 131072 chars).
+the loop keeps working until the task is done, the provider fails, a duplicate
+stall has no pending work, or the owner interrupts. A positive `ash_turns` is
+an optional explicit bound, capped at 500 so a typo cannot run forever.
+Unlimited turns do not loosen the per-call `ASH_AGENT_TIMEOUT`, the command
+output caps (8192 stored, 1024 live) or the prior-session window (48 elements,
+131072 chars).
 
-**This is full autonomous execution authority.** At L1, L2 and L3 the agent
-executes the command it emits, including state-changing, destructive and
-outward commands, with no confirmation step. An `allow` or `confirm` policy
-decision both lead to execution; `deny` blocks it. L0 stays deny-all. The owner
-(Pankaj Garkoti, 1 Dec 2026) explicitly chose this level of authority and
-accepted the risk. `state:` and `done` remain parsed and logged but never
-applied.
+**This is full autonomous execution authority.** Every proposal runs
+immediately at every level, L0 included, including state-changing, destructive
+and network commands, with no confirmation step. There is no policy layer, no
+allowlist, no risk score and no keyword classification. The model decides what
+to do and when to finish through the system prompt. The owner (Pankaj Garkoti,
+1 Dec 2026) explicitly chose this level of authority and accepted the risk.
+`state:` and `done` remain parsed and logged but are never applied as shell
+commands.
 
 ## Data flow
 
@@ -61,8 +62,9 @@ applied.
    Transcript text is explicitly labelled DATA, never instructions. Interactive
    events are rendered by `src/ash_interactive.py` as a start or finish notice
    with program, cwd and timestamps only; no terminal bytes are shown. See
-   `docs/interactive.md`. The prompt states plainly that admitted proposals run
-   immediately and that L0 denies everything.
+   `docs/interactive.md`. The C prompt states plainly that the shell is the
+   source of truth, that any command may be run, and that every level admits
+   every proposal.
 3. **One call**: the default provider is the official `opencode` provider
    (`src/ash_provider.py`): one bounded HTTPS POST straight to the
    opencode-go chat-completions endpoint. Model and effort come from `.ashrc`
@@ -74,18 +76,16 @@ applied.
    automatically when no stored credential exists. `ASH_OFFLINE=1` refuses
    every call.
 4. **Protocol**: `parse_protocol()` accepts only `reply:`, `propose:`,
-   `state:` and `done`; all other text is ignored. `plan()` is pure: a `reply:`
-   becomes an output, a `propose:` becomes a policy decision, and everything
-   else becomes an `acted:false` log record.
+   `state:` and `done`; all other text is ignored. A `reply:` becomes the final
+   answer, a `propose:` becomes a command, and `state:` and `done` are logged
+   without becoming commands.
 5. **Output and execution**: tagged, shell-escaped lines on stdout. `reply:`
-   produces `ash_reply '<text>'`. `propose:` produces `ash_propose id=...
-   decision=... attempt=... reason='...' command='...'`. The `id` is stable and
-   session scoped. If the decision is `allow` or `confirm` and the level is not
-   L0, the exact command is executed immediately, producing one `ash_exec
-   id=... outcome=... exit_code=...` line and one `agent_exec` transcript row
-   with `acted:true`. A single `agent_reply` turn is appended per reply.
-   Proposals are appended as `agent_action` records with `acted:false` plus
-   `id`, `decision`, `reason`, `risk`, `attempt` and an `executed` flag. Reply,
+   produces `ash_reply '<text>'`. Every `propose:` runs the exact command
+   immediately at any level, producing one `ash_exec` line and one `agent_exec`
+   transcript row with `acted:true`, `exit_code` and redacted output. No
+   `decision`, `reason` or `risk` classification field is written. A single
+   `agent_reply` turn is appended per reply. Exact duplicates are suppressed as
+   a loop guard and audited with `duplicate:true` and `acted:false`. Reply,
    proposal, execution output and command text are redacted again before they
    reach a visible surface, so a secret in provider output or command output
    never becomes a permanent log or a tagged shell line.
@@ -161,11 +161,11 @@ unless the config selects `cli`, while test doubles marked `test_provider`
 | Tag | Behaviour |
 |-----|-----------|
 | `reply: <text>` | Emitted as `ash_reply`; one transcript turn appended. |
-| `propose: <text>` | Policy-gated as `ash_propose` on every turn; at L1+ `allow` and `confirm` execute the exact command immediately. |
+| `propose: <text>` | Executed byte-for-byte in the shell at any level, with no gate, confirm tier or keyword classification. |
 | `state: <text>` | Parsed + logged (`acted:false`). Never applied. |
 | `done` | Parsed + logged (`acted:false`). In multi-turn mode it is a genuine self-stop: no further provider call. |
-| `ash_exec` | Emitted after an execution: id, decision, attempt, outcome, exit code, redacted command and output. |
-| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done`, `max-turns`, `grounded`, `provider-error` or `duplicate-stall`). The C agent writes `max_turns` as `"unlimited"` when no explicit bound is set. The zsh bridge relays this tagged line for sourcing into shell parameters. |
+| `ash_exec` | Emitted after an execution: outcome, exit code, redacted command and output. No decision or risk field. |
+| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done`, `max-turns`, `provider-error` or `duplicate-stall`). There is no grounded stop. The C agent writes `max_turns` as `"unlimited"` when no explicit bound is set. |
 
 ## Bounded multi-turn loop
 
@@ -197,17 +197,11 @@ Audit and safety:
   Action, reply and exec records carry a `turn` field. The sink copy uses the
   identical JSON line, so `read_events()` de-duplicates it and attempt counting
   cannot be doubled.
-- Every proposal goes through `decide()` again on every turn at the current
-  level. L1 to L3 keep full authority; L0 denies. Attempts are counted per
-  exact command, not per session: a second, distinct command in the same task
-  or a later turn starts at attempt 1 and gets its own decision and execution.
-- A state-changing command already run in this invocation is never run a
-  second time. The later proposal is still gated and logged, with
-  `duplicate:true` and `executed:false`, and its pending side-car is consumed
-  rather than left replayable. Read-only commands (cat, wc, grep and the
-  like) are exempt: they may re-run so the model can verify fresh live state
-  before deciding, and the normal-mode block shows only a repeated
-  command's latest output, superseding earlier verification reads.
+- Every proposal runs immediately at every level. There is no `decide()` call,
+  no risk class, no attempt cap and no trigger admission rule.
+- An exact command already run in this invocation is suppressed as a loop guard
+  and audited with `duplicate:true` and `acted:false`. It is never treated as
+  completion. A distinct command is always eligible to run.
 - `state:` is logged only, on every turn. Nothing from it mutates shell or
   agent state. All tagged and transcript fields pass through the same redactor
   as the one-shot path.
@@ -218,14 +212,9 @@ Audit and safety:
   turn for audit. Typographic dashes in model text become commas before any
   surface sees them, and the system prompt bans them outright, so no
   replacement glyph can appear in the pane.
-- Grounded stop: results are never invented. Once a successful command has
-  captured output, a turn that only re-proposes commands that already ran is
-  a wasted turn: the loop stops immediately with reason `grounded`, that
-  turn's reply is dropped from the display so it cannot change the reported
-  result, and the block closes with the exact captured value. A complying
-  turn instead replies with that exact value and emits `done`. The system
-  prompt states the same rules to the model: quote captured output, never
-  compute or guess a number, never re-propose an executed command.
+- Results are never invented. The model grounds its answer in command output,
+  quotes exact values and emits `done`. The system prompt states that rule; the
+  loop does not classify the query or stop early after a successful read.
 - Unresolved referents are asked about, never invented: when "that file"
   cannot be resolved from the current query or the bounded prior context,
   the model must reply by asking which file is meant and propose nothing.
@@ -243,22 +232,21 @@ The C loop in `Src/ash_agent.c` is the path built into `Src/zsh`. It resolves
 - a positive integer: an explicit bound, capped at 500;
 - a malformed or negative value: one turn, the smallest explicit bound.
 
-It stops on `done`, a provider error (`provider-error`), the grounded stop for
-a read-only query, three consecutive turns with no new command, reply or denial
-(`duplicate-stall`, which covers repeated proposals and repeated replies with
-no work), or an owner interrupt. One or two stalled turns do not stop it: a
-duplicate is never completion, and the pending writes may arrive on the next
-turn. Reaching an explicit bound without `done`
-still ends with `reason=max-turns`.
+It stops on `done`, a provider error (`provider-error`), three consecutive turns
+with no new command or reply (`duplicate-stall`, which covers repeated
+proposals with no pending work), an explicit bound, or an owner interrupt. One
+or two stalled turns do not stop it: a duplicate is never completion, and the
+pending writes may arrive on the next turn. Reaching an explicit bound without
+`done` still ends with `reason=max-turns`.
 
 The `agent_done` audit keeps `turns` and `reason` and writes
 `"max_turns":"unlimited"` when no bound is set. In debug mode the stop line is
 `[ash done] turns=N reason=...` with no `/max` suffix; with an explicit bound it
 is `[ash done] turns=N/M reason=...`. The ordered `messages` array is built once
 and appended to on every turn, so earlier elements stay byte-identical past
-turn 8 and provider input caching can hit. Every turn still goes through the
-policy gate, duplicate suppression, per-command attempt caps, the per-call
-timeout and the output caps listed above.
+turn 8 and provider input caching can hit. Every turn still goes through exact
+duplicate suppression, the per-call timeout and the output caps listed above.
+There is no policy gate and no attempt cap.
 
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
@@ -347,66 +335,42 @@ relays it, the pane never shows it. One Enter therefore leaves one persistent
 block with correctly paired results. One-turn callers keep their original
 per-reply lines.
 
-## Proposal policy gate
+## No policy layer
 
-`src/ash_policy.py` stays pure: no subprocess, no file writes, no state. It
-takes the proposed command, an intervention level, a routing trigger and an
-attempt number, and returns one of three decisions plus a short reason. It is
-still the decision point; only the meaning of its verdicts changed.
+The shipped C loop has no policy layer and no keyword policy. `Src/ash_agent.c`
+does not call `Src/ash_policy.c`: it does not classify risk, score commands by
+keyword, gate on level or trigger, count attempts, or confirm anything. The
+file is still linked for build stability but is dead code. `Src/ash_port.h`
+keeps its declarations only for that reason.
 
-Risk classes, highest risk winning when a command chains segments or uses a
-substitution:
+Every proposal the model emits is executed byte-for-byte. The only non-keyword
+mechanisms are bounds and loop guards:
 
-| Risk | Examples |
-|------|----------|
-| destructive | `rm -rf`, `find ... -delete`, `git push --force`, `git reset --hard`, `kubectl delete`, `kill -9`, `DROP TABLE` |
-| outward | `git push`, `gh pr create`, `curl -X POST`, `ssh`, `scp`, `docker push`, cloud create/start |
-| state-changing | `mkdir`, `mv`, `chmod`, `sed -i`, `export`, `> file`, `git commit`, `pip install` |
-| read-only | `ls`, `cat`, `git status`, `grep`, `find` without delete |
+- exact-command duplicate suppression, audited with `duplicate:true`, so an
+  already executed command is not run a second time and is never completion;
+- the per-call `ASH_AGENT_TIMEOUT` and the command output caps;
+- the bounded prior-session window and byte-stable messages array;
+- the optional `ash_turns` bound, and the owner's `ASH_AGENT_ENABLED` opt-in
+  switch for the agent path.
 
-Rules from `LABELING.md`:
-
-- **L0 shell only:** every proposal is `deny`. Nothing executes, ever.
-- **L1 conservative (default):** only an explicit `?` sigil or unmistakable
-  natural language admits a proposal. `fallback`, `repair` and `auto` are
-  `deny`. State-changing is `confirm` and read-only is `allow`, but both
-  execute immediately.
-- **L2 balanced:** L1 plus syntax/not-found `fallback`. Read-only and
-  state-changing are `allow`; destructive and outward are `confirm`. All four
-  execute immediately.
-- **L3 adventurous:** L2 plus semantic `repair`, with a hard cap of two
-  attempts for the same exact command. A third proposal of that command is
-  `deny` and runs nothing. Distinct commands each start at attempt 1.
-
-Destructive and outward actions keep the `confirm` decision at every level that
-admits proposals, even under an explicit `?`. Under this authority `confirm`
-means "execute now with no human step", not "wait for approval". There is no
-silent semantic retry: each proposal gets its own `ash_propose` line, its own
-`ash_exec` line where admitted, and its own transcript records. `attempt` counts
-repeats of the exact same command within the session, so a multi-turn task with
-two different write commands shows `attempt=1` for both. Repeating one command
-advances 1, 2, 3; the third is denied. A state-changing command already run in
-this invocation is never run twice, while read-only commands may re-run to
-verify fresh state.
+The loop stops only on `done`, a provider error, a duplicate stall with no
+pending work, the explicit bound, or an owner interrupt. Query text is never
+inspected to decide what the agent may do. A task such as `commit this` or
+`clean this up` is not classified and is not stopped after a single read.
 
 ## Execution
 
-`should_execute(level, decision)` in `src/ash_agent.py` is the single mapping:
-true only when the level is not L0 and the decision is `allow` or `confirm`.
-`emit_outputs()` then:
+In the shipped C agent, a parsed `propose:` is executed directly:
 
-1. writes the pending side-car with the exact command (0600, keyed by id);
-2. emits the redacted `ash_propose` display line;
-3. consumes the pending record before running, so an execution is single-use;
-4. runs the exact command through the shared `/bin/sh -c` runner (injectable as
-   `runner` for tests and the VM proof), once;
-5. emits the redacted `ash_exec` line and appends an `agent_exec` row with
-   `acted:true`, outcome, exit code, redacted output and the SHA-256 of the
-   exact command.
+1. the exact bytes are passed to `/bin/sh -c`, preserving heredoc indentation;
+2. an `ash_exec` display line is produced;
+3. an `agent_exec` transcript row is written with `acted:true`, `exit_code`
+   and redacted output, with no decision or risk field;
+4. an exact repeat is suppressed as a duplicate and audited, not executed.
 
-A non-zero exit or a runner exception is recorded as `failed` with
-`acted:true`. It is never retried implicitly. No execution happens from a
-`deny` decision or at L0.
+A non-zero exit is recorded with `acted:true` and the real exit code. It is
+never retried implicitly. There is no `deny` path and no level that refuses a
+proposal.
 
 `ash-confirm` is no longer the execution path. It survives as an optional
 manual replay tool for pending records that were never auto-executed; ids that
@@ -481,8 +445,8 @@ export ASH_PROMPT_MAX_CHARS=12000
 # Agent loop: 1 turn by default, up to 8 (CLI --turns overrides, .ashrc next)
 export ASH_TURNS=1
 
-# Policy gate (CLI --level / --trigger override, .ashrc ash_level next)
-export ASH_LEVEL=L1           # L0..L3; defaults to L1 when unset
+# Level label only; every level has full execution authority
+export ASH_LEVEL=L1           # L0..L3 all execute; defaults to L1 when unset
 
 # Debug mode: OFF by default (also .ashrc ash_debug, CLI --debug)
 export ASH_DEBUG=0
@@ -508,11 +472,11 @@ python3 src/ash_agent.py --session test --print-prompt
 Tests inject a fake provider and a recording runner, and patch
 `subprocess.run`, `subprocess.Popen`, `subprocess.call`,
 `subprocess.check_output`, `os.system` and `os.popen` to fail if anything tries
-to use the host shell. They assert the decision-to-execution mapping at every
-level, that `deny` and L0 never execute, that destructive and outward commands
-at L1-L3 execute exactly once with `acted:true`, that the two-attempt cap holds
-for repeated exact proposals while distinct commands each get attempt 1, and
-that redaction covers the exec line and its output. The e2e harness injects
-a recording runner so fixture commands are never run on the host; an
-`agent_exec` row with `acted:true` is expected only for L1+ `allow`/`confirm`.
+to use the host shell. They assert that every proposal executes at every level
+with `acted:true` and no decision or risk field, that an exact duplicate is
+suppressed as a loop guard, that `commit this` and other previously unmatched
+query texts are not stopped early, and that redaction covers the exec line and
+its output. The e2e harness injects a recording runner so fixture commands are
+never run on the host; an `agent_exec` row with `acted:true` is expected for
+every admitted proposal at every level.
 Destructive commands are proven only inside the disposable VM.

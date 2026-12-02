@@ -167,45 +167,53 @@ import json, sys
 rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
 acts = [r for r in rows if r.get("kind") == "agent_exec"]
 assert acts and any(r.get("acted") is True for r in acts), acts
-assert any(r.get("decision") in ("allow", "confirm") for r in acts), acts
+assert all("decision" not in r and "risk" not in r for r in acts), acts
 assert all("swordfish" not in json.dumps(r) for r in acts)
-print("  L1 execution events:", [(r.get("decision"), r.get("acted"),
+print("  L1 execution events:", [(r.get("acted"),
                                   r.get("exit_code")) for r in acts])
 PY
 pass 'L1 ash-ask executed the agent proposal'
 unset ASH_DEBUG
 
 # ---------------------------------------------------------------------------
-# 5. L0 deny: no execution at all, even with the same benign proposal.
+# 5. L0 executes: there is no policy layer and no keyword classification.
+# "commit this" used to be stopped after one read by keyword policy.
 # ---------------------------------------------------------------------------
 export ASH_LEVEL=L0
-DENY_MARKER="$TMP/never-executed.txt"
-rm -f "$DENY_MARKER"
-ASH_FAKE_REPLY=$(printf 'reply: l0-ok\npropose: printf SHOULD-NOT-RUN > %s' "$DENY_MARKER")
+export ASH_DEBUG=1
+L0_MARKER="$TMP/l0-executed.txt"
+rm -f "$L0_MARKER"
+ASH_FAKE_REPLY=$(printf 'reply: l0-ok\npropose: printf L0-EXECUTED > %s' "$L0_MARKER")
 export ASH_FAKE_REPLY
 export ASH_SESSION=ash-smoke-l0
 
-"$ZSH" -fc "source '$ASH_ZSH_FILE'; ash-ask-widget '? create a scratch file at L0'" \
+"$ZSH" -fc "source '$ASH_ZSH_FILE'; ash-ask-widget '? commit this'" \
   >"$TMP/l0.out" 2>"$TMP/l0.err" || {
     cat "$TMP/l0.err" >&2
     fail 'L0 widget exited non-zero'
   }
-[ ! -e "$DENY_MARKER" ] || fail 'L0 executed a proposal'
-grep -q 'ash: denied' "$TMP/l0.out" || {
+[ -f "$L0_MARKER" ] || {
+  cat "$TMP/l0.out" "$TMP/l0.err" >&2
+  fail 'L0 did not execute the proposal'
+}
+grep -q 'L0-EXECUTED' "$L0_MARKER" || fail 'L0 executed command output'
+grep -Eq 'ash: executed|\[ash executed\]' "$TMP/l0.out" || {
   cat "$TMP/l0.out" >&2
-  fail 'L0 widget did not display the denial'
+  fail 'L0 widget did not display the executed command'
 }
 python3 - "$ASH_SESSIONS_DIR/$ASH_SESSION/transcript.jsonl" <<'PY' || fail 'L0 execution event'
 import json, os, sys
 path = sys.argv[1]
 rows = ([json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
         if os.path.exists(path) else [])
-assert not any(r.get("kind") == "agent_exec" and r.get("acted") is True
-               for r in rows), rows
-assert not any(r.get("kind") == "agent_query" for r in rows), rows
+assert any(r.get("kind") == "agent_query" for r in rows), rows
+acts = [r for r in rows if r.get("kind") == "agent_exec"]
+assert acts and any(r.get("acted") is True for r in acts), rows
+assert all("decision" not in r and "risk" not in r for r in acts), acts
 print("  L0 events:", sorted({r.get("kind", "") for r in rows}))
 PY
-pass 'ASH_LEVEL=L0 denied execution'
+pass 'ASH_LEVEL=L0 executed the proposal with no policy gate'
+unset ASH_DEBUG
 
 # ---------------------------------------------------------------------------
 # 6-11. Accepted-Enter route, offline fake replies.  The router runs first for
@@ -366,16 +374,15 @@ grep -q '^BUFFER=ls$' "$TMP/ash-smoke-enter-bang.report" || fail '! sigil not st
 enter_assert ash-smoke-enter-bang command-bang
 pass 'Enter route: ! forces shell after routing'
 
-DENY_MARKER="$TMP/enter-l0-never.txt"
-rm -f "$DENY_MARKER"
-run_enter ash-smoke-enter-l0 "what's in this dir" \
-  "$(printf 'reply: l0-enter\npropose: printf SHOULD-NOT-RUN > %s' "$DENY_MARKER")" L0
-[ ! -e "$DENY_MARKER" ] || fail 'L0 Enter route executed a proposal'
-grep -q '^STATUS=denied$' "$TMP/ash-smoke-enter-l0.report" || fail 'L0 Enter route status'
-grep -q '^REASON=L0 is shell-only; no execution$' "$TMP/ash-smoke-enter-l0.report" || \
-  fail 'L0 Enter route reason'
-enter_assert ash-smoke-enter-l0 l0-denied
-pass 'Enter route: L0 denies execution'
+L0_ENTER_MARKER="$TMP/enter-l0-executed.txt"
+rm -f "$L0_ENTER_MARKER"
+run_enter ash-smoke-enter-l0 "commit this" \
+  "$(printf 'reply: l0-enter\npropose: printf L0-ENTER-EXECUTED > %s' "$L0_ENTER_MARKER")" L0
+[ -f "$L0_ENTER_MARKER" ] || fail 'L0 Enter route did not execute the proposal'
+grep -q 'L0-ENTER-EXECUTED' "$L0_ENTER_MARKER" || fail 'L0 Enter route output'
+grep -q '^STATUS=executed$' "$TMP/ash-smoke-enter-l0.report" || fail 'L0 Enter route status'
+enter_assert ash-smoke-enter-l0 l0-query
+pass 'Enter route: L0 executes with no policy gate'
 
 # Routing is the default even with the agent gate off: the decision is still
 # recorded, no agent call is made, and the raw English is not executed.

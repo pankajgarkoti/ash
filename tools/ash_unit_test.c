@@ -615,6 +615,65 @@ test_lazy_transcript_dirs(void)
     }
 }
 
+/* Final aesthetic parity: a proposal that batches several newline-separated
+ * commands (not a heredoc) shows one "> " line per command, in order. A
+ * genuine heredoc or a very long single command keeps the bounded summary. */
+static void
+test_batched_command_display(void)
+{
+    ash_disp_event_t ev[1];
+    char *b;
+
+    memset(ev, 0, sizeof(ev));
+    snprintf(ev[0].kind, sizeof(ev[0].kind), "exec");
+    ev[0].exit_code = 0;
+    ev[0].status_ok = 1;
+    snprintf(ev[0].output, sizeof(ev[0].output), "3");
+
+    snprintf(ev[0].command, sizeof(ev[0].command),
+	     "printf FOURTH\nprintf FIFTH\nwc -l");
+    b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
+    CHECK(b && strstr(b, "> printf FOURTH") && strstr(b, "> printf FIFTH") &&
+	  strstr(b, "> wc -l"),
+	  "batch: one > line per newline-separated command");
+    CHECK(b && !strstr(b, "more lines"),
+	  "batch: no bounded summary for a plain command batch");
+    {
+	int order = 0;
+	if (b) {
+	    const char *a = strstr(b, "> printf FOURTH");
+	    const char *c = strstr(b, "> printf FIFTH");
+	    const char *d = strstr(b, "> wc -l");
+	    order = a && c && d && a < c && c < d;
+	}
+	CHECK(order, "batch: commands displayed in the original order");
+    }
+    free(b);
+
+    /* Heredoc keeps the bounded single-line summary, no giant block. */
+    snprintf(ev[0].command, sizeof(ev[0].command),
+	     "cat > /tmp/opencode/ash-unit-hd.txt <<'PYEOF'\n"
+	     "  alpha\n    beta\n      gamma\nPYEOF");
+    b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
+    CHECK(b && strstr(b, "> cat") && strstr(b, "more lines") &&
+	  !strstr(b, "    beta"),
+	  "heredoc: bounded single-line summary kept");
+    free(b);
+
+    /* A very long single command stays a single bounded > line. */
+    {
+	char longcmd[300];
+	memset(longcmd, 'x', sizeof(longcmd) - 1);
+	longcmd[sizeof(longcmd) - 1] = '\0';
+	snprintf(ev[0].command, sizeof(ev[0].command), "%s", longcmd);
+	b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
+	CHECK(b && !strncmp(b, "> ", 2) && !strstr(b, "\n> ") &&
+	      !strstr(b, "more lines"),
+	      "long single command: one bounded > line, no split");
+	free(b);
+    }
+}
+
 int
 main(int argc, char **argv)
 {
@@ -638,6 +697,7 @@ main(int argc, char **argv)
     test_provider_framing();
     test_router();
     test_byte_exact_and_display();
+    test_batched_command_display();
     test_grounding_and_no_secret();
     test_fix_and_rerun();
     test_lazy_transcript_dirs();

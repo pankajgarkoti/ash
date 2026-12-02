@@ -4,10 +4,11 @@
  * no exit codes, no output, no internal tags. Debug mode: full per-command
  * detail, exit codes, output, [ash done] and an audit summary.
  *
- * Bug-1 parity: a multi-line proposed command (a heredoc) is NOT shown as a
- * giant block. Its first line is displayed normally and continuation lines
- * are shown indented and bounded, so indentation stays visible but the pane
- * stays readable. The executed command itself is never reformatted here.
+ * Bug-1 parity: a genuine heredoc is NOT shown as a giant block; it keeps a
+ * bounded single-line summary. A batch of newline-separated commands in ONE
+ * proposal is shown ONE PER "> " LINE, in order (Python converged parity).
+ * The bounded summary is kept only for heredocs or very long single commands.
+ * The executed command itself is never reformatted here.
  */
 #include "ash_port.h"
 
@@ -17,52 +18,140 @@
 
 #define SHOW_LINES 8
 #define SHOW_COLS  120
+#define MAX_BATCH_LINES 12
 
-/* Append one display block for a command. Normal mode shows only the first
- * line and a "... (N more lines)" marker; debug mode shows up to SHOW_LINES
- * lines, indented. Either way a heredoc is never shown as a giant block. */
+/* A heredoc has a << marker AND continuation lines. A here-string (<<<) is
+ * not a heredoc. This only decides how a command is DISPLAYED; the executed
+ * bytes are never touched. */
+static int
+has_heredoc(const char *cmd)
+{
+    const char *p = cmd ? cmd : "";
+    if (!strchr(p, '\n'))
+	return 0;
+    while ((p = strstr(p, "<<")) != NULL) {
+	p += 2;
+	if (*p != '<')
+	    return 1;          /* <<EOF, <<'EOF', <<-EOF */
+    }
+    return 0;
+}
+
+/* Count non-blank lines: a batched proposal has several. */
+static int
+nonblank_lines(const char *cmd)
+{
+    const char *p = cmd ? cmd : "";
+    int n = 0;
+    while (*p) {
+	const char *e = strchr(p, '\n');
+	size_t len = e ? (size_t) (e - p) : strlen(p);
+	size_t i;
+	int nonempty = 0;
+	for (i = 0; i < len; i++)
+	    if (p[i] != ' ' && p[i] != '\t' && p[i] != '\r') {
+		nonempty = 1;
+		break;
+	    }
+	if (nonempty)
+	    n++;
+	p = e ? e + 1 : p + len;
+	if (!e)
+	    break;
+    }
+    return n;
+}
+
+/* Append one display block for a command.
+ *
+ * Normal mode, batched proposal: several newline-separated commands with no
+ * heredoc continuation are shown ONE PER LINE, each prefixed with "> ", in
+ * order (the Python converged behaviour).
+ *
+ * The bounded single-line summary (first line + "... (N more lines)") is
+ * kept ONLY for genuine heredocs, a very long single command, or debug
+ * detail. The executed command bytes are never reformatted here. */
 static void
 command_block(char **buf, size_t *len, size_t *cap, const char *command,
-	      const char *prefix, const char *cont_prefix, int max_lines)
+	      const char *prefix, const char *cont_prefix, int max_lines,
+	      int normal_mode)
 {
     const char *p = command ? command : "";
-    int line_no = 0, shown = 0, total = 0;
-    const char *q;
+    int total, heredoc, batch;
 
-    for (q = p; *q; q++)
-	if (*q == '\n')
-	    total++;
-    if (*p)
-	total++;
+    total = nonblank_lines(p);
     if (total < 1)
 	total = 1;
+    heredoc = has_heredoc(p);
+    batch = normal_mode && !heredoc && total > 1;
+
     if (!*p) {
 	ash_buf_add(buf, len, cap, "%s\n", prefix);
 	return;
     }
-    while (*p) {
-	const char *e = strchr(p, '\n');
-	size_t n = e ? (size_t) (e - p) : strlen(p);
-	char line[SHOW_COLS + 1];
-	size_t k;
-	for (k = 0; k < n && k < SHOW_COLS; k++)
-	    line[k] = p[k];
-	line[k] = '\0';
-	if (shown < max_lines) {
-	    ash_buf_add(buf, len, cap, "%s%s\n",
-			line_no == 0 ? prefix : cont_prefix, line);
-	    shown++;
-	} else {
-	    break;
+    if (batch) {
+	int shown = 0;
+	const char *q = p;
+	while (*q) {
+	    const char *e = strchr(q, '\n');
+	    size_t n = e ? (size_t) (e - q) : strlen(q);
+	    size_t a = 0, b = n, k;
+	    char line[SHOW_COLS + 1];
+	    while (a < b && (q[a] == ' ' || q[a] == '\t' || q[a] == '\r'))
+		a++;
+	    while (b > a && (q[b - 1] == ' ' || q[b - 1] == '\t' ||
+			     q[b - 1] == '\r'))
+		b--;
+	    if (b > a) {
+		for (k = 0; k < b - a && k < SHOW_COLS; k++)
+		    line[k] = q[a + k];
+		line[k] = '\0';
+		if (shown < MAX_BATCH_LINES) {
+		    ash_buf_add(buf, len, cap, "%s%s%s\n", prefix, line,
+				(b - a) > SHOW_COLS ? " ..." : "");
+		    shown++;
+		} else {
+		    ash_buf_add(buf, len, cap,
+				"%s... (%d more commands)\n", cont_prefix,
+				total - MAX_BATCH_LINES);
+		    break;
+		}
+	    }
+	    q = e ? e + 1 : q + n;
+	    if (!e)
+		break;
 	}
-	line_no++;
-	p = e ? e + 1 : p + n;
-	if (!e)
-	    break;
+	return;
     }
-    if (total > max_lines)
-	ash_buf_add(buf, len, cap, "%s... (%d more lines)\n", cont_prefix,
-		    total - max_lines);
+    /* Bounded single-line summary: heredoc, very long single command, or
+     * debug detail. */
+    {
+	int line_no = 0, shown = 0;
+	while (*p) {
+	    const char *e = strchr(p, '\n');
+	    size_t n = e ? (size_t) (e - p) : strlen(p);
+	    char line[SHOW_COLS + 1];
+	    size_t k;
+	    for (k = 0; k < n && k < SHOW_COLS; k++)
+		line[k] = p[k];
+	    line[k] = '\0';
+	    if (shown < max_lines) {
+		ash_buf_add(buf, len, cap, "%s%s%s\n",
+			    line_no == 0 ? prefix : cont_prefix, line,
+			    n > SHOW_COLS ? " ..." : "");
+		shown++;
+	    } else {
+		break;
+	    }
+	    line_no++;
+	    p = e ? e + 1 : p + n;
+	    if (!e)
+		break;
+	}
+	if (total > max_lines)
+	    ash_buf_add(buf, len, cap, "%s... (%d more lines)\n", cont_prefix,
+			total - max_lines);
+    }
 }
 
 /* Strip [ash done] lines from a reply (normal mode hides the marker). */
@@ -133,10 +222,10 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
 	    char *b = NULL;
 	    size_t bl = 0, bc = 0;
 	    if (!debug) {
-		command_block(&b, &bl, &bc, ev->command, "> ", "  ", 1);
+		command_block(&b, &bl, &bc, ev->command, "> ", "  ", 1, 1);
 	    } else {
 		command_block(&b, &bl, &bc, ev->command, "ash: executed ", "  ",
-			      SHOW_LINES);
+			      SHOW_LINES, 0);
 		ash_buf_add(&b, &bl, &bc, "exit: %d\n", ev->exit_code);
 		if (ev->output[0]) {
 		    const char *p = ev->output;

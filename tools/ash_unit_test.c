@@ -873,6 +873,336 @@ test_command_output_in_transcript(void)
     }
 }
 
+/* ---- body-capturing multi-turn stub (byte-stable prefix regression) ---- */
+static char capture_bodies[4][65536];
+static char capture_replies[4][4096];
+static int  capture_n = 0, capture_reply_n = 0;
+
+static int
+capture_http(const char *url, const char *const *headers, const char *body,
+	     int timeout_s, char **out, char *err, size_t errcap)
+{
+    char *esc, json[16384];
+    int i;
+    (void) url; (void) headers; (void) timeout_s;
+    if (err && errcap)
+	err[0] = '\0';
+    if (capture_n < 4)
+	snprintf(capture_bodies[capture_n], sizeof(capture_bodies[0]),
+		 "%s", body ? body : "");
+    capture_n++;
+    i = capture_n - 1;
+    if (i >= capture_reply_n)
+	i = capture_reply_n - 1;
+    if (i < 0)
+	i = 0;
+    esc = ash_json_escape(capture_replies[i]);
+    snprintf(json, sizeof(json),
+	     "{\"choices\":[{\"message\":{\"content\":\"%s\"}}]}", esc);
+    free(esc);
+    *out = ash_strdup(json);
+    return 0;
+}
+
+static void
+set_agent_stub_env(int turns)
+{
+    char t[32];
+    setenv("ASH_PROVIDER", "openai", 1);
+    setenv("ASH_BASE_URL", "http://stub/v1", 1);
+    setenv("ASH_KEY", "TESTKEY", 1);
+    setenv("ASH_MODEL", "stub-model", 1);
+    setenv("ASH_LEVEL", "L3", 1);
+    snprintf(t, sizeof(t), "%d", turns);
+    setenv("ASH_TURNS", t, 1);
+    unsetenv("ASH_FAKE_REPLY");
+    unsetenv("ASH_OFFLINE");
+    unsetenv("ASH_DEBUG");
+}
+
+static void
+clear_agent_stub_env(void)
+{
+    unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
+    unsetenv("ASH_MODEL"); unsetenv("ASH_LEVEL"); unsetenv("ASH_TURNS");
+}
+
+/* Regression 1: an owner-typed plain `make` going red, then a query. The
+ * sink command_end must carry output and the REAL provider request body
+ * must carry the red compiler text in a tool element, in chronological
+ * order with the query input. */
+static void
+test_make_red_reaches_array(void)
+{
+    const char *red =
+	"cc -std=c11 -Wall -Wextra -Werror -O2 -o bin/ledger src/main.c src/ledger.c\n"
+	"cc1: all warnings being treated as errors\n"
+	"src/main.c:11:29: error: implicit declaration of function 'ledger_total'\n"
+	"/usr/bin/ld: undefined reference to 'ledger_validate'\n"
+	"make: *** [Makefile:10: bin/ledger] Error 1";
+    ash_turn_result_t r;
+    char *sink;
+
+    ash_transcript_cmd("command_start", "make", 0, 0, 0);
+    ash_transcript_cmd_output("command_end", "make", 1, 2, 0, red);
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"output\"") &&
+	  strstr(sink, "implicit declaration of function"),
+	  "make-red: sink command_end carries the red compiler output");
+    CHECK(sink && strstr(sink, "\"kind\":\"command_end\"") != NULL &&
+	  strstr(sink, "\"exit_code\":2") != NULL,
+	  "make-red: sink record is a well-formed command_end");
+
+    set_agent_stub_env(1);
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"reply: done\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("fix the ledger build", NULL, &r);
+    CHECK(strstr(stub_body, "implicit declaration of function") != NULL,
+	  "make-red: provider array carries the red compiler text");
+    CHECK(strstr(stub_body, "undefined reference") != NULL,
+	  "make-red: undefined reference text present in the array");
+    CHECK(strstr(stub_body, "command: make") != NULL,
+	  "make-red: tool element carries the exact command text");
+    CHECK(strstr(stub_body, "exit_code: 2") != NULL,
+	  "make-red: tool element carries the exit code");
+    CHECK(strstr(stub_body, "fix the ledger build") != NULL,
+	  "make-red: query input is a separate user element");
+    {
+	const char *c = strstr(stub_body, "command: make");
+	const char *q = strstr(stub_body, "fix the ledger build");
+	CHECK(c && q && c < q,
+	      "make-red: command tool element precedes the query (chronological)");
+    }
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+}
+
+/* Regression 2: prior-session history is reconstructed as REAL ordered
+ * elements, chronological, with query input, query OUTPUT (agent_reply)
+ * and agent_exec command output all present. */
+static void
+test_prior_history_chronological(void)
+{
+    ash_turn_result_t r;
+    static const char *events[] = {
+	"{\"kind\":\"command_start\",\"text\":\"echo PLAIN-MARK-A\"}",
+	"{\"kind\":\"command_end\",\"text\":\"echo PLAIN-MARK-A\","
+	"\"output\":\"PLAIN-MARK-A\",\"exit_code\":0}",
+	"{\"kind\":\"agent_query\",\"text\":\"QUERY-MARK-B\"}",
+	"{\"kind\":\"agent_reply\",\"text\":\"REPLY-MARK-C\"}",
+	"{\"kind\":\"agent_exec\",\"command\":\"echo EXEC-MARK-D\","
+	"\"output\":\"EXEC-MARK-D\",\"exit_code\":0}",
+	"{\"kind\":\"command_start\",\"text\":\"echo PLAIN-MARK-E\"}",
+	"{\"kind\":\"command_end\",\"text\":\"echo PLAIN-MARK-E\","
+	"\"output\":\"PLAIN-MARK-E\",\"exit_code\":0}",
+	NULL
+    };
+    static const char *markers[] = {
+	"PLAIN-MARK-A", "QUERY-MARK-B", "REPLY-MARK-C",
+	"EXEC-MARK-D", "PLAIN-MARK-E", "QUERY-MARK-F", NULL
+    };
+    int i, ok = 1;
+    long prev = -1;
+
+    for (i = 0; events[i]; i++)
+	ash_transcript_write(events[i], 1, 0);
+
+    set_agent_stub_env(1);
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"reply: done\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("QUERY-MARK-F", NULL, &r);
+
+    for (i = 0; markers[i]; i++) {
+	const char *p = strstr(stub_body, markers[i]);
+	long at = p ? (long) (p - stub_body) : -1;
+	if (at < 0 || at <= prev)
+	    ok = 0;
+	prev = at;
+    }
+    CHECK(ok,
+	  "prior history: all six markers present in strictly chronological order");
+    CHECK(strstr(stub_body, "\"role\":\"assistant\",\"content\":\"REPLY-MARK-C\"") != NULL,
+	  "prior history: agent_reply is a real assistant element");
+    CHECK(strstr(stub_body, "command: echo EXEC-MARK-D") != NULL &&
+	  strstr(stub_body, "EXEC-MARK-D") != NULL,
+	  "prior history: agent_exec output is a real tool element");
+    CHECK(strstr(stub_body, "prior cmd |") == NULL &&
+	  strstr(stub_body, "prior query=") == NULL,
+	  "prior history: no flat reverse-ordered data blob remains");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+}
+
+/* Regression 3: byte-stable prefix still holds across agent turns. */
+static void
+test_agent_byte_stable_prefix(void)
+{
+    ash_turn_result_t r;
+    const char *a, *b, *end;
+    size_t plen;
+
+    set_agent_stub_env(2);
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: checking\npropose: echo TURN1-OUT");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: done\ndone");
+    capture_reply_n = 2;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("fix the outputs", NULL, &r);
+    CHECK(capture_n == 2, "agent prefix: two provider calls captured");
+    a = strstr(capture_bodies[0], "\"messages\":[");
+    b = strstr(capture_bodies[1], "\"messages\":[");
+    end = a ? strstr(a, "],\"reasoning_effort\"") : NULL;
+    plen = (a && end) ? (size_t) (end - a) : 0;
+    CHECK(plen > 0 && b && !strncmp(a, b, plen),
+	  "agent prefix: earlier elements byte-identical across turns (cacheable)");
+    CHECK(b && b[plen] == ',',
+	  "agent prefix: turn 2 appends only NEW elements after the prefix");
+    CHECK(strstr(capture_bodies[1], "TURN1-OUT") != NULL,
+	  "agent prefix: turn 1 command output text is in turn 2 array");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+}
+
+/* Regression 4: live-command detection, hard cap and redaction. */
+static void
+test_capture_classify_and_bounds(void)
+{
+    char big[12000];
+    char *b, *red;
+    int j, trunc = 0;
+    size_t k;
+
+    CHECK(ash_capture_classify("tail -f /var/log/syslog") == ASH_CAP_LIVE,
+	  "capture: tail -f classified live");
+    CHECK(ash_capture_classify("watch date") == ASH_CAP_LIVE,
+	  "capture: watch classified live");
+    CHECK(ash_capture_classify("journalctl -f") == ASH_CAP_LIVE,
+	  "capture: journalctl -f classified live");
+    CHECK(ash_capture_classify("dmesg -w") == ASH_CAP_LIVE,
+	  "capture: dmesg -w classified live");
+    CHECK(ash_capture_classify("docker logs -f ctr") == ASH_CAP_LIVE,
+	  "capture: docker logs -f classified live");
+    CHECK(ash_capture_classify("make -C src") == ASH_CAP_PLAIN,
+	  "capture: make classified plain");
+    CHECK(ash_capture_classify("vim foo.c") == ASH_CAP_INTERACTIVE,
+	  "capture: vim classified interactive/opaque");
+
+    big[0] = '\0'; k = 0;
+    for (j = 0; j < 300 && k + 64 < sizeof(big); j++)
+	k += (size_t) snprintf(big + k, sizeof(big) - k,
+			       "cc: error at line %d: bad value here\n", j);
+    b = ash_capture_bound(big, &trunc);
+    CHECK(trunc == 1 && b && strlen(b) <= ASH_CMD_OUTPUT_CAP,
+	  "capture: output bounded to ASH_CMD_OUTPUT_CAP");
+    CHECK(b && strstr(b, "output truncated") != NULL,
+	  "capture: truncation marker present");
+    free(b);
+
+    red = ash_clean_and_redact("password=swordfish");
+    CHECK(red && !strstr(red, "swordfish") && strstr(red, "[REDACTED]"),
+	  "capture: secrets redacted before they reach a transcript");
+    free(red);
+}
+
+/* Regression 5: valid role sequences on BOTH wires, command output present. */
+static void
+test_wire_role_sequences(void)
+{
+    ash_config_t c;
+    ash_msg_t msgs[6];
+    char *out, err[256];
+    int i, roles, bad, alt;
+
+    memset(&c, 0, sizeof(c));
+    snprintf(c.provider, sizeof(c.provider), "openai");
+    snprintf(c.base_url, sizeof(c.base_url), "http://stub/v1");
+    snprintf(c.model, sizeof(c.model), "stub-model");
+    snprintf(c.effort, sizeof(c.effort), "high");
+    c.timeout = 30;
+
+    snprintf(msgs[0].role, sizeof(msgs[0].role), "system");
+    msgs[0].content = ash_strdup("SYSTEM RULES");
+    snprintf(msgs[1].role, sizeof(msgs[1].role), "user");
+    msgs[1].content = ash_strdup("guard");
+    snprintf(msgs[2].role, sizeof(msgs[2].role), "tool");
+    msgs[2].content = ash_strdup("command: make\noutput:\nRED-COMPILER-TEXT");
+    snprintf(msgs[3].role, sizeof(msgs[3].role), "user");
+    msgs[3].content = ash_strdup("fix it");
+    snprintf(msgs[4].role, sizeof(msgs[4].role), "assistant");
+    msgs[4].content = ash_strdup("reply: done");
+    snprintf(msgs[5].role, sizeof(msgs[5].role), "tool");
+    msgs[5].content = ash_strdup("command: make test\noutput:\nPASS");
+
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}");
+
+    /* OpenAI: system first, no other system role, output text present. */
+    c.wire = ASH_WIRE_OPENAI;
+    out = ash_provider_call_messages(&c, msgs, 6, err, sizeof(err));
+    free(out);
+    CHECK(strstr(stub_body, "RED-COMPILER-TEXT") != NULL &&
+	  strstr(stub_body, "PASS") != NULL,
+	  "wire openai: command output text present in the array");
+    {
+	char *r0 = ash_json_get(stub_body, "messages[0].role");
+	const char *q = stub_body;
+	int nsys = 0;
+	while ((q = strstr(q, "\"role\":\"system\"")) != NULL) {
+	    nsys++;
+	    q += 15;
+	}
+	CHECK(r0 && !strcmp(r0, "system") && nsys == 1,
+	      "wire openai: system is the first element only");
+	free(r0);
+    }
+
+    /* Anthropic: system lifted out, strictly alternating user/assistant. */
+    c.wire = ASH_WIRE_ANTHROPIC;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}");
+    out = ash_provider_call_messages(&c, msgs, 6, err, sizeof(err));
+    free(out);
+    CHECK(strstr(stub_body, "\"system\":\"SYSTEM RULES\"") != NULL &&
+	  strstr(stub_body, "\"messages\":[") != NULL,
+	  "wire anthropic: system lifted to top-level field");
+    CHECK(strstr(stub_body, "RED-COMPILER-TEXT") != NULL &&
+	  strstr(stub_body, "PASS") != NULL,
+	  "wire anthropic: command output text present in the array");
+    roles = 0; bad = 0; alt = 1;
+    {
+	char *prev = NULL;
+	for (i = 0; i < 16; i++) {
+	    char path[64], *r;
+	    snprintf(path, sizeof(path), "messages[%d].role", i);
+	    r = ash_json_get(stub_body, path);
+	    if (!r)
+		break;
+	    roles++;
+	    if (!strcmp(r, "system"))
+		bad = 1;
+	    if (prev && !strcmp(prev, r))
+		alt = 0;
+	    free(prev);
+	    prev = r;
+	}
+	free(prev);
+    }
+    CHECK(roles >= 2 && !bad && alt,
+	  "wire anthropic: valid strictly alternating role sequence");
+
+    for (i = 0; i < 6; i++)
+	free(msgs[i].content);
+    ash_http = ash_http_libcurl;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -902,6 +1232,11 @@ main(int argc, char **argv)
     test_lazy_transcript_dirs();
     test_messages_array();
     test_command_output_in_transcript();
+    test_make_red_reaches_array();
+    test_prior_history_chronological();
+    test_agent_byte_stable_prefix();
+    test_capture_classify_and_bounds();
+    test_wire_role_sequences();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

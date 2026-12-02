@@ -22,7 +22,12 @@
 #define ASH_MAX_QUERY      2000
 #define ASH_MAX_FIELD      600
 #define ASH_MAX_OUTPUT     20000
-#define ASH_MAX_TURNS      8
+/* Turns are unlimited by default (cfg->turns == 0). An explicit ash_turns
+ * bound is capped here so a typo cannot run forever. This is a bound on
+ * provider calls, not on context or spend: the per-call timeout and the
+ * output and prior-session caps below still apply. */
+#define ASH_TURNS_HARD_CAP 500
+#define ASH_MAX_TURNS      ASH_TURNS_HARD_CAP
 #define ASH_PROMPT_MAX_CHARS 12000
 #define ASH_MAX_TIMEOUT    600
 
@@ -127,7 +132,7 @@ typedef struct {
     char  api_key[512];       /* resolved secret, NEVER printed         */
     char  key_file[256];      /* 0600-checked file with the key         */
     int   wire;               /* ASH_WIRE_*                             */
-    int   turns;              /* 1..ASH_MAX_TURNS                       */
+    int   turns;              /* 0 = unlimited, 1..ASH_TURNS_HARD_CAP   */
     int   level;              /* 0..3 (L0..L3)                          */
     int   debug;
     int   offline;            /* ASH_OFFLINE: refuse remote calls       */

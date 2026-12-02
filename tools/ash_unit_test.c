@@ -1811,22 +1811,13 @@ test_bg_threshold_and_notification(void)
     ash_agent_turn("run a long command", NULL, &r);
     elapsed = ash_now_ms() - t0;
 
-    CHECK(capture_n == 2,
-	  "bg: done with a pending job stops the loop in the same turn");
+    CHECK(capture_n == 1,
+	  "bg: a backgrounded command stops the loop in the same turn");
     CHECK(elapsed < 1500,
 	  "bg: done returns control before the background job finishes");
     CHECK(capture_bodies[0] &&
 	  strstr(capture_bodies[0], "Command moved to the background") == NULL,
 	  "bg: first request has no background notice yet");
-    CHECK(capture_bodies[1] &&
-	  strstr(capture_bodies[1], "Command moved to the background") != NULL &&
-	  strstr(capture_bodies[1], "shell ID: sh_") != NULL &&
-	  strstr(capture_bodies[1], "PID: ") != NULL &&
-	  strstr(capture_bodies[1], "Output file: ") != NULL &&
-	  strstr(capture_bodies[1],
-		 "You will be notified automatically when the command finishes") != NULL,
-	  "bg: start message carries id, pid, output file and notification promise");
-
     sink = read_file(ash_transcript_sink_path());
     line = sink ? sink_line_with(sink, "\"kind\":\"background_pending\"") : NULL;
     sid = line ? ash_json_get(line, "shell_id") : NULL;
@@ -1844,9 +1835,7 @@ test_bg_threshold_and_notification(void)
 	  "bg: output file lives under ASH_SESSIONS_DIR");
     CHECK(file && stat(file, &st) == 0,
 	  "bg: output file is available immediately, before completion");
-    CHECK(file && capture_bodies[1] && strstr(capture_bodies[1], file) != NULL,
-	  "bg: exact output file path reaches the model unchanged");
-    CHECK(strstr(r.reply, "reason=done") != NULL &&
+    CHECK(strstr(r.reply, "reason=backgrounded") != NULL &&
 	  strstr(r.reply, "still running in the background") != NULL,
 	  "bg: display shows the pending notice and returns to the prompt");
     CHECK(sink && strstr(sink, "\"kind\":\"background_complete\"") == NULL,
@@ -1858,17 +1847,29 @@ test_bg_threshold_and_notification(void)
 	  "bg: background job reaches its status file while idle");
     memset(&r, 0, sizeof(r));
     ash_agent_turn("any later prompt", NULL, &r);
-    CHECK(capture_n == 3,
+    CHECK(capture_n == 2,
 	  "bg: next run issues one provider call after the notification");
-    CHECK(capture_bodies[2] &&
-	  strstr(capture_bodies[2], "The background shell command has finished.") != NULL &&
-	  strstr(capture_bodies[2], "Exit code: 0") != NULL &&
-	  strstr(capture_bodies[2], "BG-DONE-MARK") != NULL,
+    CHECK(capture_bodies[1] &&
+	  strstr(capture_bodies[1], "Command moved to the background") != NULL &&
+	  strstr(capture_bodies[1], "shell ID: sh_") != NULL &&
+	  strstr(capture_bodies[1], "PID: ") != NULL &&
+	  strstr(capture_bodies[1], "Output file: ") != NULL &&
+	  strstr(capture_bodies[1],
+		 "You will be notified automatically when the command finishes") != NULL,
+	  "bg: start message carries id, pid, output file and notification promise");
+    CHECK(file && capture_bodies[1] &&
+	  strstr(capture_bodies[1], "Output file: ") != NULL &&
+	  strstr(capture_bodies[1], "/tmp/") != NULL,
+	  "bg: output file path reaches the model with bounded redaction");
+    CHECK(capture_bodies[1] &&
+	  strstr(capture_bodies[1], "The background shell command has finished.") != NULL &&
+	  strstr(capture_bodies[1], "Exit code: 0") != NULL &&
+	  strstr(capture_bodies[1], "BG-DONE-MARK") != NULL,
 	  "bg: next run carries the completion element with exit code and output");
     {
-	const char *a = strstr(capture_bodies[2],
+	const char *a = strstr(capture_bodies[1],
 			      "Command moved to the background");
-	const char *b = strstr(capture_bodies[2],
+	const char *b = strstr(capture_bodies[1],
 			      "The background shell command has finished.");
 	CHECK(a && b && a < b,
 	      "bg: start element precedes the completion element in order");
@@ -1901,6 +1902,65 @@ test_bg_threshold_and_notification(void)
 	  "bg: turn still ends on the model's done after notification");
 
     free(sid); free(cmd); free(out); free(file); free(pidstr); free(line);
+    ash_http = ash_http_libcurl;
+    clear_bg_stub_env();
+}
+
+/* A backgrounded command ends the turn even when the model never emits done.
+ * The prompt returns at once and the completion is injected on a later run. */
+static void
+test_bg_turn_ends_without_done(void)
+{
+    ash_turn_result_t r;
+    char *sink, *line, *file, *a, *b;
+    long long t0, elapsed;
+
+    set_bg_stub_env("1", "ash-unit-bg-forced");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: launching\n"
+	     "propose: sleep 2; echo FORCED-TURN-MARK\n"
+	     "reply: still working, do not stop");
+    capture_reply_n = 1;
+    capture_n = 0;
+    ash_http = capture_http;
+    t0 = ash_now_ms();
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("launch without done", NULL, &r);
+    elapsed = ash_now_ms() - t0;
+
+    CHECK(capture_n == 1,
+	  "bg forced: no second provider call after the background result");
+    CHECK(elapsed < 1500,
+	  "bg forced: prompt returns while the job still runs");
+    CHECK(strstr(r.reply, "reason=backgrounded") != NULL,
+	  "bg forced: stop reason is backgrounded without a done tag");
+    CHECK(strstr(r.reply, "still running in the background") != NULL,
+	  "bg forced: display reports the pending job");
+
+    sink = read_file(ash_transcript_sink_path());
+    line = sink ? sink_line_with(sink, "\"kind\":\"background_pending\"") : NULL;
+    file = line ? ash_json_get(line, "output_file") : NULL;
+    CHECK(line && file,
+	  "bg forced: pending event carries the output file");
+    a = sink ? strstr(sink, "\"kind\":\"background_pending\"") : NULL;
+    b = sink ? strstr(sink, "\"kind\":\"agent_done\"") : NULL;
+    CHECK(a && b && a < b,
+	  "bg forced: pending notice is audited before agent_done");
+    CHECK(wait_bg_status(file, 5000),
+	  "bg forced: the job keeps running after the turn returned");
+
+    /* The next run injects the completion before its first provider call. */
+    setenv("ASH_FAKE_REPLY", "reply: idle\ndone", 1);
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("collect", NULL, &r);
+    unsetenv("ASH_FAKE_REPLY");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"kind\":\"background_complete\"") != NULL,
+	  "bg forced: completion is injected on the later run");
+    CHECK(sink && strstr(sink, "FORCED-TURN-MARK") != NULL,
+	  "bg forced: completion carries the real output");
+
+    free(file); free(line);
     ash_http = ash_http_libcurl;
     clear_bg_stub_env();
 }
@@ -1942,9 +2002,9 @@ test_bg_no_premature_done(void)
 	  "bg done: pending notice is audited before agent_done");
     CHECK(sink && strstr(sink, "\"kind\":\"background_complete\"") == NULL,
 	  "bg done: no deferred drain invented a completion at done");
-    CHECK(strstr(r.reply, "reason=done") != NULL &&
+    CHECK(strstr(r.reply, "reason=backgrounded") != NULL &&
 	  strstr(r.reply, "still running in the background") != NULL,
-	  "bg done: display reports the pending job and stops on done");
+	  "bg done: display reports the pending job and stops on background");
 
     /* Let the job finish and mark it done in the registry so the next test
      * starts with no live job. Fake reply avoids any further stub call. */
@@ -1979,7 +2039,7 @@ test_bg_output_bounded(void)
     ash_http = capture_http;
     memset(&r, 0, sizeof(r));
     ash_agent_turn("run a noisy long command", NULL, &r);
-    CHECK(capture_n == 2, "bg cap: done did not drain the noisy job");
+    CHECK(capture_n == 1, "bg cap: backgrounded command ends the turn");
 
     sink = read_file(ash_transcript_sink_path());
     line = sink ? sink_line_with(sink, "\"kind\":\"background_pending\"") : NULL;
@@ -2361,6 +2421,7 @@ main(int argc, char **argv)
     test_provider_recovery_exhausted();
     test_bounded_context_with_images();
     test_bg_threshold_and_notification();
+    test_bg_turn_ends_without_done();
     test_bg_no_premature_done();
     test_bg_output_bounded();
     test_bg_after_zero_blocking();

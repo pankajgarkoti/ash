@@ -76,9 +76,14 @@ commands.
    automatically when no stored credential exists. `ASH_OFFLINE=1` refuses
    every call.
 4. **Protocol**: `parse_protocol()` accepts only `reply:`, `propose:`,
-   `state:` and `done`; all other text is ignored. A `reply:` becomes the final
-   answer, a `propose:` becomes a command, and `state:` and `done` are logged
-   without becoming commands.
+   `state:` and `done`; all other text is ignored. Prose before the first tag
+   is dropped. Continuation lines keep their exact bytes, but a markdown
+   fence, a closing harness tag such as `</parameter>` or `</think>`, or a
+   weighted-token notice closes the open action and all following lines are
+   ignored until the next tag. A propose left empty is audited as
+   `malformed_proposal` with `acted:false` and is never executed. A `reply:`
+   becomes the final answer, a `propose:` becomes a command, and `state:` and
+   `done` are logged without becoming commands.
 5. **Output and execution**: tagged, shell-escaped lines on stdout. `reply:`
    produces `ash_reply '<text>'`. Every `propose:` runs the exact command
    immediately at any level, producing one `ash_exec` line and one `agent_exec`
@@ -491,7 +496,14 @@ wrapper fallback inherits whatever auth the `opencode` CLI has configured.
 running after the wait is moved to a background job, never killed. It gets a
 shell id, a PID and a bounded output file under `ASH_SESSIONS_DIR`. The next
 turn carries a `background_complete` transcript event and a USER notification
-element with the exit code and bounded output. `done` waits for pending jobs.
+element with the exit code and bounded output. `done` with a pending job stops
+the turn immediately, emits a `background_pending` event and display notice
+with the shell id and output file, and returns control to the prompt. The
+completion is injected before the first provider call of a later run. The job
+registry lives for the whole process and only reclaims finished records when
+the table is full. A failed provider call is first retried on the unchanged
+message array, then gets at most two bounded recovery attempts that each add a
+USER note and a `provider_recovery` event; the budget is capped at 60 seconds.
 
 ## Verify
 

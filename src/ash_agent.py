@@ -51,6 +51,7 @@ from ash_policy import (  # noqa: E402
     MAX_ATTEMPTS, Decision, format_ash_propose, normalize_level,
     normalize_trigger, decide,
 )
+import ash_config  # noqa: E402
 from ash_provider import (  # noqa: E402
     AuthUnavailable, DirectProvider, ProviderError as DirectProviderError,
 )
@@ -81,16 +82,23 @@ class ProviderError(AgentError):
 
 
 def resolve_turns(value=None):
-    """Resolve the loop bound from an explicit value or ASH_TURNS.
+    """Resolve the loop bound from an explicit value, ASH_TURNS or .ashrc.
 
     One turn is the default. Values above MAX_AGENT_TURNS are capped, values
     below one are treated as one; a non-integer is an explicit error rather
-    than a silent fallback. The CLI flag wins over the environment.
+    than a silent fallback. The CLI flag wins over the environment, and the
+    environment wins over the ``ash_turns`` line in .ashrc.
     """
-    raw = value if value is not None else os.environ.get(
-        "ASH_TURNS", DEFAULT_AGENT_TURNS)
+    if value is None:
+        env = os.environ.get("ASH_TURNS")
+        if env is None or env == "":
+            value = ash_config.rc_turns()
+        else:
+            value = env
+    if value is None:
+        value = DEFAULT_AGENT_TURNS
     try:
-        number = int(raw)
+        number = int(value)
     except (TypeError, ValueError) as exc:
         raise AgentError(
             "ASH_TURNS must be an integer between 1 and %d" % MAX_AGENT_TURNS
@@ -616,13 +624,15 @@ def format_ash_done(turns, reason, max_turns=None):
     return " ".join(parts)
 
 
-def format_ash_block(events, turns=None, reason=None):
-    """One canonical, ordered display block from collected reply/exec events.
+def format_ash_block(events, turns=None, reason=None, debug_summary=None):
+    """The debug-mode display block: full detail for diagnosis.
 
-    Every execution keeps its own command, exit status and output. Only the
-    first line uses the ``[ash executed]`` header that the zsh bridge looks
-    for, so its duplicate-header guard cannot drop later commands. Output lines
-    are indented so the bridge's duplicate-detail guard cannot drop them.
+    Every execution keeps its own command, exit status and output, the stop
+    reason and turn count are shown, and an audit summary closes the block.
+    Only the first line uses the ``[ash executed]`` header that the zsh
+    bridge looks for, so its duplicate-header guard cannot drop later
+    commands. Output lines are indented so the bridge's duplicate-detail
+    guard cannot drop them.
     """
     execs = [payload for kind, payload in events if kind == "exec"]
     parts = []
@@ -630,6 +640,9 @@ def format_ash_block(events, turns=None, reason=None):
         parts.append("[ash executed] %d command(s), in order:" % len(execs))
     number = 0
     for kind, payload in events:
+        if kind == "grounded":
+            parts.append("[ash grounded] %s" % (payload or ""))
+            continue
         if kind == "reply":
             for line in (payload or "").strip().splitlines():
                 if line.startswith(("[ash executed]", "ash: executed",
@@ -647,7 +660,44 @@ def format_ash_block(events, turns=None, reason=None):
             parts.append("   " + line)
     if turns is not None and reason is not None:
         parts.append("[ash done] turns=%d reason=%s" % (turns, reason))
+    if debug_summary:
+        parts.append(debug_summary)
     return "\n".join(parts)
+
+
+def format_result_block(events):
+    """The normal-mode display block: the query's result, nothing internal.
+
+    Command outputs appear in order and the final reply closes the block. No
+    headers, no exit codes, no turn counts, no stop reasons: those belong to
+    the transcript and to debug mode. A grounded closing value that repeats
+    the last captured output is not printed twice.
+    """
+    parts = []
+    final_reply = ""
+    for kind, payload in events:
+        if kind == "exec":
+            for line in (payload["output"] or "").splitlines():
+                parts.append(line)
+        elif kind == "grounded":
+            final_reply = str(payload or "").strip()
+        elif (payload or "").strip():
+            final_reply = payload.strip()
+    if final_reply and (not parts or parts[-1].strip() != final_reply):
+        parts.append(final_reply)
+    return "\n".join(parts)
+
+
+def _debug_summary(outputs, completed, limit, reason):
+    """One audit line for debug mode: counts an owner can verify by hand."""
+    proposals = [o for o in outputs if o.kind == "ash_propose"]
+    return ("[ash debug] turns=%d/%d reason=%s proposals=%d executed=%d "
+            "denied=%d duplicates=%d" % (
+                completed, limit, reason, len(proposals),
+                sum(1 for o in proposals if o.executed),
+                sum(1 for o in proposals if o.decision == "deny"),
+                sum(1 for o in proposals if o.duplicate)))
+
 
 
 def emit_outputs(session, outputs, stream=None, runner=None, cwd=None, timeout=30,
@@ -826,26 +876,30 @@ class OpencodeProvider:
 
 
 def provider_mode():
-    """'direct' (default) or the explicit CLI fallback selection."""
-    mode = (os.environ.get("ASH_PROVIDER_MODE") or "direct").strip().lower()
-    return mode if mode in ("direct", "opencode", "cli", "wrapper") else "direct"
+    """The configured provider name: 'opencode' (default) or 'cli'.
+
+    Resolution and validation live in ash_config so .ashrc, the environment
+    and code share one contract.
+    """
+    return ash_config.provider_name()
 
 
 def make_provider(cwd=None):
-    """The default provider for a turn: a direct HTTP call, CLI as fallback.
+    """The configured provider for a turn.
 
-    Direct is the default so the model is not wrapped in the opencode coding
-    harness with its competing system prompt. The opencode CLI path stays
-    available two ways only: an explicit ASH_PROVIDER_MODE=opencode, or an
-    automatic fallback when no stored credential exists. Either way one call
-    per turn, bounded, redacted, ASH_OFFLINE honoured. No secret is printed.
+    ``opencode`` is the official, default provider: direct HTTPS calls using
+    the stored opencode credential, never the CLI coding harness. ``cli``
+    (``ash_provider "cli"`` or ``ASH_PROVIDER_MODE=cli``) selects the
+    ``opencode run`` wrapper explicitly. A missing credential falls back to
+    that wrapper with one stderr note. One call per turn, bounded, redacted,
+    ASH_OFFLINE honoured, no secret printed.
     """
-    if provider_mode() != "direct":
+    if provider_mode() == ash_config.PROVIDER_CLI:
         return OpencodeProvider(cwd=cwd)
     try:
         return DirectProvider()
     except AuthUnavailable as exc:
-        print("ash: direct provider unavailable (%s); "
+        print("ash: opencode provider unavailable (%s); "
               "falling back to the opencode CLI wrapper" % exc,
               file=sys.stderr)
         return OpencodeProvider(cwd=cwd)
@@ -921,12 +975,14 @@ def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
     multi = limit > 1
     stream = stream if stream is not None else sys.stdout
     lvl = normalize_level(level if level is not None
-                          else os.environ.get("ASH_LEVEL"))
+                          else (os.environ.get("ASH_LEVEL")
+                                or ash_config.rc_level()))
     trg = normalize_trigger(trigger)
     all_outputs = []
     executed_commands = set()
     display = [] if multi else None
     seen_replies = set() if multi else None
+    read_value = None          # latest captured output of a successful command
     reason = "max-turns"
     completed = 0
 
@@ -934,6 +990,7 @@ def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
         if multi:
             append_audit(session, "agent_turn_start", turn=turn_no,
                          max_turns=limit, level=lvl, trigger=trg or "")
+        turn_display_start = len(display) if display is not None else 0
         active = provider if provider is not None else make_provider()
         # A system-framed provider takes ash's protocol from the system
         # message, so the prompt handed to it is data only.
@@ -947,7 +1004,7 @@ def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
         # advances toward the policy's two-attempt cap.
         override = int(attempt) if attempt is not None and turn_no == 1 else None
         numbers = _attempts_for_actions(session, actions, override=override)
-        outputs = plan(actions, level=level, trigger=trigger,
+        outputs = plan(actions, level=lvl, trigger=trigger,
                        attempts=numbers)
         if multi:
             for output in outputs:
@@ -962,32 +1019,55 @@ def run(session, provider=None, cwd=None, stream=None, level=None, trigger=None,
         completed = turn_no
         done = any(a.kind == "done" for a in actions)
         if multi:
+            # Track the newest captured read result: the value the final
+            # reply must be grounded in.
+            if display is not None:
+                for kind, payload in display[turn_display_start:]:
+                    if (kind == "exec" and payload["status"] == "ok"
+                            and (payload["output"] or "").strip()):
+                        read_value = payload["output"].strip()
+            proposals = [o for o in outputs if o.kind == "ash_propose"]
+            repeat_only = (read_value is not None and bool(proposals)
+                           and all(o.duplicate for o in proposals))
             append_audit(session, "agent_turn_end", turn=turn_no,
-                         actions=len(actions), done=done)
+                         actions=len(actions), done=done,
+                         guarded=repeat_only)
         if done:
             reason = "done"
             break
+        if multi and repeat_only:
+            # Grounded stop: the task already produced its read result and
+            # this turn only re-proposed commands that already ran. Drop the
+            # wasted turn's display (an ungrounded reply must not become the
+            # reported result), close with the captured value and stop
+            # without any further provider call.
+            del display[turn_display_start:]
+            if read_value:
+                display.append(("grounded", read_value))
+            reason = "grounded"
+            break
 
     if multi:
-        # A question-only invocation shows just the final answer: interim
-        # rephrasings across turns add nothing to the pane. Transcripts keep
-        # every turn; the display keeps the last reply.
-        if not any(kind == "exec" for kind, _ in display):
-            replies = [payload for kind, payload in display
-                       if kind == "reply"]
-            if replies:
-                display = [("reply", replies[-1])]
-        # One persistent block for the shell widget: every reply and every
-        # execution in order, each with its own exit code and output. The
-        # bridge relays the first ash_reply verbatim when it contains
-        # "[ash executed]", so it cannot pair one command with another's output.
-        stream.write(format_ash_reply(
-            format_ash_block(display, turns=completed, reason=reason)) + "\n")
+        # Normal mode shows only the query's result: command outputs in order
+        # and the final reply, with no internal tags. Debug mode exposes the
+        # full detail: numbered commands, exit codes, the stop reason and an
+        # audit summary. The tagged ash_done line stays machine-facing in
+        # both modes; the zsh bridge relays it, the pane never shows it.
+        if ash_config.debug_enabled():
+            block = format_ash_block(
+                display, turns=completed, reason=reason,
+                debug_summary=_debug_summary(all_outputs, completed, limit,
+                                             reason))
+        else:
+            block = format_result_block(display)
+        if block.strip():
+            stream.write(format_ash_reply(block) + "\n")
         stream.write(format_ash_done(completed, reason, limit) + "\n")
         stream.flush()
         append_audit(session, "agent_done", turns=completed, reason=reason,
                      max_turns=limit)
     return all_outputs
+
 
 
 def main(argv=None):
@@ -1003,16 +1083,22 @@ def main(argv=None):
     ap.add_argument("--turns", type=int, default=None,
                     help="loop bound 1..%d (default: ASH_TURNS or 1)" %
                     MAX_AGENT_TURNS)
+    ap.add_argument("--debug", action="store_true",
+                    help="debug mode: expose turns, reasons and exit codes "
+                    "(default: ASH_DEBUG or ash_debug, off)")
     args = ap.parse_args(argv)
+    if args.debug:
+        os.environ["ASH_DEBUG"] = "1"
     if args.print_prompt:
         print(build_prompt(args.session))
         return 0
     try:
         run(args.session, level=args.level, trigger=args.trigger, turns=args.turns)
-    except (AgentError, DirectProviderError) as exc:
+    except (AgentError, DirectProviderError, ash_config.ConfigError) as exc:
         print("ash: %s" % exc, file=sys.stderr)
         return 2
     return 0
+
 
 
 

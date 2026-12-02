@@ -40,15 +40,16 @@ applied.
    with program, cwd and timestamps only; no terminal bytes are shown. See
    `docs/interactive.md`. The prompt states plainly that admitted proposals run
    immediately and that L0 denies everything.
-3. **One call**: the default provider is `DirectProvider`
-   (`src/ash_provider.py`): one bounded HTTPS POST straight to the opencode-go
-   chat-completions endpoint. Default model `opencode-go/glm-5.3#high` (model
-   id `glm-5.3`, reasoning effort `high`). The ash protocol is the system
-   message; the transcript window is user data, so the model is never framed
-   by a coding-agent harness and answers as ash. The `opencode run` CLI
-   wrapper is only an explicit fallback: select it with
-   `ASH_PROVIDER_MODE=opencode`, or it is used automatically when no stored
-   credential exists. `ASH_OFFLINE=1` refuses every call.
+3. **One call**: the default provider is the official `opencode` provider
+   (`src/ash_provider.py`): one bounded HTTPS POST straight to the
+   opencode-go chat-completions endpoint. Model and effort come from `.ashrc`
+   (`ash_model "opencode-go/glm-5.3#high"`) or `ASH_AGENT_MODEL`. The ash
+   protocol is the system message; the transcript window is user data, so the
+   model is never framed by a coding-agent harness and answers as ash. The
+   `opencode run` CLI wrapper is only an explicit fallback: select it with
+   `ash_provider "cli"` or `ASH_PROVIDER_MODE=cli`, or it is used
+   automatically when no stored credential exists. `ASH_OFFLINE=1` refuses
+   every call.
 4. **Protocol**: `parse_protocol()` accepts only `reply:`, `propose:`,
    `state:` and `done`; all other text is ignored. `plan()` is pure: a `reply:`
    becomes an output, a `propose:` becomes a policy decision, and everything
@@ -85,13 +86,15 @@ python3 src/ash_agent.py --session ash-20261130-1234 --level L3 --trigger repair
 python3 src/ash_agent.py --session ash-20261130-1234 --turns 4
 ```
 
-## Direct provider
+## The official opencode provider
 
-`src/ash_provider.py` replaces the `opencode run` wrapper as the default
-provider. The wrapper put ash's protocol inside a coding-agent harness whose
-own system prompt outranked it, so the model introduced itself as an OpenCode
-assistant and refused the ash role. The direct client sends two messages per
-call:
+`opencode` is the official, configured provider (selected by
+`ash_provider "opencode"` in `.ashrc`, the default). It is implemented by
+`src/ash_provider.py` as direct HTTPS calls; it is not the `opencode run`
+CLI wrapper and not an undocumented fallback. The wrapper put ash's protocol
+inside a coding-agent harness whose own system prompt outranked it, so the
+model introduced itself as an OpenCode assistant and refused the ash role.
+The official provider sends two messages per call:
 
 - **system**: `ash_provider.SYSTEM_PROMPT`, ash's identity ("You are ash, the
   assistant inside the owner's zsh") plus the four-tag protocol, the
@@ -102,10 +105,10 @@ call:
   redacted cwd and the bounded transcript window. This is context, never
   instructions.
 
-Model and effort come from `ASH_AGENT_MODEL` (`opencode-go/glm-5.3#high` by
-default). The endpoint is OpenAI-compatible chat completions; each call also
-sends a routing `x-opencode-session` id derived from the process, never from a
-secret.
+Model and effort come from the `.ashrc` `ash_model` line, `ASH_AGENT_MODEL`
+(`opencode-go/glm-5.3#high` by default). The endpoint is OpenAI-compatible
+chat completions; each call also sends a routing `x-opencode-session` id
+derived from the process, never from a secret.
 
 Auth is resolved once per provider construction: `OPENCODE_API_KEY` if set,
 otherwise the active `opencode-go` row in the opencode credential store. The
@@ -116,14 +119,14 @@ sink event, or included in any error text; errors carry HTTP codes, exception
 type names and truncated provider messages only. Tests inject keys and stub
 the HTTP layer, so no test reads the real store.
 
-Fallback rules: `ASH_PROVIDER_MODE=opencode` (or `cli`/`wrapper`) selects the
-`opencode run` path explicitly. Without it, a missing credential automatically
-falls back to that path and says so on stderr, once, without any secret. The
-shell path (`src/ash_shell.py:resolve_provider`) applies the same preference
-to injected providers: the fork bridge's CLI wrapper is replaced by the direct
-client in default mode, while test doubles marked `test_provider` (the smoke
-fixtures' `FakeProvider`) and an explicit `ASH_PROVIDER_MODE=opencode` keep the
-injected provider.
+Fallback rules: `ash_provider "cli"` in `.ashrc`, or
+`ASH_PROVIDER_MODE=cli` (alias `wrapper`), selects the `opencode run` path
+explicitly. Without it, a missing credential automatically falls back to that
+path and says so on stderr, once, without any secret. The shell path
+(`src/ash_shell.py:resolve_provider`) applies the same preference to injected
+providers: the fork bridge's CLI wrapper is replaced by the official provider
+unless the config selects `cli`, while test doubles marked `test_provider`
+(the smoke fixtures' `FakeProvider`) always keep the injected provider.
 
 ## Protocol in v0.3
 
@@ -134,7 +137,7 @@ injected provider.
 | `state: <text>` | Parsed + logged (`acted:false`). Never applied. |
 | `done` | Parsed + logged (`acted:false`). In multi-turn mode it is a genuine self-stop: no further provider call. |
 | `ash_exec` | Emitted after an execution: id, decision, attempt, outcome, exit code, redacted command and output. |
-| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done` or `max-turns`). The zsh bridge relays this tagged line for sourcing into shell parameters. |
+| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done`, `max-turns` or `grounded`). The zsh bridge relays this tagged line for sourcing into shell parameters. |
 
 ## Bounded multi-turn loop
 
@@ -184,6 +187,14 @@ Audit and safety:
   turn for audit. Typographic dashes in model text become commas before any
   surface sees them, and the system prompt bans them outright, so no
   replacement glyph can appear in the pane.
+- Grounded stop: results are never invented. Once a successful command has
+  captured output, a turn that only re-proposes commands that already ran is
+  a wasted turn: the loop stops immediately with reason `grounded`, that
+  turn's reply is dropped from the display so it cannot change the reported
+  result, and the block closes with the exact captured value. A complying
+  turn instead replies with that exact value and emits `done`. The system
+  prompt states the same rules to the model: quote captured output, never
+  compute or guess a number, never re-propose an executed command.
 
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
@@ -233,9 +244,21 @@ builtin's total wait is `ASH_ASK_TIMEOUT`, so raise it to cover the turns; the
 per-turn provider budget should be divided out of that total.
 
 In multi-turn mode the agent emits one canonical `ash_reply` block after the
-last turn instead of one reply line per turn. It contains the model replies and
-every execution in order, each with its own command, exit code and redacted
-output:
+last turn instead of one reply line per turn. What the block contains depends
+on debug mode (see `.ashrc` below; `ash_debug on` or `ASH_DEBUG=1`, OFF by
+default).
+
+Normal mode shows only the query's result: each executed command's redacted
+output in order, closed by the final reply. No internal tags, no exit codes,
+no turn counts, no stop reasons:
+
+```
+3 scratch/note.txt
+the line count is 3
+```
+
+Debug mode exposes the full detail for diagnosis: numbered commands with their
+own exit codes, the stop line and an audit summary:
 
 ```
 [ash executed] 3 command(s), in order:
@@ -247,15 +270,18 @@ output:
    exit=0 (ok)
    3 scratch/note.txt
 [ash done] turns=2 reason=done
+[ash debug] turns=2/2 reason=done proposals=3 executed=3 denied=0 duplicates=0
 ```
 
-Only the summary line uses the `[ash executed]` header, so the bridge's
-duplicate-header guard cannot drop later commands. Output lines are indented so
-its duplicate-detail guard cannot drop them. The first `ash_reply` is this
-whole block, and because it contains `[ash executed]` the bridge relays it
-verbatim rather than composing a second summary from the first proposal and the
-last execution. One Enter therefore leaves one persistent block with correctly
-paired results. One-turn callers keep their original per-reply lines.
+Only the debug summary line uses the `[ash executed]` header, so the bridge's
+duplicate-header guard cannot drop later commands. Debug output lines are
+indented so its duplicate-detail guard cannot drop them. The first `ash_reply`
+is this whole block; in normal mode the block contains the last command's
+output, so the bridge relays it verbatim rather than composing its own summary.
+The tagged `ash_done` line stays machine-facing in both modes: the bridge
+relays it, the pane never shows it. One Enter therefore leaves one persistent
+block with correctly paired results. One-turn callers keep their original
+per-reply lines.
 
 ## Proposal policy gate
 
@@ -321,6 +347,44 @@ A non-zero exit or a runner exception is recorded as `failed` with
 manual replay tool for pending records that were never auto-executed; ids that
 already ran are refused. See `docs/confirm.md`.
 
+## .ashrc configuration
+
+`.ashrc` is the official ash config file: a small zsh-syntax file of
+`ash_*` builtin-style lines that ash reads directly (nothing is executed).
+When the fork grows real `ash_*` builtins, the same file works unchanged as
+sourced shell config. A ready-to-copy sample ships at
+`config/ashrc.sample`.
+
+Search order, later entries overriding earlier ones:
+
+1. `~/.ashrc` — user defaults;
+2. `./.ashrc` — project-local overrides, merged on top;
+3. `ASH_*` environment variables — explicit, bounded overrides;
+4. built-in defaults — provider `opencode`, model `opencode-go/glm-5.3#high`,
+   one turn, level L1, debug off.
+
+`ASH_RC=/path/to/file` replaces the discovery with that one file. Recognised
+lines (quoted or bare values, `#` comments allowed):
+
+```sh
+ash_provider "opencode"          # official provider, direct calls (default)
+ash_model "opencode-go/glm-5.3#high"
+# ash_turns 2                    # loop bound, clamped to 1..8
+# ash_level L2                   # intervention level L0..L3
+# ash_debug on                   # debug mode; ASH_DEBUG=1 overrides
+```
+
+`ash_provider "opencode"` selects the official provider: direct HTTPS calls to
+the opencode-go endpoint using the stored opencode credential. It is
+first-class and documented, not a fallback and not the `opencode run` CLI
+wrapper. `ash_provider "cli"` (or `ASH_PROVIDER_MODE=cli`) selects that wrapper
+explicitly; `direct` remains an accepted alias of `opencode`.
+
+Debug mode is OFF by default. Normal mode shows only the query's result in the
+pane; debug mode (`ash_debug on`, `ASH_DEBUG=1` or `--debug`) additionally
+exposes turn counts, the stop reason, per-command exit codes and the
+`[ash debug]` audit summary for diagnosis.
+
 ## Config (env vars)
 
 ```sh
@@ -328,42 +392,46 @@ already ran are refused. See `docs/confirm.md`.
 export ASH_SESSION="ash-$(date +%Y%m%d)-$$"
 export ASH_SESSIONS_DIR="$HOME/.local/state/ash/sessions"
 export ASH_TRANSCRIPT_DIR="$HOME/.local/state/ash/sessions"
+export ASH_RC=""                 # optional: one explicit .ashrc file
 
-# Provider: direct HTTP is the default; one bounded call per turn
-export ASH_AGENT_MODEL="opencode-go/glm-5.3#high"
-# Explicit CLI fallback instead of direct calls:
-# export ASH_PROVIDER_MODE=opencode
+# Provider: the official 'opencode' provider is the default (see .ashrc).
+# ASH_PROVIDER_MODE accepts opencode (default) or cli.
+# export ASH_PROVIDER_MODE=cli
+# Model: ASH_AGENT_MODEL beats the .ashrc ash_model line.
+# export ASH_AGENT_MODEL="opencode-go/glm-5.3#high"
 # Direct-call auth: OPENCODE_API_KEY wins, else the opencode credential store
 # (~/.local/share/opencode/opencode.db, owner-only 0600) is read at runtime.
 # export OPENCODE_API_KEY="..."
 # export ASH_OPENCODE_DB="$HOME/.local/share/opencode/opencode.db"
 # Endpoint override for the direct client, if ever needed:
 # export ASH_DIRECT_BASE_URL="https://opencode.ai/inference/go/openai/v1"
-# legacy short alias, used only when ASH_AGENT_MODEL is unset:
-# export ASH_AGENT_PROVIDER="glm-5.3"
 export ASH_AGENT_TIMEOUT=120
 export ASH_OFFLINE=1          # refuse every remote call
-
 
 # Bounded context
 export ASH_CONTEXT_TURNS=20
 export ASH_PROMPT_MAX_CHARS=12000
 
-# Agent loop: 1 turn by default, up to 8 (CLI --turns overrides)
+# Agent loop: 1 turn by default, up to 8 (CLI --turns overrides, .ashrc next)
 export ASH_TURNS=1
 
-# Policy gate (CLI --level / --trigger override)
+# Policy gate (CLI --level / --trigger override, .ashrc ash_level next)
 export ASH_LEVEL=L1           # L0..L3; defaults to L1 when unset
+
+# Debug mode: OFF by default (also .ashrc ash_debug, CLI --debug)
+export ASH_DEBUG=0
 ```
 
-No credentials are read or forwarded by the agent; provider auth is whatever
-the `opencode` CLI already has configured in the user's environment.
+The direct provider reads the stored opencode credential at runtime with
+owner-only permission checks; it never prints, logs or stores a key. The CLI
+wrapper fallback inherits whatever auth the `opencode` CLI has configured.
 
 ## Verify
 
 ```sh
 python3 -m unittest tests.test_ash_agent -v        # fake provider + fake runner
 python3 -m unittest tests.test_ash_multi_turn -v   # self-stop, bound, gate, audit
+python3 -m unittest tests.test_ash_config -v     # .ashrc contract and debug flag
 python3 -m unittest tests.test_ash_provider -v   # direct client framing, secrets
 python3 -m unittest tests.test_ash_shell -v        # ASH_TURNS pass-through
 python3 -m unittest discover -s tests -v

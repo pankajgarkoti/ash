@@ -20,15 +20,20 @@ import urllib.error
 import urllib.request
 import uuid
 
+import ash_config
+
 # Patch point for tests: keeps stubs out of the real urllib namespace.
 _urlopen = urllib.request.urlopen
 
 
 PROVIDER_ID = "opencode-go"
-DEFAULT_MODEL_SPEC = "opencode-go/glm-5.3#high"
+# The default model spec lives in ash_config (the .ashrc contract) so config
+# parsing and the direct client share one source of truth.
+DEFAULT_MODEL_SPEC = ash_config.DEFAULT_MODEL_SPEC
 DEFAULT_BASE_URL = "https://opencode.ai/inference/go/openai/v1"
 DEFAULT_TIMEOUT = 120
 MAX_ERROR_CHARS = 300
+
 
 # ash's own identity and protocol. This is the system message, so it is an
 # instruction; the transcript window stays user-level data.
@@ -51,6 +56,14 @@ SYSTEM_PROMPT = (
     "earlier turns and a repeated line is dropped.\n"
     "Never use em dashes or en dashes in any reply; write with commas, "
     "semicolons, colons or plain sentences instead.\n"
+    "Ground every result in the captured command output shown in the "
+    "transcript: quote the exact value, never compute, guess or invent a "
+    "number.\n"
+    "Never propose a command the transcript already shows as executed; a "
+    "repeat is dropped and ends the loop.\n"
+    "Once a read command's output is in the transcript and every step of the "
+    "task has run, reply with that exact output value and emit done "
+    "immediately; do not propose anything else.\n"
     "Before done, always emit one short reply stating the outcome of the "
     "task, for example the final count, the written file or the result of "
     "the last command. done without an outcome reply is an incomplete "
@@ -156,9 +169,12 @@ def stored_api_key():
 # --------------------------------------------------------------------------- #
 
 def resolve_model_spec(value=None):
-    """'opencode-go/glm-5.3#high' -> ('glm-5.3', 'high')."""
-    spec = str(value if value is not None
-              else os.environ.get("ASH_AGENT_MODEL", DEFAULT_MODEL_SPEC))
+    """'opencode-go/glm-5.3#high' -> ('glm-5.3', 'high').
+
+    The spec comes from an explicit argument, ASH_AGENT_MODEL, or .ashrc's
+    ``ash_model`` line (see ash_config.model_spec), never a hidden default.
+    """
+    spec = str(value if value is not None else ash_config.model_spec())
     model = spec.strip()
     effort = "high"
     if "#" in model:

@@ -271,7 +271,7 @@ class DirectProviderTest(unittest.TestCase):
             self.assertIsInstance(provider, ash_provider.DirectProvider)
             self.assertEqual((provider.model_id, provider.effort),
                              ("glm-5.3", "high"))
-        with mock.patch.dict(os.environ, {"ASH_PROVIDER_MODE": "opencode"}):
+        with mock.patch.dict(os.environ, {"ASH_PROVIDER_MODE": "cli"}):
             self.assertIsInstance(ash_agent.make_provider(),
                                   ash_agent.OpencodeProvider)
         # No credential anywhere: automatic CLI fallback, announced, no secret.
@@ -324,8 +324,15 @@ class DirectProviderTest(unittest.TestCase):
                                   ash_provider.DirectProvider)
         wrapper = type("Wrapper", (), {"call": staticmethod(
             lambda prompt: "reply: from wrapper")})()
-        with mock.patch.dict(os.environ, {"ASH_PROVIDER_MODE": "opencode"}):
+        with mock.patch.dict(os.environ, {"ASH_PROVIDER_MODE": "cli"}):
             self.assertIs(ash_shell.resolve_provider(wrapper), wrapper)
+        with mock.patch.dict(os.environ, {"ASH_PROVIDER_MODE": "opencode",
+                                         "OPENCODE_API_KEY": FAKE_KEY}):
+            # the official provider replaces an injected wrapper when auth exists
+            replaced = ash_shell.resolve_provider(wrapper)
+            self.assertIsInstance(replaced, ash_provider.DirectProvider)
+            self.assertEqual((replaced.model_id, replaced.effort),
+                             ("glm-5.3", "high"))
         # no credential: the injected provider stays in place
         with mock.patch.dict(os.environ, {"OPENCODE_API_KEY": "",
                                           "ASH_OPENCODE_DB":

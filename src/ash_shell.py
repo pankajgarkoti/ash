@@ -17,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 import ash_agent  # noqa: E402
+import ash_config  # noqa: E402
 from ash_sink import clean_and_redact  # noqa: E402
 
 
@@ -47,17 +48,18 @@ def should_invoke(line, decision=None, level=None):
 def resolve_provider(provider=None):
     """Pick the provider for one shell-path turn.
 
-    Direct HTTP is the default, so an injected CLI wrapper (the fork bridge's
-    BoundedProvider) is replaced by DirectProvider unless the caller selected
-    the CLI explicitly with ASH_PROVIDER_MODE=opencode, or no stored
-    credential exists, or the injected provider is a test double marked
+    The official ``opencode`` provider (direct HTTPS with the stored
+    credential) is the default, so an injected CLI wrapper (the fork bridge's
+    BoundedProvider) is replaced by it unless the configuration selects the
+    CLI explicitly (``ash_provider "cli"`` or ASH_PROVIDER_MODE=cli), or no
+    stored credential exists, or the injected provider is a test double marked
     ``test_provider`` (FakeProvider in smoke fixtures).
     """
     if provider is None:
         return ash_agent.make_provider()
     if getattr(provider, "test_provider", False):
         return provider
-    if ash_agent.provider_mode() != "direct":
+    if ash_config.provider_name() == ash_config.PROVIDER_CLI:
         return provider
     try:
         return ash_agent.DirectProvider()

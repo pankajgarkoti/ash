@@ -5,10 +5,20 @@ bounded self-stop. No planner, no subagents, no tool registry, no streaming UI.
 Power comes from a bounded, redacted window, not from a heavyweight coding
 agent.
 
-The default is still one turn, so existing callers do not change silently.
-`--turns N` or `ASH_TURNS=N` opts into a bounded multi-turn loop. The hard
-maximum is 8 turns; larger values are capped and values below 1 are treated as
-1. A non-integer is an explicit error, not a silent fallback.
+The Python reference CLI at `src/ash_agent.py` still defaults to one turn, so
+existing callers do not change silently. `--turns N` or `ASH_TURNS=N` opts it
+into a bounded multi-turn loop. Its hard maximum is 8 turns; larger values are
+capped and values below 1 are treated as 1. A non-integer is an explicit error,
+not a silent fallback.
+
+The shipped C agent (`Src/ash_agent.c`, built into `Src/zsh`) has no numeric
+turn ceiling by default. `ash_turns` absent, `0`, `inf` or `unlimited` all mean
+the loop keeps working until the task is done, the provider fails, the grounded
+stop fires, a duplicate stall has no pending work, or the owner interrupts. A
+positive `ash_turns` is an optional explicit bound, capped at 500 so a typo
+cannot run forever. Unlimited turns do not loosen the per-call
+`ASH_AGENT_TIMEOUT`, the command output caps (8192 stored, 1024 live) or the
+prior-session window (48 elements, 131072 chars).
 
 **This is full autonomous execution authority.** At L1, L2 and L3 the agent
 executes the command it emits, including state-changing, destructive and
@@ -155,7 +165,7 @@ unless the config selects `cli`, while test doubles marked `test_provider`
 | `state: <text>` | Parsed + logged (`acted:false`). Never applied. |
 | `done` | Parsed + logged (`acted:false`). In multi-turn mode it is a genuine self-stop: no further provider call. |
 | `ash_exec` | Emitted after an execution: id, decision, attempt, outcome, exit code, redacted command and output. |
-| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done`, `max-turns` or `grounded`). The zsh bridge relays this tagged line for sourcing into shell parameters. |
+| `ash_done` | Emitted once in multi-turn mode: `turns`, `max_turns` and the stop reason (`done`, `max-turns`, `grounded`, `provider-error` or `duplicate-stall`). The C agent writes `max_turns` as `"unlimited"` when no explicit bound is set. The zsh bridge relays this tagged line for sourcing into shell parameters. |
 
 ## Bounded multi-turn loop
 
@@ -223,6 +233,32 @@ Audit and safety:
   claim is only valid when a command in the same query really produced the
   content. A clarifying reply with zero executed commands ends the loop
   cleanly with `reason=done`.
+
+### C agent loop: no numeric turn ceiling
+
+The C loop in `Src/ash_agent.c` is the path built into `Src/zsh`. It resolves
+`ASH_TURNS` (or the `ash_turns` line) as follows:
+
+- absent, empty, `0`, `inf` or `unlimited`: no numeric ceiling;
+- a positive integer: an explicit bound, capped at 500;
+- a malformed or negative value: one turn, the smallest explicit bound.
+
+It stops on `done`, a provider error (`provider-error`), the grounded stop for
+a read-only query, three consecutive turns with no new command, reply or denial
+(`duplicate-stall`, which covers repeated proposals and repeated replies with
+no work), or an owner interrupt. One or two stalled turns do not stop it: a
+duplicate is never completion, and the pending writes may arrive on the next
+turn. Reaching an explicit bound without `done`
+still ends with `reason=max-turns`.
+
+The `agent_done` audit keeps `turns` and `reason` and writes
+`"max_turns":"unlimited"` when no bound is set. In debug mode the stop line is
+`[ash done] turns=N reason=...` with no `/max` suffix; with an explicit bound it
+is `[ash done] turns=N/M reason=...`. The ordered `messages` array is built once
+and appended to on every turn, so earlier elements stay byte-identical past
+turn 8 and provider input caching can hit. Every turn still goes through the
+policy gate, duplicate suppression, per-command attempt caps, the per-call
+timeout and the output caps listed above.
 
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
@@ -390,7 +426,8 @@ Search order, later entries overriding earlier ones:
 2. `./.ashrc` — project-local overrides, merged on top;
 3. `ASH_*` environment variables — explicit, bounded overrides;
 4. built-in defaults — provider `opencode`, model `opencode-go/glm-5.3#high`,
-   one turn, level L1, debug off.
+   level L1, debug off. Turn default: one turn for the Python reference CLI,
+   unlimited for the shipped C agent.
 
 `ASH_RC=/path/to/file` replaces the discovery with that one file. Recognised
 lines (quoted or bare values, `#` comments allowed):
@@ -398,7 +435,7 @@ lines (quoted or bare values, `#` comments allowed):
 ```sh
 ash_provider "opencode"          # official provider, direct calls (default)
 ash_model "opencode-go/glm-5.3#high"
-# ash_turns 2                    # loop bound, clamped to 1..8
+# ash_turns 2                    # optional bound 1..500; absent/0/inf/unlimited means no cap
 # ash_level L2                   # intervention level L0..L3
 # ash_debug on                   # debug mode; ASH_DEBUG=1 overrides
 ```

@@ -1,4 +1,4 @@
-/* ash_agent.c - the bounded pure-C agentic loop, one provider call/turn.
+/* ash_agent.c - the pure-C agentic loop, one provider call per turn.
  *
  * No Python, no subagents, no host interpreter, no runtime model reads. The
  * provider's reply text is parsed into reply:/propose:/state:/done actions;
@@ -78,7 +78,8 @@ static const char *SYSTEM_PROMPT =
     "NOT completion: it is a wasted repeat. Continue with the remaining work, "
     "emit the pending writes, then a short grounded answer and done.\n"
     "Batch your work: propose every command you are ready to run in this "
-    "turn instead of saving steps for later turns; the loop is bounded.\n"
+    "turn instead of saving steps for later turns; there is no fixed turn "
+    "ceiling, so keep working until the task is done or the owner interrupts.\n"
     "Prior context describes past states, never the current file system. "
     "For any state-changing task, first verify live state with ONE read "
     "command (cat, wc, grep, sed -n) in this query, then do only the work "
@@ -653,6 +654,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     int n_disp = 0;
     int proposals = 0, n_executed = 0, n_denied = 0, n_duplicates = 0;
     int wants_writes, exec_total = 0;
+    int stall_streak = 0;
     char last_output[ASH_MAX_OUTPUT], last_command[ASH_MAX_TEXT];
     char final_reply[ASH_MAX_OUTPUT];
     int have_final_reply = 0;
@@ -739,12 +741,17 @@ ash_agent_turn(const char *query, const char *decision_json,
 	free(fields);
     }
 
-    for (turn = 1; turn <= cfg.turns && !done_flag; turn++) {
+    /* cfg.turns == 0 means no numeric ceiling: stay in the loop until the
+     * task is done, a guard fires, or the owner interrupts (Ctrl-C / L0). */
+    for (turn = 1; !done_flag &&
+	 (cfg.turns == 0 || turn <= cfg.turns); turn++) {
 	char perr[512];
 	char *raw;
 	action_t *actions = NULL;
 	int na, a;
 	int turn_exec = 0, turn_had_duplicates = 0;
+	int turn_proposes = 0, turn_duplicates = 0;
+	int turn_new_reply = 0, turn_denied = 0;
 	int disp_start = n_disp;
 
 	perr[0] = '\0';
@@ -786,6 +793,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 			snprintf(final_reply, sizeof(final_reply), "%s",
 				 plain ? plain : "");
 			have_final_reply = 1;
+			turn_new_reply = 1;
 			{
 			    char *fields = NULL;
 			    size_t fl = 0, fc = 0;
@@ -820,12 +828,15 @@ ash_agent_turn(const char *query, const char *decision_json,
 		continue;
 
 	    proposals++;
+	    turn_proposes++;
 
 	    /* Read-only query: ONE command only. Suppress extra proposals
-	     * (they are neither executed nor treated as a stop). */
+	     * (they are neither executed nor treated as a stop). They count
+	     * as no-work turns for the stall guard below. */
 	    if (!wants_writes && exec_total >= 1) {
 		char *fields = NULL;
 		size_t fl = 0, fc = 0;
+		turn_duplicates++;
 		add_str(&fields, &fl, &fc, "action", "propose", 0);
 		ash_buf_add(&fields, &fl, &fc, ",");
 		add_bool(&fields, &fl, &fc, "suppressed", 1);
@@ -855,6 +866,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 		/* A repeat is NOT completion. Suppress it, audit it, and
 		 * CONTINUE the turn budget to the pending writes. */
 		turn_had_duplicates = 1;
+		turn_duplicates++;
 		n_duplicates++;
 		{
 		    char *fields = NULL;
@@ -928,6 +940,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 		}
 	    } else {
 		n_denied++;
+		turn_denied++;
 		{
 		    char *fields = NULL;
 		    size_t fl = 0, fc = 0;
@@ -968,11 +981,26 @@ ash_agent_turn(const char *query, const char *decision_json,
 	 * output, and ONLY when this turn actually executed a command. A
 	 * duplicate-only turn (turn_exec == 0 or turn_had_duplicates) must
 	 * never stop here, and a state-changing query never grounded-stops:
-	 * it continues to its writes and stops on done or the bound. */
+	 * it continues to its writes and stops on done or the explicit bound. */
 	if (!wants_writes && turn_exec > 0 && !turn_had_duplicates &&
 	    last_output[0]) {
 	    reason = "grounded";
 	    break;
+	}
+
+	/* Stall with no pending work: a duplicate is never completion, so one
+	 * duplicate-only turn must not stop the loop (the provider may issue
+	 * the pending writes on the next turn). Three turns in a row with no
+	 * new command, reply or denial means nothing is pending and the
+	 * provider is stuck, so stop instead of spinning forever. */
+	if ((turn_proposes == 0 || turn_proposes == turn_duplicates) &&
+	    !turn_exec && !turn_new_reply && !turn_denied) {
+	    if (++stall_streak >= 3) {
+		reason = "duplicate-stall";
+		break;
+	    }
+	} else {
+	    stall_streak = 0;
 	}
     }
     free(attempt_counts);
@@ -1023,7 +1051,10 @@ ash_agent_turn(const char *query, const char *decision_json,
 	ash_buf_add(&fields, &fl, &fc, ",");
 	add_str(&fields, &fl, &fc, "reason", reason, 0);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_int(&fields, &fl, &fc, "max_turns", cfg.turns);
+	if (cfg.turns > 0)
+	    add_int(&fields, &fl, &fc, "max_turns", cfg.turns);
+	else
+	    add_str(&fields, &fl, &fc, "max_turns", "unlimited", 0);
 	ash_transcript_agent("agent_done", fields);
 	free(fields);
     }

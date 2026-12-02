@@ -128,13 +128,16 @@ preset or override the base URL with `ash_base_url`.
 | `ash_base_url` | required for `custom` | preset endpoint |
 | `ash_api_key_env` | env var holding the key | none |
 | `ash_key` | 0600-checked file or literal | none |
-| `ash_turns` | loop bound, 1 to 8 | `1` |
+| `ash_turns` | optional bound: absent, `0`, `inf` or `unlimited` means no numeric cap; a positive value is capped at 500 | unlimited |
 | `ash_level` | `L0` shell-only through `L3` full authority | `L1` |
 | `ash_debug` | full detail display | off |
 
 At `L0` the router is off and nothing executes. At `L1` to `L3` an admitted
 proposal runs immediately, including state-changing commands, with the policy
-gate applied on every turn. The loop self-stops on `done` or at the bound.
+gate applied on every turn. The loop self-stops on `done`, a provider error, a
+grounded answer or a duplicate stall, or when you interrupt it. An explicit
+`ash_turns` adds a bound; without one there is no numeric turn ceiling. Per-call
+timeout and transcript bounds still apply.
 
 ## Build and distribution
 

@@ -16,6 +16,12 @@
  * Python path via ash/ash_exec_bridge.py under ASH_ZSH_ROOT: L1+ executes the
  * agent's proposal, L0 denies it.  Nothing is ever inserted into the command
  * line by the native layer.
+ *
+ * The command-loop hooks are strictly opt-in (ASH_AGENT_ENABLED, an
+ * exported ASH_SESSION, or a configured ASH_TRANSCRIPT_DIR /
+ * ASH_SESSIONS_DIR). With no opt-in they do not fork and write nothing,
+ * so zsh's own Test suite and plain interactive shells are unaffected.
+ * Forked sink children have stdin, stdout and stderr sent to /dev/null.
  */
 
 #include "zsh.mdh"
@@ -66,6 +72,34 @@ ash_env_is_on(const char *name)
     if (v)
 	zsfree(v);
     return on;
+}
+
+/* True when the named variable is present and non-empty in the environment. */
+static int
+ash_env_set(const char *name)
+{
+    char *v = ash_env(name);
+    int set = v && *v;
+
+    if (v)
+	zsfree(v);
+    return set;
+}
+
+/*
+ * The native hooks are strictly opt-in. A plain zsh, including zsh's own
+ * Test shells, must never fork a sink child, write to the terminal or emit
+ * anything on stderr. ash is opted in only when the agent gate is on, an
+ * explicit session is exported, or a transcript/session sink is configured.
+ * ASH_ROOT and ASH_ZSH_ROOT only locate code, so they do not opt in.
+ */
+static int
+ash_opted_in(void)
+{
+    return ash_env_is_on("ASH_AGENT_ENABLED") ||
+	   ash_env_set("ASH_SESSION") ||
+	   ash_env_set("ASH_TRANSCRIPT_DIR") ||
+	   ash_env_set("ASH_SESSIONS_DIR");
 }
 
 /* Where the ash Python code lives.  ASH_ROOT wins; then $HOME. */
@@ -144,6 +178,11 @@ ash_spawn_sink(const char *kind, const char *text, int have_exit,
     sigset_t set, oldset;
     int nullfd;
 
+    /* Hard opt-in gate: no fork, no writes, no terminal contact in
+     * shells that never asked for ash (zsh's own Test suite, plain
+     * interactive shells). */
+    if (!ash_opted_in())
+	return;
     if (!root)
 	return;
     snprintf(rootbuf, sizeof(rootbuf), "%s", root);
@@ -177,6 +216,8 @@ ash_spawn_sink(const char *kind, const char *text, int have_exit,
     pid = fork();
     if (pid == 0) {
 	sigprocmask(SIG_SETMASK, &oldset, NULL);
+	/* The child must not inherit stdout/stderr or the interactive pty:
+	 * everything it could emit goes to /dev/null. */
 	nullfd = open("/dev/null", O_RDWR);
 	if (nullfd >= 0) {
 	    dup2(nullfd, 0);
@@ -265,7 +306,8 @@ ash_native_cmd_start(char *cmd)
     int len;
     char buf[32];
 
-    if (!ash_session || ash_env_is_on("ASH_NATIVE_DISABLED"))
+    if (!ash_session || !ash_opted_in() ||
+	ash_env_is_on("ASH_NATIVE_DISABLED"))
 	return;
 
     txt = unmetafy(ztrdup(cmd ? cmd : ""), &len);
@@ -289,7 +331,7 @@ ash_native_cmd_start(char *cmd)
 mod_export void
 ash_native_cmd_end(int status)
 {
-    if (!ash_session || !ash_pending)
+    if (!ash_session || !ash_pending || !ash_opted_in())
 	return;
     ash_pending = 0;
     ash_spawn_sink("command_end", ash_last_cmd ? ash_last_cmd : "",
@@ -312,6 +354,9 @@ ash_capture(char **cmdargv, int timeout, int *status_out)
     int len = 0, done = 0, killed = 0;
     char tmp[4096];
 
+    /* Defense in depth: never fork for a shell that has not opted in. */
+    if (!ash_opted_in())
+	return NULL;
     if (pipe(fds) < 0)
 	return NULL;
     fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL, 0) | O_NONBLOCK);

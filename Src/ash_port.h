@@ -1,0 +1,200 @@
+/* ash_port.h - shared contract for the pure-C ash agentic loop.
+ *
+ * Every module here is plain C11 + libc (plus libcurl and sqlite3 in
+ * ash_provider.c). None of them include zsh headers: the only zsh-aware file
+ * is ash_native.c, which glues these functions to the builtins and the shell
+ * parameter table. That separation is what lets the same sources compile into
+ * the standalone unit-test harness under tools/ with a stub HTTP layer.
+ *
+ * Rules that every module obeys:
+ *   - No Python, no host interpreter, no runtime model/weight file reads.
+ *   - Secrets live only in ash_config_t.api_key and the Authorization header;
+ *     they are never printed, logged, or written to a transcript.
+ *   - Every string that reaches stdout or a transcript is redacted first.
+ *   - No typographic dashes in user-visible text.
+ */
+#ifndef ASH_PORT_H
+#define ASH_PORT_H
+
+#include <stddef.h>
+
+#define ASH_MAX_TEXT       4096
+#define ASH_MAX_QUERY      2000
+#define ASH_MAX_FIELD      600
+#define ASH_MAX_OUTPUT     20000
+#define ASH_MAX_TURNS      8
+#define ASH_PROMPT_MAX_CHARS 12000
+#define ASH_MAX_TIMEOUT    600
+
+/* ------------------------------------------------------------------ */
+/* ash_util.c - small, allocation-owning helpers (caller frees).        */
+/* ------------------------------------------------------------------ */
+char  *ash_strdup(const char *s);
+char  *ash_strndup(const char *s, size_t n);
+char  *ash_json_escape(const char *s);        /* value escaped, no quotes */
+char  *ash_one_line(const char *s);           /* \r\n,\r,\n,\ -> \\n,\\ */
+char  *ash_unline(const char *s);             /* inverse for run/show     */
+char  *ash_plain_text(const char *s);         /* typographic dashes -> ,  */
+char  *ash_reply_key(const char *s);          /* folded dedupe key        */
+void   ash_buf_add(char **buf, size_t *len, size_t *cap, const char *fmt, ...);
+char  *ash_now_iso(char *out, size_t cap);    /* ISO8601 milliseconds    */
+long long ash_now_ms(void);
+int    ash_env_on(const char *name);
+char  *ash_env(const char *name);             /* malloc'd getenv copy    */
+double ash_round3(double x);                  /* Python-style round(x,3) */
+int    ash_atoi_bounded(const char *s, int lo, int hi, int dflt);
+/* Run one admitted command via /bin/sh -c with a hard timeout. Returns the
+ * exit code, or -1 on spawn failure / timeout. stdout+stderr land in out. */
+int    ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s);
+
+/* ------------------------------------------------------------------ */
+/* ash_redact.c - port of src/redact.py (subset, conservative).        */
+/* ------------------------------------------------------------------ */
+char  *ash_clean_and_redact(const char *text); /* malloc'd */
+
+/* ------------------------------------------------------------------ */
+/* ash_json.c - extraction helpers on the vendored jsmn tokenizer.     */
+/* ------------------------------------------------------------------ */
+char  *ash_json_unescape(const char *src, size_t len); /* malloc'd */
+/* path grammar: "key.sub[0].leaf"; returns malloc'd string or NULL.   */
+char  *ash_json_get(const char *json, const char *path);
+/* Join every "text" of a content array (OpenAI multi-part messages).   */
+char  *ash_json_content_array(const char *json, const char *path);
+/* True when path resolves to a JSON array token.                         */
+int    ash_json_is_array(const char *json, const char *path);
+
+/* ------------------------------------------------------------------ */
+/* ash_config.c - .ashrc parsing, provider presets, env precedence.    */
+/* ------------------------------------------------------------------ */
+enum { ASH_WIRE_OPENAI = 0, ASH_WIRE_ANTHROPIC = 1 };
+
+typedef struct {
+    char  provider[64];       /* canonical preset name                  */
+    char  model[128];         /* wire model id (e.g. hy4-flash)         */
+    char  model_spec[160];    /* original spec, kept for transcript     */
+    char  effort[32];         /* reasoning effort / variant             */
+    char  base_url[256];      /* OpenAI-compatible or Anthropic base    */
+    char  api_key_env[64];    /* env var NAME holding the key           */
+    char  api_key[512];       /* resolved secret, NEVER printed         */
+    char  key_file[256];      /* 0600-checked file with the key         */
+    int   wire;               /* ASH_WIRE_*                             */
+    int   turns;              /* 1..ASH_MAX_TURNS                       */
+    int   level;              /* 0..3 (L0..L3)                          */
+    int   debug;
+    int   offline;            /* ASH_OFFLINE: refuse remote calls       */
+    int   timeout;            /* per-call seconds                        */
+    char  err[256];           /* error text, never contains a secret    */
+} ash_config_t;
+
+int         ash_config_load(ash_config_t *cfg);   /* 0 ok, -1 error    */
+const char *ash_config_provider_list(void);       /* for docs/help       */
+
+/* ------------------------------------------------------------------ */
+/* ash_provider.c - direct HTTPS, four wire shapes, pluggable HTTP.    */
+/* ------------------------------------------------------------------ */
+typedef int (*ash_http_fn)(const char *url, const char *const *headers,
+			   const char *body, int timeout_s,
+			   char **out, char *err, size_t errcap);
+extern ash_http_fn ash_http;                     /* default: libcurl */
+int  ash_http_libcurl(const char *url, const char *const *headers,
+		      const char *body, int timeout_s,
+		      char **out, char *err, size_t errcap);
+/* Returns malloc'd assistant text, or NULL with err set (never a key). */
+char *ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
+			const char *user_text, char *err, size_t errcap);
+/* Resolve the opencode-go credential at call time (0600 checked).       */
+char *ash_opencode_key(char *err, size_t errcap);
+/* Resolve a Codex key from ~/.codex/auth.json or OPENAI_API_KEY env.    */
+char *ash_codex_key(char *err, size_t errcap);
+
+/* ------------------------------------------------------------------ */
+/* ash_policy.c - L0..L3 gate, risk classification, attempt cap.       */
+/* ------------------------------------------------------------------ */
+enum { ASH_DEC_ALLOW = 0, ASH_DEC_CONFIRM = 1, ASH_DEC_DENY = 2 };
+enum { ASH_RISK_RO = 0, ASH_RISK_STATE = 1,
+       ASH_RISK_OUTWARD = 2, ASH_RISK_DESTRUCTIVE = 3 };
+enum { ASH_TRG_AUTO = 0, ASH_TRG_SIGIL = 1, ASH_TRG_NL = 2,
+       ASH_TRG_FALLBACK = 3, ASH_TRG_REPAIR = 4 };
+
+typedef struct {
+    int  decision;
+    int  risk;
+    int  level;
+    int  trigger;
+    int  attempt;
+    char reason[256];
+    char command[ASH_MAX_TEXT];
+} ash_decision_t;
+
+int ash_classify_risk(const char *command);
+int ash_policy_decide(const char *command, int level, int trigger,
+		      int attempt, ash_decision_t *out);
+int ash_should_execute(int level, int decision);
+const char *ash_risk_name(int risk);
+const char *ash_decision_name(int decision);
+
+/* ------------------------------------------------------------------ */
+/* ash_transcript.c - redacted JSONL, per-pid sessions, flock.         */
+/* ------------------------------------------------------------------ */
+void        ash_transcript_init(void);
+const char *ash_transcript_session(void);
+/* zsh glue forces the exact per-pid session name from ash_native.c.        */
+void        ash_transcript_set_session(const char *s);
+/* Absolute path of the sink JSONL, for bounded prior-context reads.        */
+const char *ash_transcript_sink_path(void);
+/* Generic: append one already-formed object to sink and/or agent store. */
+int  ash_transcript_write(const char *object_json, int to_sink, int to_agent);
+/* command_start/command_end, matching ash_sink.py build_event schema.   */
+int  ash_transcript_cmd(const char *kind, const char *text,
+			int have_exit, int exit_code, long long started_ms);
+/* router_decision: text + nested "router":<decision_json>.              */
+int  ash_transcript_router(const char *text, const char *decision_json);
+/* agent_* event: caller supplies extra "key":<json> pairs (redacted).   */
+int  ash_transcript_agent(const char *kind, const char *extra_fields);
+
+/* ------------------------------------------------------------------ */
+/* ash_router.c - hybrid+cnn inference, all weights in the header.      */
+/* ------------------------------------------------------------------ */
+/* Returns malloc'd decision JSON: {"label":..,"confidence":..,"via":..} */
+char *ash_router_route(const char *text);
+void  ash_router_parts(const char *text, char *label, size_t lcap,
+		       double *conf, char *via, size_t vcap);
+
+/* ------------------------------------------------------------------ */
+/* ash_display.c - normal/debug composition, deduped, no dashes.       */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    char kind[16];                    /* exec | deny | reply             */
+    char command[ASH_MAX_TEXT];
+    char output[ASH_MAX_OUTPUT];
+    int  exit_code;
+    int  status_ok;
+    char reason[256];
+    char reply[ASH_MAX_OUTPUT];
+} ash_disp_event_t;
+
+char *ash_display_compose(ash_disp_event_t *events, int n, int debug,
+			  int turns, const char *reason, int max_turns,
+			  int proposals, int executed, int denied,
+			  int duplicates);
+
+/* ------------------------------------------------------------------ */
+/* ash_agent.c - the bounded loop, one provider call per turn.         */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    char reply[ASH_MAX_OUTPUT];       /* composed block -> ASH_REPLY    */
+    char exec_status[32];
+    char exec_exit[32];
+    char exec_command[ASH_MAX_TEXT];
+    char exec_output[ASH_MAX_OUTPUT];
+    char exec_reason[256];
+    int  rc;
+} ash_turn_result_t;
+
+/* decision_json: router's verdict (or NULL for an explicit '?' sigil).
+ * Returns 0 on a completed turn (rc in result), 2 when the gate/level
+ * forbids the agent, 3 on provider failure. Never runs Python.          */
+int ash_agent_turn(const char *query, const char *decision_json,
+		   ash_turn_result_t *result);
+
+#endif /* ASH_PORT_H */

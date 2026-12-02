@@ -44,9 +44,12 @@ static struct builtin builtins[] =
     BIN_PREFIX("command", BINF_COMMAND),
     BIN_PREFIX("exec", BINF_EXEC),
     BIN_PREFIX("noglob", BINF_NOGLOB),
-    /* ash fork: explicit opt-in agent entry point; no shell-state changes. */
+    /* ash fork: agentic loop entry points (pure C, no Python at runtime). */
     BUILTIN("ash-ask", 0, bin_ash_ask, 0, -1, 0, NULL, NULL),
     BUILTIN("ash_ask", 0, bin_ash_ask, 0, -1, 0, NULL, NULL),
+    /* ash fork: in-process router-first decision for accepted lines. */
+    BUILTIN("ash-route", 0, bin_ash_route, 0, -1, 0, NULL, NULL),
+    BUILTIN("ash_route", 0, bin_ash_route, 0, -1, 0, NULL, NULL),
     /* ash fork: print the native per-process session id; no arguments. */
     BUILTIN("ash-session", 0, bin_ash_session, 0, 0, 0, NULL, NULL),
     BUILTIN("ash_session", 0, bin_ash_session, 0, 0, 0, NULL, NULL),

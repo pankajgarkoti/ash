@@ -244,11 +244,13 @@ ash-accept-line() {
 
   [[ -n "$line" ]] || { zle .accept-line; return; }
 
-  # Router first, on the raw buffer, against the daemon socket.  One helper
-  # process now does the socket query, the redacted sink write and the JSON
-  # parse; zsh reads plain KEY<TAB>value lines, so no python3 -c is spawned.
-  route_out=$(python3 -B "$ASH_ZSH_ROOT/ash/ash_enter_helper.py" \
-    --text "$line" --session "$ASH_NATIVE_SESSION" 2>/dev/null)
+  # Router first, on the raw buffer. The pure-C ash-route builtin runs the
+  # embedded hybrid+cnn model in-process, records the redacted decision in
+  # the sink, and prints KEY<TAB>value lines. No interpreter is spawned.
+  # The decision is recorded under the native per-process session
+  # (session "$ASH_NATIVE_SESSION"): shell code never passes a shared
+  # ASH_SESSION to a writer. The C builtins take the id from ash_native_init.
+  route_out=$(ash-route "$line" 2>/dev/null)
   rc=$?
   if (( rc != 0 )) || [[ -z "$route_out" ]]; then
     # No router result means no agent call.  Keep normal zsh behaviour.

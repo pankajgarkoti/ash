@@ -1,9 +1,15 @@
-# ash: the zsh fork
+# ash: the zsh fork (historical Python-phase detail)
+
+> Status 2 Dec 2026: the agentic loop is now pure C, compiled into the single
+> `Src/zsh` binary. This document describes the earlier Python bridge phase
+> (`src/`, `ash/ash_exec_bridge.py`, `ash_sink.py`), which is kept only as a
+> reference and is NOT the runtime path. See `README.md` for the current pure-C
+> build, providers and quickstart. No Python process runs during an agent turn.
 
 This repository (`github.com/pankajgarkoti/ash`) IS the zsh fork. The zsh
 source tree lives at the repo root and the agentic Python loop lives in
-`src/`; there is no separate fork repository. Upstream zsh history is
-untouched; every ash change is a separate, labelled commit on top of:
+`src/` (reference only, never runtime); there is no separate fork repository.
+Upstream zsh history is untouched; every ash change is a labelled commit on top of:
 
 ```
 fc0197106219e8faf731178c0063bd6d4b5200b1  (upstream master, 2026-11-29)

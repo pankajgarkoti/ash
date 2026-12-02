@@ -1,0 +1,248 @@
+comptestinit () {
+  setopt extendedglob
+  [[ -d $ZTST_testdir/Modules/zsh ]] && module_path=( $ZTST_testdir/Modules )
+  fpath=( $ZTST_srcdir/../Functions/*~*/CVS(/)
+          $ZTST_srcdir/../Completion
+          $ZTST_srcdir/../Completion/*/*~*/CVS(/) )
+
+  zmodload zsh/zpty || return $?
+
+  comptest_zsh=${ZSH:-zsh}
+  comptest_keymap=e
+
+  while getopts vz: opt; do
+    case $opt in
+      z) comptest_zsh="$OPTARG";;
+      v) comptest_keymap="v";;
+    esac
+  done
+  (( OPTIND > 1 )) && shift $(( OPTIND - 1 ))
+
+  export PS1="<PROMPT>"
+  zpty zsh "$comptest_zsh -f +Z"
+
+  zpty_read log1 "*<PROMPT>*" || {
+    print "first prompt hasn't appeared."
+    return 1
+  }
+
+  comptesteval \
+"export LC_ALL=${ZSH_TEST_LANG:-C}" \
+"emulate -R zsh" \
+"export ZDOTDIR=$ZTST_testdir" \
+"module_path=( $module_path )" \
+"fpath=( $fpath )" \
+"bindkey -$comptest_keymap" \
+'LISTMAX=10000000
+stty 38400 columns 80 rows 24 tabs -icanon -iexten
+TERM=vt100
+KEYTIMEOUT=1
+setopt zle
+autoload -U compinit
+compinit -u
+zstyle ":completion:*" completer _expand _complete _prefix _ignored
+zstyle ":completion:*:default" list-colors "no=<NO>" "fi=<FI>" "di=<DI>" "ln=<LN>" "pi=<PI>" "so=<SO>" "bd=<BD>" "cd=<CD>" "ex=<EX>" "mi=<MI>" "tc=<TC>" "sp=<SP>" "lc=<LC>" "ec=<EC>\n" "rc=<RC>"
+zstyle ":completion:*" group-name ""
+zstyle ":completion:*:messages" format "<MESSAGE>%d</MESSAGE>
+"
+zstyle ":completion:*:descriptions" format "<DESCRIPTION>%d</DESCRIPTION>
+"
+zstyle ":completion:*:options" verbose yes
+zstyle ":completion:*:values" verbose yes
+setopt noalwayslastprompt listrowsfirst completeinword
+zmodload zsh/complist
+zle -C complete-word complete-word complete-word-with-postfunc
+complete-word-with-postfunc() {
+  local +h -a comppostfuncs=( comptest-postfunc )
+  _main_complete "$@"
+}
+comptest-postfunc() {}
+complete-word-with-report () {
+  print -lr "<WIDGET><complete-word>"
+  zle complete-word
+  print -lr - "<LBUFFER>$LBUFFER</LBUFFER>" "<RBUFFER>$RBUFFER</RBUFFER>"
+  zle clear-screen
+  zle -R
+}
+list-choices-with-report () {
+  print -lr "<WIDGET><list-choices>"
+  zle list-choices
+  zle clear-screen
+  zle -R
+}
+comp-finish () {
+  print "<WIDGET><finish>"
+  zle kill-whole-line
+  zle clear-screen
+  zle -R
+}
+zle-finish () {
+  local buffer="$BUFFER" cursor="$CURSOR" mark="$MARK"
+  (( region_active)) || unset mark
+  BUFFER=""
+  zle -I
+  zle clear-screen
+  zle redisplay
+  print -lr "<WIDGET><finish>" "BUFFER: $buffer" "CURSOR: $cursor"
+  (( $+mark )) && print -lr "MARK: $mark"
+  zle accept-line
+}
+esc-finish () {
+  print "<FINISH>"
+  BUFFER=""
+  zle accept-line
+}
+zle -N complete-word-with-report
+zle -N list-choices-with-report
+zle -N comp-finish
+zle -N zle-finish
+zle -N esc-finish
+bindkey "^I" complete-word-with-report
+bindkey "^D" list-choices-with-report
+bindkey "^Z" comp-finish
+bindkey "^X" zle-finish
+bindkey -a "^X" zle-finish
+bindkey "^Y" esc-finish
+bindkey -a "^Y" esc-finish
+'
+}
+
+# Reads output until the pattern $2 is matched or the end is reached.
+# Detects, prints, and removes any DPUTS messages found in the output.
+# Stores the result in the parameter named $1. Returns 0 iff the
+# pattern was matched.
+zpty_read() {
+  local logvar=$1 pattern=$2
+  zpty -r -m zsh $logvar $pattern
+  local -i result=$?
+  zpty_handle_dputs $logvar
+  return result
+}
+
+zpty_flush() {
+  local junk
+  if zpty -r -t zsh junk \*; then
+    zpty_handle_dputs junk
+    (( ZTST_verbose > 2 )) && print -n -u $ZTST_fd "$*: ${(V)junk}"
+    while zpty -r -t zsh junk \* ; do
+      zpty_handle_dputs junk
+      (( ZTST_verbose > 2 )) && print -n -u $ZTST_fd "${(V)junk}"
+    done
+    (( ZTST_verbose > 2 )) && print -u $ZTST_fd ''
+  fi
+}
+
+# Detects, prints as "DPUTS:{<message>}\n", and removes any DPUTS
+# messages found in the parameter named $1.
+zpty_handle_dputs() {
+  local -nu log=$1
+  local -i lastend=0
+  while (( ${(N)${log[lastend+1,-1]}#*(#b)((<->:|) *.c:<->: *[$'\r\n'])} )); do
+    print -u2 -r "DPUTS:{${match[1][1,-2]}}"
+    log[lastend+$mbegin[1],lastend+$mend[1]]=""
+    [[ $log[lastend+$mbegin[1]] != $'\n' ]] || log[lastend+$mbegin[1]]=""
+    lastend+=$mbegin[1]
+  done
+}
+
+zpty_run() {
+  zpty -w zsh "$*"
+  zpty_read log "*<PROMPT>*" || {
+    print "prompt hasn't appeared."
+    return 1
+  }
+}
+
+comptesteval () {
+   {
+     # Avoid symlink attacks on the predictable filename
+     # TODO: either use =(:) or create this file in the tests' workdir
+     local tmp=${TMPDIR:-/tmp}/comptest.$$
+     () {
+       setopt localoptions NO_CLOBBER ERR_EXIT
+       print -lr - "$@" > $tmp
+     } "$@"
+
+     # zpty_flush Before comptesteval
+     zpty -w zsh ". ${(q)tmp}"
+     zpty_read log_eval "*<PROMPT>*" || {
+       print "prompt hasn't appeared."
+       return 1
+     }
+     zpty_flush After comptesteval
+     : Suppress error from zpty_flush
+   } always {
+     rm $tmp
+   }
+}
+
+comptest () {
+  input="$*"
+  zpty -n -w zsh "$input"$'\C-Z'
+  zpty_read log "*<WIDGET><finish>*<PROMPT>*" || {
+    print "failed to invoke finish widget."
+    return 1
+  }
+
+  logs=(${(s:<WIDGET>:)log})
+  shift logs
+
+  for log in "$logs[@]"; do
+    if [[ "$log" = (#b)*$'<LBUFFER>'(*)$'</LBUFFER>\r\n<RBUFFER>'(*)$'</RBUFFER>'* ]]; then
+      print -lr "line: {$match[1]}{$match[2]}"
+    fi
+    while (( ${(N)log#*(#b)(<LC><(??)><RC>(*)<EC>|<DESCRIPTION>(*)</DESCRIPTION>|<MESSAGE>(*)</MESSAGE>|<COMPADD>(*)</COMPADD>|<INSERT_POSITIONS>(*)</INSERT_POSITIONS>)} )); do
+      log="${log[$mend[1]+1,-1]}"
+      if (( 0 <= $mbegin[2] )); then
+	if [[ $match[2] != TC && $match[3] != \ # ]]; then
+	  print -lr "$match[2]:{${match[3]%${(%):-%E}}}"
+	fi
+      elif (( 0 <= $mbegin[4] )); then
+	print -lr "DESCRIPTION:{$match[4]}"
+      elif (( 0 <= $mbegin[5] )); then
+	print -lr "MESSAGE:{$match[5]}"
+      elif (( 0 <= $mbegin[6] )); then
+        print -lr "COMPADD:{${${match[6]}//[$'\r\n']/}}"
+      elif (( 0 <= $mbegin[7] )); then
+        print -lr "INSERT_POSITIONS:{${${match[7]}//[$'\r\n']/}}"
+      fi
+    done
+  done
+}
+
+zletest () {
+  local first=0
+  for input; do
+    # zpty_flush Before zletest
+    # sleep for $KEYTIMEOUT
+    (( first++ )) && { sleep 2 & } | read -t 0.011 -u 0 -k 1
+    zpty -n -w zsh "$input"
+  done
+  zpty -n -w zsh $'\C-X'
+  zpty_read log "*<WIDGET><finish>*<PROMPT>*" || {
+    print "failed to invoke finish widget."
+    return 1
+  }
+  # zpty_flush After zletest
+  print -lr "${(@)${(@ps:\r\n:)log##*<WIDGET><finish>}[2,-2]}"
+}
+
+csi=$'\x1b\\[[0-9:;<=>?]#[ "#$%&\')(*+,./!-]#[@A-Z[\\\]_a-z{|}\`~^]'
+dcs=$'\x1bP[0-9;]#[+,./-]#[@A-Z[\\\]_a-z{|}\`~^]\x1b\\'
+osc=$'\x1b\\][ -~]#\x1b\\'
+
+esctest() {
+  local log
+  local -a out
+  zpty -n -w zsh "$*"$'\C-Y'
+  zpty_read log "*<FINISH>*<PROMPT>*" || {
+    print "failed to invoke finish widget."
+    return 1
+  }
+  log=${log%<END>*}
+  while [[ -n $log ]]; do
+    out+=( ${${${${${${(M)log##(<FINISH>|$~csi|$~osc|$~_dcs)}/<FINISH>/---}/$'\x1b\['/CSI }/$'\x1b\]'/OSC }/$'\x1bP'/DCS }/$'\x1b\\'/ ST} )
+    log=${log##(<FINISH>|$~csi|$~osc|$~dcs|?)}
+  done
+  print -rl - "$out[@]"
+}

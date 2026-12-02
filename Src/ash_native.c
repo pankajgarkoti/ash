@@ -160,6 +160,12 @@ ash_native_cmd_start(char *cmd)
     ash_started_ms = ztrdup(buf);
     ash_pending = 1;
     ash_transcript_cmd("command_start", txt, 0, 0, 0);
+    /* Capture the plain command's stdout/stderr TEXT for command_end.  The
+     * exec.c / init.c hooks are the seam: this runs immediately before
+     * execode(), ash_native_cmd_end() immediately after.  Live/streaming
+     * and interactive/TUI programs are deliberately opaque here: no
+     * redirection, no screen bytes, just a short marker in the transcript. */
+    (void) ash_capture_begin(txt);
     zsfree(txt);
 }
 
@@ -168,13 +174,24 @@ mod_export void
 ash_native_cmd_end(int status)
 {
     long long started = 0;
+    char out[ASH_CMD_OUTPUT_BUF];
     if (!ash_session || !ash_pending || !ash_opted_in())
 	return;
     ash_pending = 0;
     if (ash_started_ms)
 	started = strtoll(ash_started_ms, NULL, 10);
-    ash_transcript_cmd("command_end", ash_last_cmd ? ash_last_cmd : "",
-		       1, status, started);
+    out[0] = '\0';
+    /* Restores fd 1/2, replays the RAW bytes to the owner, and returns the
+     * bounded captured text (or an explicit live/interactive marker). */
+    (void) ash_capture_end(out, sizeof(out));
+    if (out[0])
+	ash_transcript_cmd_output("command_end",
+				  ash_last_cmd ? ash_last_cmd : "",
+				  1, status, started, out);
+    else
+	ash_transcript_cmd("command_end",
+			   ash_last_cmd ? ash_last_cmd : "",
+			   1, status, started);
 }
 
 /* Join builtin argv into one malloc'd (zsh-owned) string. */

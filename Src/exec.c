@@ -30,6 +30,9 @@
 #include "zsh.mdh"
 #include "exec.pro"
 
+/* ash fork: pure-C output capture flag (Src/ash_util.c). */
+extern int ash_capture_active(void);
+
 /* Flags for last argument of addvars */
 
 enum {
@@ -1336,7 +1339,13 @@ execstring(char *s, int dont_change_job, int exiting, char *context)
     if ((prog = parse_string(s, 0))) {
 	/* ash fork: cover `zsh -c` / eval, which never reach loop() hooks. */
 	ash_native_cmd_start(s);
-	execode(prog, dont_change_job, exiting, context);
+	/* While ash is capturing command output, keep the shell alive:
+	 * `exiting` makes zsh exec the last external command, which would
+	 * replace the process and skip ash_native_cmd_end() entirely.  The
+	 * caller (init_misc) invokes zexit() immediately after execstring()
+	 * returns, so the -c exit status is unchanged. */
+	execode(prog, dont_change_job,
+		ash_capture_active() ? 0 : exiting, context);
 	ash_native_cmd_end(lastval);
     }
     popheap();

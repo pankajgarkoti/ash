@@ -604,7 +604,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	char *raw;
 	action_t *actions = NULL;
 	int na, a;
-	int turn_exec = 0, turn_had_proposals = 0, turn_had_duplicates = 0;
+	int turn_exec = 0, turn_had_duplicates = 0;
 
 	perr[0] = '\0';
 	turn_prompt = build_turn_prompt(base_prompt, wants_writes,
@@ -676,7 +676,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    if (!act->text || !*act->text)
 		continue;
 
-	    turn_had_proposals = 1;
 	    proposals++;
 
 	    /* Read-only query: ONE command only. Suppress extra proposals

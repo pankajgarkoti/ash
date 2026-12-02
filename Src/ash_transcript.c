@@ -83,7 +83,7 @@ ash_transcript_init(void)
 		       !strcasecmp(shared, "yes"))) {
 	    snprintf(ash_session, sizeof(ash_session), "%s", sess);
 	} else {
-	    snprintf(ash_session, sizeof(ash_session), "%s-%d", sess,
+	    snprintf(ash_session, sizeof(ash_session), "%.200s-%d", sess,
 		     (int) getpid());
 	}
     } else {
@@ -93,7 +93,7 @@ ash_transcript_init(void)
 	    strftime(buf, sizeof(buf), "ash-%Y%m%d", tm);
 	else
 	    snprintf(buf, sizeof(buf), "ash-00000000");
-	snprintf(ash_session, sizeof(ash_session), "%s-%d", buf,
+	snprintf(ash_session, sizeof(ash_session), "%.200s-%d", buf,
 		 (int) getpid());
     }
     free(sess); free(shared);

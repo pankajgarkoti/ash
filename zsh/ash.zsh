@@ -1,4 +1,9 @@
-# ash phase 1 — structured transcript sink + router confidence logging.
+# LEGACY: phase-1 stock zsh hooks (preexec/precmd) from before ash became a
+# first-class zsh fork. New users should use the fork's native integration
+# instead: source "$ASH_ZSH_ROOT/ash/ash.zsh" (see README.md). This file is
+# kept only for the lightweight, opt-in, observability-only path.
+#
+# ash phase 1: structured transcript sink + router confidence logging.
 # Source from ~/.zshrc AFTER your normal setup. No agent action, no routing
 # around the shell: every accepted line still runs normally.
 # Stock zsh hooks only (preexec/precmd): no ZLE widget, no keybinding overrides.

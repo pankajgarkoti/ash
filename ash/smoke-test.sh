@@ -1,7 +1,8 @@
 #!/bin/sh
-# ash fork smoke tests.  Executed, not just written.
+# ash zsh fork smoke tests (this repository).  Executed, not just written.
+# The zsh fork and its integration live in this repo; there is no separate repo.
 #
-#   ./ash/smoke-test.sh [path-to-fork-zsh]
+#   ./ash/smoke-test.sh [path-to-Src/zsh]
 #
 # Uses a temporary ASH_TRANSCRIPT_DIR and a temporary session per test, so it
 # never touches a real ash transcript.  Set ASH_SMOKE_FAKE_REPLY to run the
@@ -23,7 +24,7 @@ if [ ! -f "$ASH_REPO/src/ash_sink.py" ]; then
   exit 1
 fi
 
-TMP=$(mktemp -d /tmp/opencode/ash-zsh-smoke.XXXXXX)
+TMP=$(mktemp -d /tmp/opencode/ash-smoke.XXXXXX)
 trap 'rm -rf "$TMP"' EXIT INT TERM
 export ASH_ROOT="$ASH_REPO"
 export ASH_ZSH_ROOT="$ROOT"

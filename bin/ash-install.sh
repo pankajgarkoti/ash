@@ -38,6 +38,8 @@ EOF
 printf 'BASH_ENV=%s\n' "$BENV" > "$HOME/.ssh/environment"
 chmod 600 "$HOME/.ssh/environment"
 
+# LEGACY phase-1 stock hooks (zsh/ash.zsh). The zsh fork's native integration
+# lives in ash/ash.zsh and is sourced from ~/.zshrc instead (see README.md).
 ZSHENV="$HOME/.zshenv"
 if ! grep -q 'ash.zsh' "$ZSHENV" 2>/dev/null; then
   printf '\n[ -f "%s/zsh/ash.zsh" ] && . "%s/zsh/ash.zsh"\n' \

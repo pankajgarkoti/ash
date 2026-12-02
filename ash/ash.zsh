@@ -1,6 +1,7 @@
-# ash fork — ZLE integration.
+# ash: ZLE integration for the zsh fork in this repository.
+# The zsh fork lives in this repo; there is no separate fork repository.
 #
-# Source this from ~/.zshrc AFTER the fork is installed.  It defines two
+# Source this from ~/.zshrc AFTER building this repo.  It defines two
 # widgets: the explicit `ash-ask` widget on Ctrl-X a, and `ash-accept-line` on
 # Enter.  The Enter widget runs the local router FIRST for every accepted line,
 # records its JSON decision in the sink, then either routes natural language
@@ -11,11 +12,11 @@
 # L0 is deny-all for the agent: a routed query may be denied, but no proposed
 # command runs.
 #
-#   source /path/to/ash-zsh/ash/ash.zsh
+#   source /path/to/ash/ash/ash.zsh
 #
 # Optional settings (export before sourcing):
 #   ASH_ROOT=/path/to/ash               ash policy / agent Python code
-#   ASH_ZSH_ROOT=/path/to/ash-zsh       this fork (finds ash_exec_bridge.py)
+#   ASH_ZSH_ROOT=/path/to/ash       this repo (finds ash/ash_exec_bridge.py)
 #   ASH_LEVEL=L1                       intervention level; L0 denies execution
 #   ASH_ASK_TIMEOUT=45                 bounded wait, seconds (1..600)
 #   ASH_ASK_KEY='^Xa'                  key sequence for the explicit widget
@@ -30,7 +31,7 @@ fi
 ASH_ZLE_LOADED=1
 
 : "${ASH_ROOT:=$HOME/Desktop/code/ash}"
-: "${ASH_ZSH_ROOT:=$HOME/Desktop/code/ash-zsh}"
+: "${ASH_ZSH_ROOT:=$HOME/Desktop/code/ash}"
 : "${ASH_LEVEL:=L1}"
 : "${ASH_ASK_TIMEOUT:=45}"
 : "${ASH_ASK_KEY:='^Xa'}"

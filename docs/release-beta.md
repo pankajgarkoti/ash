@@ -12,7 +12,7 @@ landed. `v0.1.0-beta` describes a propose-only build and should not be used.
 - Local router with the shipped hybrid+CNN combo. All inference is local and
   CPU-only; the router sees accepted lines, not keystrokes.
 - Redacted JSONL sink, either through stock zsh `preexec`/`precmd` hooks or,
-  as the first-class full integration, through the `ash-zsh` fork's native C
+  as the first-class full integration, through the `ash` fork's native C
   hooks. See `docs/zsh-fork.md`.
 - Reply-only v0.1 agent loop with bounded, redacted prompt context and one
   provider call per turn.
@@ -24,7 +24,7 @@ landed. `v0.1.0-beta` describes a propose-only build and should not be used.
 ## Exact install paths
 
 Repos on this machine: ash at `$HOME/Desktop/code/ash`, fork at
-`$HOME/Desktop/code/ash-zsh`. The beta tree used for this release is
+`$HOME/Desktop/code/ash`. The beta tree used for this release is
 `$HOME/Desktop/code/ash-wt/beta-prep` on branch `release/beta-prep`.
 
 Lightweight stock-hook path:
@@ -42,8 +42,8 @@ links `ash-ask` and `ash-run` into `~/.local/bin` and writes
 Full fork path (first-class integration):
 
 ```sh
-git clone https://github.com/pankajgarkoti/ash-zsh.git ~/Desktop/code/ash-zsh
-cd ~/Desktop/code/ash-zsh && ./configure && make && ./Src/zsh --version
+git clone https://github.com/pankajgarkoti/ash.git ~/Desktop/code/ash
+cd ~/Desktop/code/ash && ./configure && make && ./Src/zsh --version
 sudo make install            # optional
 ```
 
@@ -52,7 +52,7 @@ In `~/.zshrc`:
 ```sh
 export ASH_ROOT="$HOME/Desktop/code/ash"
 export ASH_AGENT_ENABLED=1
-source "$HOME/Desktop/code/ash-zsh/ash/ash.zsh"
+source "$HOME/Desktop/code/ash/ash/ash.zsh"
 ```
 
 `Ctrl-X a` (`^Xa`) opens the `ash-ask` ZLE widget. Do not also source the stock
@@ -111,7 +111,7 @@ was removed. Execution is opt-in through `ASH_AGENT_ENABLED=1`.
 ## Honest limits observed in the soak
 
 - The non-interactive transcript gap is fixed in PR #10 (`TRAPDEBUG` log and
-  `ash-run` with bounded output). The `ash-zsh` fork bypasses that gap natively
+  `ash-run` with bounded output). The `ash` fork bypasses that gap natively
   through its C command loop, so it needs no DEBUG trap for command history.
 - There were no tools and no command output in the agent loop beyond the new
   bounded capture: `ash-run` attaches at most 4000 characters of redacted,

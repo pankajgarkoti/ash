@@ -1,4 +1,4 @@
-# ash additions for ~/.zshrc — phase 1 is observability only (no agent action).
+# ash additions for ~/.zshrc: phase 1 is observability only (no agent action).
 #
 # Config is .zshrc with a few custom additions (no separate DSL).
 # The real ash_* builtins arrive with the shell patch set (phase 2+).
@@ -10,6 +10,9 @@ export ASH_TRANSCRIPT_DIR="$HOME/.local/state/ash/sessions"
 # export ASH_SESSION="ash-$(date +%Y%m%d)-$$"
 # Optional: override the router socket path (default $XDG_RUNTIME_DIR/ash-router-<uid>.sock).
 # export ASH_ROUTER_SOCKET="/run/user/$(id -u)/ash-router.sock"
+# LEGACY phase-1 stock hooks. The zsh fork's native integration is
+# "$ASH_ROOT/ash/ash.zsh" (see README.md). Keep this line only for the
+# lightweight observability-only path.
 source "$ASH_ROOT/zsh/ash.zsh"
 
 # --- NON-INTERACTIVE / PLAIN SSH -------------------------------------------

@@ -1,6 +1,8 @@
-# ash zsh fork
+# ash: the zsh fork
 
-This is a fork of upstream zsh with native ash integration. Upstream history is
+This repository (`github.com/pankajgarkoti/ash`) IS the zsh fork. The zsh
+source tree lives at the repo root and the agentic Python loop lives in
+`src/`; there is no separate fork repository. Upstream zsh history is
 untouched; every ash change is a separate, labelled commit on top of:
 
 ```
@@ -48,8 +50,8 @@ builds without autoconf. If you change `configure.ac`, regenerate them with
 `autoconf && autoheader` (autoconf 2.72 was used here).
 
 ```sh
-git clone https://github.com/pankajgarkoti/ash-zsh.git
-cd ash-zsh
+git clone https://github.com/pankajgarkoti/ash.git
+cd ash
 ./configure
 make
 ./Src/zsh --version          # verify the binary runs
@@ -62,15 +64,15 @@ was installed to build this fork.
 Then, in `~/.zshrc`:
 
 ```sh
-export ASH_ROOT="$HOME/Desktop/code/ash"   # the ash agent loop / policy / sink repo
-export ASH_ZSH_ROOT="$HOME/Desktop/code/ash-zsh"  # this fork (execution bridge)
+export ASH_ROOT="$HOME/Desktop/code/ash"   # this repo's Python loop / policy / sink (src/)
+export ASH_ZSH_ROOT="$HOME/Desktop/code/ash"  # this repo's ZLE bridge (ash/)
 export ASH_AGENT_ENABLED=1                 # opt-in gate; omit to stay observability-only
 export ASH_LEVEL=L1                        # L0 denies all execution
-source "$HOME/Desktop/code/ash-zsh/ash/ash.zsh"
+source "$HOME/Desktop/code/ash/ash/ash.zsh"
 ```
 
 `ASH_ROOT` defaults to `$HOME/Desktop/code/ash` and `ASH_ZSH_ROOT` defaults to
-`$HOME/Desktop/code/ash-zsh`. If `ASH_ROOT` is missing, the agent call reports
+`$HOME/Desktop/code/ash`. If `ASH_ROOT` is missing, the agent call reports
 an error rather than falling back to another implementation. Policy is never
 reimplemented in C: the bridge imports `ash_policy` from `ASH_ROOT` and uses
 the `ash_propose` decision that the ash agent emitted.
@@ -169,7 +171,7 @@ the stock shell hooks instead, set `ASH_NATIVE_DISABLED=1`.
 | Variable | Default | Used by |
 |----------|---------|---------|
 | `ASH_ROOT` | `$HOME/Desktop/code/ash` | sink / policy / agent Python paths |
-| `ASH_ZSH_ROOT` | `$HOME/Desktop/code/ash-zsh` | fork bridge path |
+| `ASH_ZSH_ROOT` | `$HOME/Desktop/code/ash` | fork bridge path |
 | `ASH_SESSION` | `ash-YYYYMMDD-pid` | sink filename and event `session` |
 | `ASH_TRANSCRIPT_DIR` | `~/.local/state/ash/sessions` | ash sink (unchanged) |
 | `ASH_AGENT_ENABLED` | unset/off | opt-in gate for the agent call |
@@ -211,7 +213,7 @@ the stock shell hooks instead, set `ASH_NATIVE_DISABLED=1`.
 ## Smoke tests
 
 ```sh
-./ash/smoke-test.sh /path/to/ash-zsh/Src/zsh
+./ash/smoke-test.sh /path/to/ash/Src/zsh
 ```
 
 The script uses a temporary `ASH_TRANSCRIPT_DIR`, checks the native event pair

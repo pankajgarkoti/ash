@@ -1,34 +1,37 @@
-# ash
+<p align="center">
+  <strong style="font-size:2.4rem;letter-spacing:-.06em">ash</strong>
+</p>
 
-ash is zsh, unchanged except where agentic behaviour is displayed. This repo
-is the zsh fork. The agentic loop is **pure C**, compiled into the single
-`Src/zsh` binary. No Python, no `opencode` CLI wrapper, no host interpreter at
-runtime. You can publish one binary, like zsh. The zsh Test suite still passes.
+<p align="center"><strong>It is zsh, unchanged except when it answers.</strong></p>
 
-Training, eval and legacy Python artefacts stay in `data/`, `models/` and
-`src/` as reference only. They are never read at runtime.
+<p align="center">
+  <img src="https://img.shields.io/badge/zsh-5.9.999.3--test-3b82f6?style=flat-square" alt="zsh version">
+  <img src="https://img.shields.io/badge/build-single%20binary-22c55e?style=flat-square" alt="single binary">
+  <img src="https://img.shields.io/badge/zsh%20test%20suite-75%2F0%2F3-22c55e?style=flat-square" alt="zsh test suite">
+  <img src="https://img.shields.io/badge/licence-zsh-3b82f6?style=flat-square" alt="licence">
+</p>
+
+<p align="center">
+  <a href="assets/ash-launch.mp4"><img src="assets/ash-launch-poster.png"
+     alt="ash: a red C build goes green, inside the shell" width="100%"></a>
+</p>
+
+<p align="center"><sub>112 second cut, one continuous shell session. <a href="assets/ash-launch.mp4">Watch the mp4</a>.</sub></p>
+
+---
+
+You live in a terminal. The answer usually lives somewhere else, so you open
+a chat window, paste the error, copy the patch back, and re-run. ash keeps the
+question and the answer in one place, without turning your shell into an app.
 
 ## Quickstart
-
-Only gcc, make, ncurses, libcurl and sqlite3 development headers are needed.
-The build links `-lcurl -lsqlite3` (both present on the host); JSON is parsed
-by a vendored header-only parser (`Src/ash_jsmn.h`).
 
 ```sh
 ./configure && make
 ./Src/zsh -i
 ```
 
-From that same checkout, opt in from `~/.zshrc`:
-
-```sh
-export ASH_ROOT="$PWD"           # this checkout
-export ASH_ZSH_ROOT="$ASH_ROOT"  # same repo
-export ASH_AGENT_ENABLED=1
-source "$ASH_ZSH_ROOT/ash/ash.zsh"
-```
-
-Put this five-line `.ashrc` in `~/.ashrc` (or `./.ashrc` for one project):
+Put this in `~/.ashrc` (or `./.ashrc` for one project):
 
 ```sh
 ash_provider "opencode"
@@ -38,80 +41,111 @@ ash_turns 2
 # ash_debug on
 ```
 
-`opencode-go/hy4-flash#high` is the default because it answers on the direct
-endpoint (about 4.5 s per call). Full `opencode-go/hy4` times out there.
+Then opt in from `~/.zshrc`:
 
-## Normal display
-
-Ask a question at the prompt. The shell shows the commands it ran as `> `
-lines, then one short final answer:
-
-```
-> find . -name '*.py' | wc -l
-> git status --short
-37 Python files, and the tree is clean.
+```sh
+export ASH_AGENT_ENABLED=1
+source /path/to/ash/ash/ash.zsh
 ```
 
-Debug mode (`ASH_DEBUG=1` or `ash_debug on`) shows turns, the stop reason,
-per-command exit codes, command output and `[ash done]`.
+`ASH_ROOT` points at this checkout for the policy and agent code,
+`ASH_ZSH_ROOT` at the same checkout for the widgets. Both default here.
+
+## What it looks like
+
+The prompt is your own. Ask a question in plain words, no prefix needed:
+
+```text
+[ ash-loop-play  ] > what files are in this directory
+> ls -1A
+The directory contains README.md, scratch.
+[ ash-loop-play  ] >
+```
+
+Every command ash runs is shown as a `> ` line, then one short answer. No
+exit codes, no internal markers, no blank line between the question and the
+first command. Set `ASH_DEBUG=1` to see turns, stop reasons, exit codes and
+`[ash done]` instead.
+
+## Full zsh compatibility
+
+Same prompt, keybindings, completion, history, jobs and scripts. The zsh
+project test suite runs under a real tty with **75 scripts successful, 0
+failures, 3 legitimate skips**. Plain commands never go through a model.
+
+## Routing
+
+Every accepted line is a decision made on device, in C, with a tiny local
+model. **0.04 ms p99** for the classical path, about **5 ms** with the tiny
+head, against a 50 ms ceiling.
+
+The router is hybrid+CNN: a 59,735-token classical Naive Bayes, an
+8,192-weight hashing logistic regression, and a 414 KB character CNN, loaded
+once, serving many decisions over a Unix socket. It sees accepted lines, not
+keystrokes. All inference is local and CPU-only. **No LLM is involved in
+routing.** The provider model is called only when the router says `query`, one
+bounded call per turn.
 
 ## Providers
 
-All providers are direct HTTPS, one bounded call per turn. Keys come from
-`ash_api_key_env <NAME>` (environment) or a 0600-checked `ash_key` line. They
-are never printed, logged or written to a transcript. `ASH_OFFLINE=1` refuses
-every remote call.
+One loop, many providers. Keys come from the environment or a 0600-checked
+file, are never printed, and `ASH_OFFLINE=1` refuses remote calls.
 
-- `opencode` (default): stored opencode-go credential (SQLite, 0600).
-- `codex`: `~/.codex/auth.json` or `OPENAI_API_KEY`, OpenAI/Codex endpoint.
-- OpenAI-compatible, configurable `ash_base_url`: `openai`, `opencode-go`,
-  `openrouter`, `groq`, `together`, `mistral`, `deepseek`, `gemini`, `xai`,
-  `ollama` (local, no key), and any `custom` base URL.
-- `anthropic`: Anthropic-native messages endpoint (`x-api-key`,
-  `anthropic-version`), so Claude models work directly.
+<details>
+<summary>Full provider reference</summary>
 
-`.ashrc` keys: `ash_provider`, `ash_model`, `ash_base_url`,
-`ash_api_key_env`, `ash_key`, `ash_turns`, `ash_level`, `ash_debug`. Every
-value is bounded and every key has an `ASH_*` environment override.
+| provider | endpoint | auth |
+|---|---|---|
+| `opencode` | `opencode.ai/inference/go/openai/v1` | stored credential, read at call time |
+| `codex` | `api.openai.com/v1` | `~/.codex/auth.json` or `OPENAI_API_KEY` |
+| `openai` | `api.openai.com/v1` | `OPENAI_API_KEY` |
+| `openrouter` | `openrouter.ai/api/v1` | `OPENAI_API_KEY` |
+| `groq` | `api.groq.com/openai/v1` | `OPENAI_API_KEY` |
+| `together` | `api.together.xyz/v1` | `OPENAI_API_KEY` |
+| `mistral` | `api.mistral.ai/v1` | `OPENAI_API_KEY` |
+| `deepseek` | `api.deepseek.com/v1` | `OPENAI_API_KEY` |
+| `gemini` | `generativelanguage.googleapis.com/v1beta/openai` | `OPENAI_API_KEY` |
+| `xai` | `api.x.ai/v1` | `OPENAI_API_KEY` |
+| `ollama` | `localhost:11434/v1` | none, local |
+| `anthropic` | `api.anthropic.com/v1` (native messages format) | `ANTHROPIC_API_KEY` |
+| `custom` | `ash_base_url` | `ash_api_key_env` or `ash_key` |
 
-## Loop
+</details>
 
-Router-first at every level. `?` forces a query, `!` forces the shell, both
-after routing. Default Enter behaviour is exactly zsh except where agentic
-behaviour is displayed. Turns are bounded (`ASH_TURNS`, max 8), one provider
-call per turn, self-stop on `done` or the bound. A policy gate runs on every
-turn: L0 denies all, L1..L3 immediately execute admitted proposals, with a
-per-proposal attempt cap, no duplicate execution and no hidden retries.
-A repeated command is suppressed, not treated as completion; a grounded stop
-fires only for a read-only query already answered by fresh output, while a
-state-changing task is driven to its writes. `state:` never mutates state.
-Final replies are short, grounded in fresh command output, and interim
-"I will ..." narration is discarded; unresolved referents are asked about,
-never invented. Transcripts are redacted, sessions are per-pid
-(`ASH_SESSION_SHARED=1` opts in to sharing).
+All OpenAI-compatible presets share one `/chat/completions` wire shape,
+Anthropic uses its native `/messages` shape with `anthropic-version`. Add a
+preset or override the base URL with `ash_base_url`.
 
-## Router in the binary
+## Configuration
 
-`Src/ash_router_model.h` is a generated, checked-in header holding the
-classical Naive Bayes (59735-token vocab), the 8192-weight hashing logistic
-regression, and the small char CNN. `Src/ash_router.c` implements all three in
-C. The build compiles the weights into `Src/zsh`, so routing reads no model
-file at runtime. `tools/export_router.py` regenerates the header from the
-`models/` artefacts. On a 408-line labelled sample the C router matches the
-Python converged router exactly (408/408 labels and confidences).
+`.ashrc` is plain zsh-like data, never executed. Precedence: `~/.ashrc`, then
+`./.ashrc`, then `ASH_*` environment variables.
 
-## Tests
+| key | meaning | default |
+|---|---|---|
+| `ash_provider` | one of the providers above | `opencode` |
+| `ash_model` | `<model-id>#<effort>` | `opencode-go/hy4-flash#high` |
+| `ash_base_url` | required for `custom` | preset endpoint |
+| `ash_api_key_env` | env var holding the key | none |
+| `ash_key` | 0600-checked file or literal | none |
+| `ash_turns` | loop bound, 1 to 8 | `1` |
+| `ash_level` | `L0` shell-only through `L3` full authority | `L1` |
+| `ash_debug` | full detail display | off |
 
-```sh
-make check            # the zsh project Test suite
-make ash-unit-test    # pure-C unit harness (stub HTTP, no network)
-ASH_SMOKE_FAKE_REPLY=SMOKE-BASELINE ./ash/smoke-test.sh ./Src/zsh
-python3 tools/router_parity.py
-```
+At `L0` the router is off and nothing executes. At `L1` to `L3` an admitted
+proposal runs immediately, including state-changing commands, with the policy
+gate applied on every turn. The loop self-stops on `done` or at the bound.
 
-## Single binary
+## Build and distribution
 
-`Src/zsh` is the product. It links only system libs already present
-(`libcurl.so.4`, `libsqlite3.so.0`, plus ncurses/libdl/libm). Our own code is
-pure C. Everything display-related that is not the prompt, spinner and echo
-lives in the binary; `ash/ash.zsh` keeps only the ZLE widgets.
+One binary, `Src/zsh`, with the router weights compiled in. No runtime
+interpreter, no model file to ship, no wrapper. It links system `libcurl`,
+`libsqlite3` and OpenSSL, all present in standard installs.
+
+Releases publish the single binary. To build from source you need a C compiler
+and those three development libraries.
+
+## Licence
+
+The zsh licence for the shell, plus the ash additions in this repository. See
+`LICENCE`.

@@ -26,6 +26,15 @@
 #define ASH_PROMPT_MAX_CHARS 12000
 #define ASH_MAX_TIMEOUT    600
 
+/* Command output TEXT storage (owner 2 Dec, turns fix). Generous per-command
+ * budget so a compiler error wall from `make` survives into the prompt; the
+ * cap is applied to RAW bytes before redaction, exactly like ash_ni.bound(). */
+#define ASH_CMD_OUTPUT_CAP   8192   /* chars, per command, stored + replayed */
+#define ASH_CMD_OUTPUT_BUF   (ASH_CMD_OUTPUT_CAP + 256)
+#define ASH_CMD_LIVE_CAP     256    /* live/streaming commands: marker only  */
+#define ASH_MSG_PRIOR_EVENTS 20     /* bounded prior-session seed events     */
+#define ASH_MSG_MAX_CONTENT  (ASH_CMD_OUTPUT_CAP + 1024)
+
 /* ------------------------------------------------------------------ */
 /* ash_util.c - small, allocation-owning helpers (caller frees).        */
 /* ------------------------------------------------------------------ */
@@ -46,6 +55,44 @@ int    ash_atoi_bounded(const char *s, int lo, int hi, int dflt);
 /* Run one admitted command via /bin/sh -c with a hard timeout. Returns the
  * exit code, or -1 on spawn failure / timeout. stdout+stderr land in out. */
 int    ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s);
+
+/* ------------------------------------------------------------------ */
+/* Append-only provider transcript (owner 2 Dec, turns fix).            */
+/*                                                                      */
+/* The provider request carries an ordered `messages` ARRAY. One system  */
+/* element, then one element per turn in order. Elements are appended    */
+/* only: an earlier element is NEVER rewritten or re-rendered, so its    */
+/* serialized bytes are a stable prefix and provider input caching hits.  */
+/* ------------------------------------------------------------------ */
+typedef struct {
+    char  role[16];       /* system | user | assistant                  */
+    char *content;        /* owned, stored verbatim, never mutated     */
+} ash_message_t;
+
+typedef struct {
+    ash_message_t *items;
+    int  n, cap;
+} ash_messages_t;
+
+void ash_messages_init(ash_messages_t *m);
+int  ash_messages_add(ash_messages_t *m, const char *role,
+		      const char *content);
+void ash_messages_free(ash_messages_t *m);
+
+/* ------------------------------------------------------------------ */
+/* Plain command output capture (Src/ash_util.c). Pure libc, so the C    */
+/* unit harness can test classification and bounding without zsh.       */
+/* ------------------------------------------------------------------ */
+enum { ASH_CAP_PLAIN = 0, ASH_CAP_LIVE = 1, ASH_CAP_INTERACTIVE = 2 };
+
+/* Classify by first program token plus follow/interactive tables.      */
+int   ash_capture_classify(const char *cmd);
+/* Bound raw text to ASH_CMD_OUTPUT_CAP, appending an explicit marker.  */
+char *ash_capture_bound(const char *raw, int *truncated);
+/* Redirect fd 1/2 to bounded temp files for one plain command; replay  */
+/* the raw bytes at end(). Return the ASH_CAP_* class actually used.     */
+int   ash_capture_begin(const char *cmd);
+int   ash_capture_end(char *out, size_t cap);
 
 /* ------------------------------------------------------------------ */
 /* ash_redact.c - port of src/redact.py (subset, conservative).        */
@@ -99,9 +146,27 @@ extern ash_http_fn ash_http;                     /* default: libcurl */
 int  ash_http_libcurl(const char *url, const char *const *headers,
 		      const char *body, int timeout_s,
 		      char **out, char *err, size_t errcap);
-/* Returns malloc'd assistant text, or NULL with err set (never a key). */
+/* An ordered turn in the session history sent to the provider.  The array
+ * prefix is byte-stable across turns so provider input caching hits: earlier
+ * elements are appended, never rewritten. */
+typedef struct {
+    char  role[16];      /* system | user | assistant | tool */
+    char *content;       /* malloc'd, already redacted and bounded */
+} ash_msg_t;
+
+/* Backwards-compatible two-message wrapper (system + one user text).
+ * New code uses ash_provider_call_messages below so the WHOLE ordered
+ * transcript array is sent on every turn. */
 char *ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
 			const char *user_text, char *err, size_t errcap);
+/* Send the whole ordered history as a `messages` array.  msgs[0] may be the
+ * system message; for Anthropic it is lifted into the top-level `system`
+ * field instead.  Both wire shapes supported.  Earlier elements are emitted
+ * verbatim on every call, so the serialized prefix is byte-identical across
+ * turns and provider-side input caching can hit. */
+char *ash_provider_call_messages(const ash_config_t *cfg,
+				 const ash_msg_t *msgs, int n,
+				 char *err, size_t errcap);
 /* Resolve the opencode-go credential at call time (0600 checked).       */
 char *ash_opencode_key(char *err, size_t errcap);
 /* Resolve a Codex key from ~/.codex/auth.json or OPENAI_API_KEY env.    */
@@ -147,6 +212,11 @@ int  ash_transcript_write(const char *object_json, int to_sink, int to_agent);
 /* command_start/command_end, matching ash_sink.py build_event schema.   */
 int  ash_transcript_cmd(const char *kind, const char *text,
 			int have_exit, int exit_code, long long started_ms);
+/* Like ash_transcript_cmd, plus bounded, redacted command output TEXT.
+ * Live/streaming commands (tail -f, watch, journalctl -f) are capped hard. */
+int  ash_transcript_cmd_output(const char *kind, const char *text,
+			int have_exit, int exit_code, long long started_ms,
+			const char *output);
 /* router_decision: text + nested "router":<decision_json>.              */
 int  ash_transcript_router(const char *text, const char *decision_json);
 /* agent_* event: caller supplies extra "key":<json> pairs (redacted).   */

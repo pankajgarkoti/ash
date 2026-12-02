@@ -240,6 +240,79 @@ ash_transcript_cmd(const char *kind, const char *text, int have_exit,
     return 0;
 }
 
+/* Generous per-command output cap (8 KB).  Live/streaming commands are
+ * capped at 1 KB so their endless output cannot overflow the transcript. */
+#define ASH_SINK_OUTPUT_MAX 8192
+#define ASH_LIVE_OUTPUT_MAX 1024
+
+static int
+live_command(const char *cmd)
+{
+    static const char *pats[] = {
+	"tail -f", "tailf ", "watch ", "journalctl -f", "journalctl --follow",
+	"dmesg -w", "dmesg --follow", "top ", "htop", "less +F", "docker logs -f",
+	"kubectl logs -f", NULL
+    };
+    int i;
+    if (!cmd)
+	return 0;
+    for (i = 0; pats[i]; i++)
+	if (strstr(cmd, pats[i]))
+	    return 1;
+    return 0;
+}
+
+static char *
+bounded_output(const char *raw, const char *cmd)
+{
+    size_t cap = live_command(cmd) ? ASH_LIVE_OUTPUT_MAX : ASH_SINK_OUTPUT_MAX;
+    char *red = ash_clean_and_redact(raw ? raw : "");
+    char *out;
+    size_t n;
+    if (!red)
+	return ash_strdup("");
+    n = strlen(red);
+    if (n > cap) {
+	red[cap] = '\0';
+	out = (char *) malloc(strlen(red) + 80);
+	snprintf(out, strlen(red) + 80,
+		 "%s\n[ash: output capped at %zu bytes%s]", red, cap,
+		 live_command(cmd) ? ", live command" : "");
+	free(red);
+	return out;
+    }
+    return red;
+}
+
+int
+ash_transcript_cmd_output(const char *kind, const char *text, int have_exit,
+			  int exit_code, long long started_ms,
+			  const char *output)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    char *red = ash_clean_and_redact(text ? text : "");
+    char *esc = ash_json_escape(red ? red : "");
+    char *out = output ? bounded_output(output, text) : NULL;
+    char *outesc = out ? ash_json_escape(out) : NULL;
+    common_fields(&buf, &len, &cap, kind);
+    ash_buf_add(&buf, &len, &cap, ",\"text\":\"%s\"", esc);
+    if (have_exit) {
+	long long dur = ash_now_ms() - started_ms;
+	if (dur < 0)
+	    dur = 0;
+	ash_buf_add(&buf, &len, &cap,
+		    ",\"exit_code\":%d,\"duration_ms\":%lld",
+		    exit_code, dur);
+    }
+    if (outesc && *outesc)
+	ash_buf_add(&buf, &len, &cap, ",\"output\":\"%s\"", outesc);
+    ash_buf_add(&buf, &len, &cap, "}");
+    ash_transcript_write(buf, 1, 0);
+    free(red); free(esc); free(out); free(outesc); free(buf);
+    return 0;
+}
+
 int
 ash_transcript_router(const char *text, const char *decision_json)
 {

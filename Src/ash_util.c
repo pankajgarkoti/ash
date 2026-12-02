@@ -407,3 +407,364 @@ ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s)
 	rc = WEXITSTATUS(status);
     return rc;
 }
+
+/* ------------------------------------------------------------------ */
+/* Append-only provider transcript.                                      */
+/*                                                                      */
+/* Owner 2 Dec (turns fix): the flat, re-rendered user string broke      */
+/* provider input caching because its prefix changed on every turn. The   */
+/* history is now an ordered messages ARRAY. Earlier elements are stored  */
+/* once, verbatim, and never rewritten: the serialized bytes of the first */
+/* N elements are byte-identical on turn N+1, so the input cache hits.    */
+/* ------------------------------------------------------------------ */
+void
+ash_messages_init(ash_messages_t *m)
+{
+    if (!m)
+	return;
+    memset(m, 0, sizeof(*m));
+}
+
+int
+ash_messages_add(ash_messages_t *m, const char *role, const char *content)
+{
+    ash_message_t *it;
+    if (!m)
+	return -1;
+    if (m->n == m->cap) {
+	int ncap = m->cap ? m->cap * 2 : 16;
+	ash_message_t *ni = (ash_message_t *)
+	    realloc(m->items, (size_t) ncap * sizeof(*ni));
+	if (!ni)
+	    return -1;
+	m->items = ni;
+	m->cap = ncap;
+    }
+    it = &m->items[m->n];
+    snprintf(it->role, sizeof(it->role), "%s", role ? role : "user");
+    it->content = ash_strdup(content ? content : "");
+    if (!it->content)
+	return -1;
+    m->n++;
+    return 0;
+}
+
+void
+ash_messages_free(ash_messages_t *m)
+{
+    int i;
+    if (!m)
+	return;
+    for (i = 0; i < m->n; i++)
+	free(m->items[i].content);
+    free(m->items);
+    memset(m, 0, sizeof(*m));
+}
+
+/* ------------------------------------------------------------------ */
+/* Plain command output capture.                                        */
+/*                                                                      */
+/* Pure libc, no zsh headers: the same code compiles into Src/zsh and    */
+/* the standalone unit harness. A plain command's fd 1 and fd 2 are      */
+/* redirected to two bounded temp files for exactly one command, then    */
+/* restored and the RAW bytes replayed to the owner. Only the bounded,   */
+/* redacted text reaches the transcript and the provider array.          */
+/*                                                                      */
+/* Live/streaming and interactive/TUI programs are deliberately opaque:  */
+/* they are NEVER redirected, so they keep their own tty and no screen    */
+/* bytes or unbounded streams can reach a transcript. They contribute a   */
+/* short explicit marker instead.                                        */
+/* ------------------------------------------------------------------ */
+
+#define ASH_TRUNC_MARK "[ash: output truncated to 8192 chars]"
+#define ASH_LIVE_MARK "[ash: live/streaming command, output not captured]"
+#define ASH_INTERACTIVE_MARK "[ash: interactive program, screen bytes not captured]"
+
+static int   cap_mode = ASH_CAP_PLAIN;
+static int   cap_active = 0;
+static int   cap_saved_out = -1, cap_saved_err = -1;
+static int   cap_out_fd = -1, cap_err_fd = -1;
+static char  cap_out_path[256], cap_err_path[256];
+
+static int
+str_in(const char *s, const char *const *list)
+{
+    int i;
+    for (i = 0; list[i]; i++)
+	if (!strcmp(s, list[i]))
+	    return 1;
+    return 0;
+}
+
+/* First program token: lowercase it, skip env assignments and wrappers,
+ * strip any leading path, and stop at the first shell metacharacter. */
+static void
+first_program(const char *cmd, char *out, size_t cap)
+{
+    static const char *const wrappers[] = {
+	"sudo", "env", "command", "nohup", "nice", "time", NULL
+    };
+    char lower[ASH_MAX_TEXT + 1];
+    char *p, *q;
+    size_t n;
+
+    snprintf(lower, sizeof(lower), "%s", cmd ? cmd : "");
+    for (p = lower; *p; p++)
+	if (*p >= 'A' && *p <= 'Z')
+	    *p = (char) (*p - 'A' + 'a');
+    p = lower;
+    out[0] = '\0';
+    for (;;) {
+	while (*p == ' ' || *p == '\t')
+	    p++;
+	if (!*p || strchr("|&;<>()", *p))
+	    return;
+	q = p;
+	while (*q && *q != ' ' && *q != '\t' && !strchr("|&;<>()", *q))
+	    q++;
+	{
+	    char save = *q;
+	    char tok[256];
+	    char *slash;
+	    *q = '\0';
+	    snprintf(tok, sizeof(tok), "%s", p);
+	    *q = save;
+	    /* skip VAR=value assignments */
+	    if (strchr(tok, '=') && tok[0] != '-')
+		{ p = q; continue; }
+	    slash = strrchr(tok, '/');
+	    p = slash ? slash + 1 : tok;
+	    /* skip wrapper prefixes such as sudo/env/nohup */
+	    if (str_in(p, wrappers))
+		{ p = q; continue; }
+	    n = strlen(p);
+	    if (n >= cap)
+		n = cap - 1;
+	    memcpy(out, p, n);
+	    out[n] = '\0';
+	    return;
+	}
+    }
+}
+
+/* Token-based flag match, so `file` does not match `-f`. */
+static int
+has_flag(const char *cmd, const char *flag)
+{
+    char lower[ASH_MAX_TEXT + 1];
+    char *save = NULL, *tok;
+    size_t fl = strlen(flag);
+    snprintf(lower, sizeof(lower), "%s", cmd ? cmd : "");
+    for (tok = strtok_r(lower, " \t", &save); tok;
+	 tok = strtok_r(NULL, " \t", &save)) {
+	if (!strncmp(tok, flag, fl) &&
+	    (tok[fl] == '\0' || tok[fl] == '=' || flag[fl - 1] == '='))
+	    return 1;
+    }
+    return 0;
+}
+
+int
+ash_capture_classify(const char *cmd)
+{
+    static const char *const always_live[] = {
+	"watch", "top", "htop", "iotop", "atop", "glances", "iftop",
+	"nload", "multitail", "yes", "tcpdump", "vmstat", "iostat",
+	"sar", NULL
+    };
+    static const char *const interactive[] = {
+	"vim", "vi", "nvim", "nano", "emacs", "emacsclient", "man",
+	"more", "less", "ssh", "telnet", "tmux", "screen", "script",
+	"python", "python3", "node", "irb", "ruby", "php", "lua",
+	"sqlite3", "mysql", "psql", "ftp", "sftp", "gdb", "lldb",
+	"bc", NULL
+    };
+    static const char *const follow_progs[] = {
+	"tail", "journalctl", "dmesg", "less", "ping", "inotifywait", NULL
+    };
+    char prog[128];
+
+    first_program(cmd, prog, sizeof(prog));
+    if (!prog[0])
+	return ASH_CAP_PLAIN;
+    if (has_flag(cmd, "+f") && !strcmp(prog, "less"))
+	return ASH_CAP_LIVE;
+    if (str_in(prog, always_live))
+	return ASH_CAP_LIVE;
+    if (str_in(prog, interactive))
+	return ASH_CAP_INTERACTIVE;
+    if (str_in(prog, follow_progs)) {
+	if (!strcmp(prog, "ping")) {
+	    /* ping without a count runs forever: live. */
+	    if (!has_flag(cmd, "-c") && !has_flag(cmd, "--count"))
+		return ASH_CAP_LIVE;
+	    return ASH_CAP_PLAIN;
+	}
+	if (has_flag(cmd, "-f") || has_flag(cmd, "-F") ||
+	    has_flag(cmd, "--follow") || has_flag(cmd, "-w") ||
+	    has_flag(cmd, "-W") || has_flag(cmd, "+F") ||
+	    has_flag(cmd, "-m") || has_flag(cmd, "--follow="))
+	    return ASH_CAP_LIVE;
+    }
+    return ASH_CAP_PLAIN;
+}
+
+char *
+ash_capture_bound(const char *raw, int *truncated)
+{
+    static const char mark[] = "\n" ASH_TRUNC_MARK;
+    size_t n, keep;
+    char *out;
+
+    if (!raw)
+	raw = "";
+    if (truncated)
+	*truncated = 0;
+    n = strlen(raw);
+    if (n <= ASH_CMD_OUTPUT_CAP)
+	return ash_strdup(raw);
+    if (truncated)
+	*truncated = 1;
+    keep = ASH_CMD_OUTPUT_CAP > strlen(mark)
+	 ? ASH_CMD_OUTPUT_CAP - strlen(mark) : 0;
+    out = (char *) malloc(ASH_CMD_OUTPUT_CAP + 1);
+    if (!out)
+	return ash_strdup("");
+    memcpy(out, raw, keep);
+    memcpy(out + keep, mark, strlen(mark) + 1);
+    return out;
+}
+
+static void
+cap_close_fds(void)
+{
+    if (cap_out_fd >= 0) { close(cap_out_fd); cap_out_fd = -1; }
+    if (cap_err_fd >= 0) { close(cap_err_fd); cap_err_fd = -1; }
+    if (cap_saved_out >= 0) { close(cap_saved_out); cap_saved_out = -1; }
+    if (cap_saved_err >= 0) { close(cap_saved_err); cap_saved_err = -1; }
+}
+
+int
+ash_capture_begin(const char *cmd)
+{
+    long long stamp;
+    if (cap_active)                 /* nested hook: keep the outer capture */
+	return ASH_CAP_PLAIN;
+    cap_mode = ash_capture_classify(cmd);
+    if (cap_mode != ASH_CAP_PLAIN)
+	return cap_mode;              /* opaque: no redirection at all */
+
+    stamp = ash_now_ms();
+    snprintf(cap_out_path, sizeof(cap_out_path),
+	     "/tmp/ash-cap-%d-%lld.out", (int) getpid(), stamp);
+    snprintf(cap_err_path, sizeof(cap_err_path),
+	     "/tmp/ash-cap-%d-%lld.err", (int) getpid(), stamp);
+    cap_out_fd = open(cap_out_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    cap_err_fd = open(cap_err_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (cap_out_fd < 0 || cap_err_fd < 0) {
+	cap_close_fds();
+	unlink(cap_out_path); unlink(cap_err_path);
+	cap_mode = ASH_CAP_PLAIN;
+	return ASH_CAP_PLAIN;
+    }
+    cap_saved_out = dup(1);
+    cap_saved_err = dup(2);
+    if (cap_saved_out < 0 || cap_saved_err < 0 ||
+	dup2(cap_out_fd, 1) < 0 || dup2(cap_err_fd, 2) < 0) {
+	if (cap_saved_out >= 0) dup2(cap_saved_out, 1);
+	if (cap_saved_err >= 0) dup2(cap_saved_err, 2);
+	cap_close_fds();
+	unlink(cap_out_path); unlink(cap_err_path);
+	cap_mode = ASH_CAP_PLAIN;
+	return ASH_CAP_PLAIN;
+    }
+    cap_active = 1;
+    return ASH_CAP_PLAIN;
+}
+
+/* Read one temp file into a malloc'd, NUL-terminated buffer (raw bytes). */
+static char *
+cap_slurp(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    char *buf;
+    long n;
+    *len = 0;
+    if (!f)
+	return ash_strdup("");
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n < 0)
+	n = 0;
+    buf = (char *) malloc((size_t) n + 1);
+    if (!buf) { fclose(f); return ash_strdup(""); }
+    if (n > 0)
+	*len = fread(buf, 1, (size_t) n, f);
+    buf[*len] = '\0';
+    fclose(f);
+    return buf;
+}
+
+static void
+cap_replay(int fd, const char *data, size_t len)
+{
+    size_t off = 0;
+    while (off < len) {
+	ssize_t w = write(fd, data + off, len - off);
+	if (w <= 0)
+	    break;
+	off += (size_t) w;
+    }
+}
+
+int
+ash_capture_end(char *out, size_t cap)
+{
+    int mode = cap_mode;
+    char *stdout_raw, *stderr_raw, *combined, *bounded;
+    size_t nl = 0, el = 0;
+
+    if (out && cap)
+	out[0] = '\0';
+    if (!cap_active) {
+	if (mode == ASH_CAP_LIVE)
+	    snprintf(out ? out : (char[1]){0}, out ? cap : 1, "%s",
+		     ASH_LIVE_MARK);
+	else if (mode == ASH_CAP_INTERACTIVE)
+	    snprintf(out ? out : (char[1]){0}, out ? cap : 1, "%s",
+		     ASH_INTERACTIVE_MARK);
+	return mode;
+    }
+    cap_active = 0;
+    /* Flush stdio while fd 1/2 still point at the temp files, so buffered
+     * builtin output lands in them before we restore the owner's fds. */
+    fflush(NULL);
+    if (cap_saved_out >= 0)
+	dup2(cap_saved_out, 1);
+    if (cap_saved_err >= 0)
+	dup2(cap_saved_err, 2);
+    cap_close_fds();
+
+    stdout_raw = cap_slurp(cap_out_path, &nl);
+    stderr_raw = cap_slurp(cap_err_path, &el);
+    /* Replay the RAW bytes to the owner, verbatim, on the right fds. */
+    cap_replay(1, stdout_raw, nl);
+    cap_replay(2, stderr_raw, el);
+
+    combined = (char *) malloc(nl + el + 2);
+    if (combined) {
+	memcpy(combined, stdout_raw, nl);
+	memcpy(combined + nl, stderr_raw, el);
+	combined[nl + el] = '\0';
+	bounded = ash_capture_bound(combined, NULL);
+	if (bounded) {
+	    snprintf(out ? out : (char[1]){0}, out ? cap : 1, "%s", bounded);
+	    free(bounded);
+	}
+	free(combined);
+    }
+    free(stdout_raw); free(stderr_raw);
+    unlink(cap_out_path); unlink(cap_err_path);
+    return mode;
+}

@@ -308,14 +308,76 @@ provider_key(const ash_config_t *cfg, char *err, size_t errcap)
     return NULL; /* ollama and local endpoints need no key */
 }
 
+/* Build the ordered `messages` array from ash_msg_t elements.  For the
+ * Anthropic wire shape the system message is lifted into a top-level
+ * "system" field and omitted from the array; all other elements keep their
+ * role.  For OpenAI-compatible endpoints the system message is simply the
+ * first element.  The caller owns msgs; earlier elements are emitted
+ * verbatim every call, so the serialized prefix is byte-identical across
+ * turns and provider-side input caching can hit. */
+static char *
+build_messages_body(const ash_config_t *cfg, const ash_msg_t *msgs, int n,
+		    char **body, size_t *blen, size_t *bcap)
+{
+    int i;
+    if (cfg->wire == ASH_WIRE_ANTHROPIC) {
+	const char *sys = "";
+	for (i = 0; i < n; i++)
+	    if (!strcmp(msgs[i].role, "system"))
+		sys = msgs[i].content ? msgs[i].content : "";
+	{
+	    char *sys_esc = ash_json_escape(sys);
+	    ash_buf_add(body, blen, bcap,
+			"{\"model\":\"%s\",\"max_tokens\":1024,"
+			"\"system\":\"%s\",\"messages\":[",
+			cfg->model, sys_esc);
+	    free(sys_esc);
+	}
+	{
+	    int first = 1;
+	    for (i = 0; i < n; i++) {
+		const char *role = msgs[i].role;
+		char *esc;
+		if (!strcmp(role, "system"))
+		    continue;
+		if (!strcmp(role, "tool"))
+		    role = "user";
+		esc = ash_json_escape(msgs[i].content ? msgs[i].content : "");
+		ash_buf_add(body, blen, bcap,
+			    "%s{\"role\":\"%s\",\"content\":\"%s\"}",
+			    first ? "" : ",", role, esc);
+		free(esc);
+		first = 0;
+	    }
+	}
+	ash_buf_add(body, blen, bcap, "]}");
+	return *body;
+    }
+    ash_buf_add(body, blen, bcap,
+		"{\"model\":\"%s\",\"messages\":[", cfg->model);
+    for (i = 0; i < n; i++) {
+	const char *role = msgs[i].role;
+	char *esc = ash_json_escape(msgs[i].content ? msgs[i].content : "");
+	if (!strcmp(role, "tool"))
+	    role = "user";
+	ash_buf_add(body, blen, bcap,
+		    "%s{\"role\":\"%s\",\"content\":\"%s\"}",
+		    i ? "," : "", role, esc);
+	free(esc);
+    }
+    ash_buf_add(body, blen, bcap, "],\"reasoning_effort\":\"%s\"}",
+		cfg->effort);
+    return *body;
+}
+
 char *
-ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
-		  const char *user_text, char *err, size_t errcap)
+ash_provider_call_messages(const ash_config_t *cfg,
+			   const ash_msg_t *msgs, int n,
+			   char *err, size_t errcap)
 {
     char *fake;
     char *key;
-    char *sys_esc, *usr_esc;
-    char *body = NULL, *url = NULL, *resp = NULL, *text = NULL;
+    char *body = NULL, *resp = NULL, *text = NULL;
     size_t blen = 0, bcap = 0;
     char api_url[512];
     const char *headers[8];
@@ -332,16 +394,10 @@ ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
 	return NULL;
     }
     key = provider_key(cfg, err, errcap);
-    sys_esc = ash_json_escape(system_prompt ? system_prompt : "");
-    usr_esc = ash_json_escape(user_text ? user_text : "");
+    build_messages_body(cfg, msgs, n, &body, &blen, &bcap);
 
     if (cfg->wire == ASH_WIRE_ANTHROPIC) {
 	snprintf(api_url, sizeof(api_url), "%s/messages", cfg->base_url);
-	ash_buf_add(&body, &blen, &bcap,
-		    "{\"model\":\"%s\",\"max_tokens\":1024,"
-		    "\"system\":\"%s\",\"messages\":["
-		    "{\"role\":\"user\",\"content\":\"%s\"}]}",
-		    cfg->model, sys_esc, usr_esc);
 	headers[nh++] = "content-type: application/json";
 	headers[nh++] = "anthropic-version: 2023-06-01";
 	{
@@ -355,12 +411,6 @@ ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
 	headers[nh++] = "User-Agent: ash-direct/1.0";
     } else {
 	snprintf(api_url, sizeof(api_url), "%s/chat/completions", cfg->base_url);
-	ash_buf_add(&body, &blen, &bcap,
-		    "{\"model\":\"%s\",\"messages\":["
-		    "{\"role\":\"system\",\"content\":\"%s\"},"
-		    "{\"role\":\"user\",\"content\":\"%s\"}],"
-		    "\"reasoning_effort\":\"%s\"}",
-		    cfg->model, sys_esc, usr_esc, cfg->effort);
 	headers[nh++] = "Content-Type: application/json";
 	{
 	    static char az[700];
@@ -374,9 +424,8 @@ ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
 	headers[nh++] = "x-opencode-session: ash-c-port";
     }
     headers[nh] = NULL;
-    url = api_url;
-    r = ash_http(url, headers, body, cfg->timeout, &resp, err, errcap);
-    free(key); free(sys_esc); free(usr_esc); free(body);
+    r = ash_http(api_url, headers, body, cfg->timeout, &resp, err, errcap);
+    free(key); free(body);
     if (r != 0 || !resp)
 	return NULL;
 
@@ -400,4 +449,18 @@ ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
 	return NULL;
     }
     return text;
+}
+
+char *
+ash_provider_call(const ash_config_t *cfg, const char *system_prompt,
+		  const char *user_text, char *err, size_t errcap)
+{
+    ash_msg_t msgs[2];
+    char *out;
+    snprintf(msgs[0].role, sizeof(msgs[0].role), "system");
+    msgs[0].content = (char *) (system_prompt ? system_prompt : "");
+    snprintf(msgs[1].role, sizeof(msgs[1].role), "user");
+    msgs[1].content = (char *) (user_text ? user_text : "");
+    out = ash_provider_call_messages(cfg, msgs, 2, err, errcap);
+    return out;
 }

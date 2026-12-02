@@ -482,9 +482,19 @@ ash_messages_free(ash_messages_t *m)
 
 static int   cap_mode = ASH_CAP_PLAIN;
 static int   cap_active = 0;
+static int   cap_engaged = 0;   /* start hook entered, end hook still owed  */
 static int   cap_saved_out = -1, cap_saved_err = -1;
 static int   cap_out_fd = -1, cap_err_fd = -1;
 static char  cap_out_path[256], cap_err_path[256];
+
+/* True between ash_capture_begin() and ash_capture_end().  The exec.c
+ * command-string seam uses this to keep zsh from exec'ing the last
+ * external command, which would skip the end hook entirely. */
+int
+ash_capture_active(void)
+{
+    return cap_engaged;
+}
 
 static int
 str_in(const char *s, const char *const *list)
@@ -582,8 +592,21 @@ ash_capture_classify(const char *cmd)
     static const char *const follow_progs[] = {
 	"tail", "journalctl", "dmesg", "less", "ping", "inotifywait", NULL
     };
+    /* The same live substrings ash_transcript.c uses for its 1 KB cap, so
+     * a streaming command is never redirected into an unbounded temp file. */
+    static const char *const live_substrings[] = {
+	"tail -f", "tailf ", "journalctl -f", "journalctl --follow",
+	"dmesg -w", "dmesg --follow", "docker logs -f", "kubectl logs -f",
+	"less +F", NULL
+    };
     char prog[128];
+    int i;
 
+    if (cmd) {
+	for (i = 0; live_substrings[i]; i++)
+	    if (strstr(cmd, live_substrings[i]))
+		return ASH_CAP_LIVE;
+    }
     first_program(cmd, prog, sizeof(prog));
     if (!prog[0])
 	return ASH_CAP_PLAIN;
@@ -650,6 +673,7 @@ ash_capture_begin(const char *cmd)
     long long stamp;
     if (cap_active)                 /* nested hook: keep the outer capture */
 	return ASH_CAP_PLAIN;
+    cap_engaged = 1;               /* the end hook is now owed */
     cap_mode = ash_capture_classify(cmd);
     if (cap_mode != ASH_CAP_PLAIN)
 	return cap_mode;              /* opaque: no redirection at all */
@@ -727,6 +751,7 @@ ash_capture_end(char *out, size_t cap)
 
     if (out && cap)
 	out[0] = '\0';
+    cap_engaged = 0;               /* end hook has been honoured */
     if (!cap_active) {
 	if (mode == ASH_CAP_LIVE)
 	    snprintf(out ? out : (char[1]){0}, out ? cap : 1, "%s",

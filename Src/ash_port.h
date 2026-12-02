@@ -93,6 +93,8 @@ char *ash_capture_bound(const char *raw, int *truncated);
 /* the raw bytes at end(). Return the ASH_CAP_* class actually used.     */
 int   ash_capture_begin(const char *cmd);
 int   ash_capture_end(char *out, size_t cap);
+/* True while a capture start hook is engaged and its end hook is owed.  */
+int   ash_capture_active(void);
 
 /* ------------------------------------------------------------------ */
 /* ash_redact.c - port of src/redact.py (subset, conservative).        */

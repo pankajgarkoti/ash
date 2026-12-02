@@ -153,8 +153,8 @@ mv_free(msgvec *v)
     v->n = v->cap = 0;
 }
 
-/* Bounded, redacted command output text.  Live/streaming commands are capped
- * hard so their endless output cannot overflow the transcript. */
+/* Bounded command output text, real bytes.  Live/streaming commands are
+ * capped hard so their endless output cannot overflow the transcript. */
 #define ASH_SINK_OUTPUT_MAX 8192
 #define ASH_LIVE_OUTPUT_MAX 1024
 
@@ -179,45 +179,25 @@ static char *
 bounded_output(const char *raw, const char *cmd)
 {
     size_t cap = live_command(cmd) ? ASH_LIVE_OUTPUT_MAX : ASH_SINK_OUTPUT_MAX;
-    char *red = ash_clean_and_redact(raw ? raw : "");
+    char *txt = ash_strdup(raw ? raw : "");
     char *out;
     size_t n;
-    if (!red)
+    if (!txt)
 	return ash_strdup("");
-    n = strlen(red);
+    n = strlen(txt);
     if (n > cap) {
-	red[cap] = '\0';
+	txt[cap] = '\0';
 	out = NULL;
 	{
-	    size_t len = strlen(red) + 64;
+	    size_t len = strlen(txt) + 64;
 	    out = (char *) malloc(len);
-	    snprintf(out, len, "%s\n[ash: output capped at %zu bytes%s]", red, cap,
+	    snprintf(out, len, "%s\n[ash: output capped at %zu bytes%s]", txt, cap,
 		     live_command(cmd) ? ", live command" : "");
 	}
-	free(red);
+	free(txt);
 	return out;
     }
-    return red;
-}
-
-/* Same cap and marker as bounded_output for text ash generated itself. The
- * background notice is trusted: its output-file path must reach the model
- * unchanged, while its size is still bounded exactly like command output. */
-static char *
-bounded_text(const char *raw, const char *cmd)
-{
-    size_t cap = live_command(cmd) ? ASH_LIVE_OUTPUT_MAX : ASH_SINK_OUTPUT_MAX;
-    char *out;
-    size_t n = strlen(raw ? raw : "");
-    if (n <= cap)
-	return ash_strdup(raw ? raw : "");
-    out = (char *) malloc(cap + 80);
-    if (!out)
-	return ash_strdup("");
-    memcpy(out, raw, cap);
-    snprintf(out + cap, 80, "\n[ash: output capped at %zu bytes%s]", cap,
-	     live_command(cmd) ? ", live command" : "");
-    return out;
+    return txt;
 }
 
 static void
@@ -405,10 +385,9 @@ free_actions(action_t *a, int n)
 /* --------------------------- JSON field helpers ---------------------- */
 static void
 add_str(char **buf, size_t *len, size_t *cap, const char *key,
-	const char *val, int redact)
+	const char *val)
 {
-    char *v = redact ? ash_clean_and_redact(val ? val : "")
-		     : ash_strdup(val ? val : "");
+    char *v = ash_strdup(val ? val : "");
     char *e = ash_json_escape(v ? v : "");
     ash_buf_add(buf, len, cap, "\"%s\":\"%s\"", key, e);
     free(v); free(e);
@@ -806,17 +785,17 @@ bg_poll(msgvec *v, ash_disp_event_t *disp, int *n_disp)
 	out = bounded_output(raw, j->command);
 	msg = bg_complete_message(j, out);
 	free(out);
-	add_str(&fields, &fl, &fc, "shell_id", j->shell_id, 0);
+	add_str(&fields, &fl, &fc, "shell_id", j->shell_id);
 	ash_buf_add(&fields, &fl, &fc, ",");
 	add_int(&fields, &fl, &fc, "pid", (long long) j->pid);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "command", j->command, 1);
+	add_str(&fields, &fl, &fc, "command", j->command);
 	ash_buf_add(&fields, &fl, &fc, ",");
 	add_int(&fields, &fl, &fc, "exit_code", code);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "output", msg, 0);
+	add_str(&fields, &fl, &fc, "output", msg);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "output_file", j->output_file, 0);
+	add_str(&fields, &fl, &fc, "output_file", j->output_file);
 	ash_transcript_agent("background_complete", fields);
 	free(fields);
 	mv_add(v, "user", msg);
@@ -857,13 +836,13 @@ bg_emit_pending(ash_disp_event_t *disp, int *n_disp)
 	    continue;
 	j->pending_notified = 1;
 	msg = bg_pending_message(j);
-	add_str(&fields, &fl, &fc, "shell_id", j->shell_id, 0);
+	add_str(&fields, &fl, &fc, "shell_id", j->shell_id);
 	ash_buf_add(&fields, &fl, &fc, ",");
 	add_int(&fields, &fl, &fc, "pid", (long long) j->pid);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "command", j->command, 1);
+	add_str(&fields, &fl, &fc, "command", j->command);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "output_file", j->output_file, 0);
+	add_str(&fields, &fl, &fc, "output_file", j->output_file);
 	ash_transcript_agent("background_pending", fields);
 	free(fields);
 	bg_add_disp(disp, n_disp, "bg", msg);
@@ -908,8 +887,8 @@ read_sink_line(FILE *f)
     return buf;
 }
 
-/* One tool element: exact command text, exit code and bounded, redacted
- * output TEXT.  Same shape as the per-command element mv_add_turn appends. */
+/* One tool element: exact command text, exit code and bounded output TEXT
+ * with real bytes.  Same shape as the per-command element mv_add_turn appends. */
 static char *
 tool_element(const char *command, const char *exit_code, const char *output)
 {
@@ -1246,7 +1225,7 @@ system_with_instructions(void)
  * sink as REAL ordered messages elements in CHRONOLOGICAL (oldest first)
  * order: query inputs as user, query outputs (agent_reply) as assistant,
  * plain commands and agent_exec as tool elements carrying command text,
- * exit code and bounded redacted output.  The final element is the current
+ * exit code and bounded output with real bytes.  The final element is current
  * query input.  Everything is built once and never rewritten, so the
  * serialized prefix is byte-identical across turns and caching can hit. */
 static msgvec
@@ -1264,8 +1243,8 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 
     if (getcwd(cwd, sizeof(cwd)) == NULL)
 	snprintf(cwd, sizeof(cwd), ".");
-    cwdr = ash_clean_and_redact(cwd);
-    qr = ash_clean_and_redact(query ? query : "");
+    cwdr = ash_strdup(cwd);
+    qr = ash_strdup(query ? query : "");
 
     {
 	char *sys = system_with_instructions();
@@ -1393,7 +1372,7 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 
 /* Append one assistant turn exactly as emitted (tagged reply/propose/state/
  * done lines), then one tool element per NEW executed command carrying the
- * exact command text, exit code and bounded, redacted output TEXT.  Earlier
+ * exact command text, exit code and bounded output TEXT with real bytes. Earlier
  * elements are untouched, so the prefix stays byte-stable for caching. */
 static void
 mv_add_turn(msgvec *v, const char *raw, ash_disp_event_t *disp, int n_disp)
@@ -1409,8 +1388,7 @@ mv_add_turn(msgvec *v, const char *raw, ash_disp_event_t *disp, int n_disp)
 	ash_buf_add(&buf, &len, &cap,
 		    "command: %s\nexit_code: %d\noutput:\n%s",
 		    d->command, d->exit_code, d->output);
-	capped = d->pre_redacted ? bounded_text(buf, d->command)
-				 : bounded_output(buf, d->command);
+	capped = bounded_output(buf, d->command);
 	free(buf);
 	mv_add(v, "tool", capped);
 	added++;
@@ -1588,10 +1566,10 @@ ash_agent_turn(const char *query, const char *decision_json,
     {
 	char *fields = NULL;
 	size_t fl = 0, fc = 0;
-	add_str(&fields, &fl, &fc, "text", query, 1);
+	add_str(&fields, &fl, &fc, "text", query);
 	ash_buf_add(&fields, &fl, &fc, ",");
 	add_str(&fields, &fl, &fc, "trigger",
-		trigger == ASH_TRG_NL ? "nl" : "sigil", 0);
+		trigger == ASH_TRG_NL ? "nl" : "sigil");
 	ash_buf_add(&fields, &fl, &fc, ",");
 	add_int(&fields, &fl, &fc, "turns", cfg.turns);
 	ash_transcript_agent("agent_query", fields);
@@ -1648,7 +1626,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    size_t fl = 0, fc = 0;
 		    add_int(&fields, &fl, &fc, "attempt", attempt);
 		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "error", perr, 1);
+		    add_str(&fields, &fl, &fc, "error", perr);
 		    ash_transcript_agent("provider_recovery", fields);
 		    free(fields);
 		}
@@ -1696,8 +1674,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    int code = 0;
 
 	    if (!strcmp(act->kind, "reply")) {
-		char *clean = ash_clean_and_redact(act->text ? act->text : "");
-		char *plain = ash_plain_text(clean ? clean : "");
+		char *plain = ash_plain_text(act->text ? act->text : "");
 		char *key = ash_reply_key(plain ? plain : "");
 		if (key && sl_find(&seen_replies, key) < 0) {
 		    sl_add(&seen_replies, key);
@@ -1708,13 +1685,13 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    {
 			char *fields = NULL;
 			size_t fl = 0, fc = 0;
-			add_str(&fields, &fl, &fc, "text", plain, 1);
+			add_str(&fields, &fl, &fc, "text", plain);
 			ash_transcript_agent("agent_reply", fields);
 			free(fields);
 		    }
 		}
 		free(key);
-		free(clean); free(plain);
+		free(plain);
 		continue;
 	    }
 	    if (!strcmp(act->kind, "done")) {
@@ -1729,7 +1706,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	    if (!strcmp(act->kind, "state")) {
 		char *fields = NULL;
 		size_t fl = 0, fc = 0;
-		add_str(&fields, &fl, &fc, "text", act->text, 1);
+		add_str(&fields, &fl, &fc, "text", act->text);
 		ash_buf_add(&fields, &fl, &fc, ",");
 		add_bool(&fields, &fl, &fc, "acted", 0);
 		ash_transcript_agent("agent_action", fields);
@@ -1741,7 +1718,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 		 * issue a clean command. No shell, no policy, no classification. */
 		char *fields = NULL;
 		size_t fl = 0, fc = 0;
-		add_str(&fields, &fl, &fc, "action", "propose", 0);
+		add_str(&fields, &fl, &fc, "action", "propose");
 		ash_buf_add(&fields, &fl, &fc, ",");
 		add_bool(&fields, &fl, &fc, "acted", 0);
 		ash_buf_add(&fields, &fl, &fc, ",");
@@ -1769,7 +1746,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 		{
 		    char *fields = NULL;
 		    size_t fl = 0, fc = 0;
-		    add_str(&fields, &fl, &fc, "action", "propose", 0);
+		    add_str(&fields, &fl, &fc, "action", "propose");
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_bool(&fields, &fl, &fc, "duplicate", 1);
 		    ash_buf_add(&fields, &fl, &fc, ",");
@@ -1797,24 +1774,24 @@ ash_agent_turn(const char *query, const char *decision_json,
 		    /* A backgrounded command ends this turn unconditionally.
 		     * The model's later tags cannot keep the prompt blocked. */
 		    turn_backgrounded = 1;
-		    add_str(&fields, &fl, &fc, "command", act->text, 1);
+		    add_str(&fields, &fl, &fc, "command", act->text);
 		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "text", act->text, 1);
+		    add_str(&fields, &fl, &fc, "text", act->text);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_int(&fields, &fl, &fc, "exit_code", 0);
 		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "output", msg, 0);
+		    add_str(&fields, &fl, &fc, "output", msg);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_bool(&fields, &fl, &fc, "acted", 1);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_bool(&fields, &fl, &fc, "background", 1);
 		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "shell_id", bgj->shell_id, 0);
+		    add_str(&fields, &fl, &fc, "shell_id", bgj->shell_id);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_int(&fields, &fl, &fc, "pid", (long long) bgj->pid);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_str(&fields, &fl, &fc, "output_file",
-			    bgj->output_file, 0);
+			    bgj->output_file);
 		    ash_transcript_agent("agent_exec", fields);
 		    free(fields);
 		    if (n_disp < MAX_DISP) {
@@ -1826,7 +1803,6 @@ ash_agent_turn(const char *query, const char *decision_json,
 			snprintf(d->output, sizeof(d->output), "%s", msg);
 			d->exit_code = 0;
 			d->status_ok = 1;
-			d->pre_redacted = 1;
 		    }
 		    bg_add_disp(disp, &n_disp, "bg", msg);
 		    if (!have_exec) {
@@ -1842,27 +1818,25 @@ ash_agent_turn(const char *query, const char *decision_json,
 		}
 	    }
 		{
-		    char *red = ash_clean_and_redact(out);
 		    char *fields = NULL;
 		    size_t fl = 0, fc = 0;
-		    add_str(&fields, &fl, &fc, "command", act->text, 1);
+		    add_str(&fields, &fl, &fc, "command", act->text);
 		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "text", act->text, 1);
+		    add_str(&fields, &fl, &fc, "text", act->text);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_int(&fields, &fl, &fc, "exit_code", code);
 		    ash_buf_add(&fields, &fl, &fc, ",");
-		    add_str(&fields, &fl, &fc, "output", red ? red : "", 0);
+		    add_str(&fields, &fl, &fc, "output", out);
 		    ash_buf_add(&fields, &fl, &fc, ",");
 		    add_bool(&fields, &fl, &fc, "acted", 1);
 		    ash_transcript_agent("agent_exec", fields);
-		    free(fields); free(red);
+		    free(fields);
 		}
 		if (n_disp < MAX_DISP) {
 		    ash_disp_event_t *d = &disp[n_disp++];
 		    snprintf(d->kind, sizeof(d->kind), "exec");
 		    snprintf(d->command, sizeof(d->command), "%s", act->text);
-		    snprintf(d->output, sizeof(d->output), "%s",
-			     ash_clean_and_redact(out));
+		    snprintf(d->output, sizeof(d->output), "%s", out);
 		    d->exit_code = code;
 		    d->status_ok = (code == 0);
 		}
@@ -1960,12 +1934,12 @@ ash_agent_turn(const char *query, const char *decision_json,
 	size_t fl = 0, fc = 0;
 	add_int(&fields, &fl, &fc, "turns", completed);
 	ash_buf_add(&fields, &fl, &fc, ",");
-	add_str(&fields, &fl, &fc, "reason", reason, 0);
+	add_str(&fields, &fl, &fc, "reason", reason);
 	ash_buf_add(&fields, &fl, &fc, ",");
 	if (cfg.turns > 0)
 	    add_int(&fields, &fl, &fc, "max_turns", cfg.turns);
 	else
-	    add_str(&fields, &fl, &fc, "max_turns", "unlimited", 0);
+	    add_str(&fields, &fl, &fc, "max_turns", "unlimited");
 	ash_transcript_agent("agent_done", fields);
 	free(fields);
     }

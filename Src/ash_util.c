@@ -478,8 +478,8 @@ ash_messages_free(ash_messages_t *m)
 /* Pure libc, no zsh headers: the same code compiles into Src/zsh and    */
 /* the standalone unit harness. A plain command's fd 1 and fd 2 are      */
 /* redirected to two bounded temp files for exactly one command, then    */
-/* restored and the RAW bytes replayed to the owner. Only the bounded,   */
-/* redacted text reaches the transcript and the provider array.          */
+/* restored and the RAW bytes replayed to the owner. Only the bounded   */
+/* text reaches the transcript and the provider array, with real bytes.  */
 /*                                                                      */
 /* Live/streaming and interactive/TUI programs are deliberately opaque:  */
 /* they are NEVER redirected, so they keep their own tty and no screen    */

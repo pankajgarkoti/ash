@@ -4,13 +4,14 @@
  * stub HTTP transport. No network, no Python, no credentials on disk. Run:
  *   make ash-unit-test
  * or: gcc -I Src -o /tmp/opencode/ash_unit_test tools/ash_unit_test.c \
- *       Src/ash_util.c Src/ash_redact.c Src/ash_json.c Src/ash_config.c \
+ *       Src/ash_util.c Src/ash_json.c Src/ash_config.c \
  *       Src/ash_provider.c Src/ash_policy.c Src/ash_transcript.c \
  *       Src/ash_display.c Src/ash_router.c Src/ash_agent.c \
  *       -lcurl -lsqlite3 -lm && /tmp/opencode/ash_unit_test
  *
  * Src/ash_policy.c is still on the link line for build stability but the C
  * loop no longer calls it. There is no policy layer and no keyword policy.
+ * Src/ash_redact.c is no longer linked: agent text is carried verbatim.
  */
 #include "ash_port.h"
 
@@ -114,21 +115,43 @@ scripted_http(const char *url, const char *const *headers, const char *body,
 }
 
 /* ---- tests ---- */
+static void set_agent_stub_env(int turns);
+static void clear_agent_stub_env(void);
+
+/* The redactor is gone: a long slash/hyphen path reaches the transcript,
+ * the tool element in the provider messages array and the display verbatim. */
 static void
-test_redact(void)
+test_real_text_survives(void)
 {
-    char *r = ash_clean_and_redact("print smoke-ok password=swordfish");
-    CHECK(r && strstr(r, "password=[REDACTED]") && !strstr(r, "swordfish"),
-	  "redact: password=[REDACTED], secret gone");
-    free(r);
-    r = ash_clean_and_redact("Authorization: Bearer abcdefghijklmnop0123456789");
-    CHECK(r && strstr(r, "Bearer [REDACTED]") && !strstr(r, "abcdefghijkl"),
-	  "redact: bearer token gone");
-    free(r);
-    r = ash_clean_and_redact("key=AKIA1234567890ABCDEF xoxb-1234567890-abcdef");
-    CHECK(r && strstr(r, "[REDACTED_AWS_KEY]") &&
-	  strstr(r, "[REDACTED_SLACK_TOKEN]"), "redact: aws/slack tokens");
-    free(r);
+    static const char *path =
+	"/home/pankajgarkoti/Desktop/notes/orchestrator/briefs/"
+	"2026-12-03/ash-no-redactor.md";
+    static const char *out =
+	"cc: error in /usr/local/ash-wt/no-redactor-long-path/Src/ash_agent.c";
+    ash_turn_result_t r;
+    char *sink;
+
+    ash_transcript_cmd_output("command_end", path, 1, 0, 0, out);
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, path) && strstr(sink, out) &&
+	  !strstr(sink, "[REDACTED]"),
+	  "no-redactor: transcript keeps the long path and real output text");
+
+    set_agent_stub_env(1);
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"reply: read %s\\ndone\"}}]}",
+	     path);
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn(path, NULL, &r);
+    CHECK(strstr(stub_body, path) && !strstr(stub_body, "[REDACTED]"),
+	  "no-redactor: long path arrives intact in the messages array");
+    CHECK(strstr(stub_body, out) && !strstr(stub_body, "[REDACTED]"),
+	  "no-redactor: prior command output arrives intact in the tool element");
+    CHECK(strstr(r.reply, path) && !strstr(r.reply, "[REDACTED]"),
+	  "no-redactor: display reply carries the real path");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
 }
 
 static void
@@ -909,8 +932,8 @@ test_command_output_in_transcript(void)
     /* Streaming command output is capped with an explicit marker. */
     {
 	char big[12000];
-	/* Realistic compiler-error lines, not one 24+ token blob: the
-	 * conservative redactor would collapse a single long token run. */
+	/* Realistic compiler-error lines, with the streaming cap asserted
+	 * below; the text is stored verbatim. */
 	big[0] = '\0'; k = 0;
 	for (j = 0; j < 300 && k + 64 < sizeof(big); j++)
 	    k += (size_t) snprintf(big + k, sizeof(big) - k,
@@ -1209,12 +1232,12 @@ test_unlimited_turns_past_eight(void)
     clear_agent_stub_env();
 }
 
-/* Regression 4: live-command detection, hard cap and redaction. */
+/* Regression 4: live-command detection, hard cap and verbatim text. */
 static void
 test_capture_classify_and_bounds(void)
 {
     char big[12000];
-    char *b, *red;
+    char *b;
     int j, trunc = 0;
     size_t k;
 
@@ -1244,10 +1267,15 @@ test_capture_classify_and_bounds(void)
 	  "capture: truncation marker present");
     free(b);
 
-    red = ash_clean_and_redact("password=swordfish");
-    CHECK(red && !strstr(red, "swordfish") && strstr(red, "[REDACTED]"),
-	  "capture: secrets redacted before they reach a transcript");
-    free(red);
+    trunc = 0;
+    b = ash_capture_bound("password=swordfish in "
+			  "/tmp/opencode/ash-wt/no-redactor-long-path/note.md",
+			  &trunc);
+    CHECK(trunc == 0 && b && strstr(b, "password=swordfish") &&
+	  strstr(b, "/tmp/opencode/ash-wt/no-redactor-long-path/note.md") &&
+	  !strstr(b, "[REDACTED]"),
+	  "capture: real text and long path survive bounding");
+    free(b);
 }
 
 /* Regression 5: valid role sequences on BOTH wires, command output present. */
@@ -1860,7 +1888,7 @@ test_bg_threshold_and_notification(void)
     CHECK(file && capture_bodies[1] &&
 	  strstr(capture_bodies[1], "Output file: ") != NULL &&
 	  strstr(capture_bodies[1], "/tmp/") != NULL,
-	  "bg: output file path reaches the model with bounded redaction");
+	  "bg: output file path reaches the model verbatim");
     CHECK(capture_bodies[1] &&
 	  strstr(capture_bodies[1], "The background shell command has finished.") != NULL &&
 	  strstr(capture_bodies[1], "Exit code: 0") != NULL &&
@@ -2674,7 +2702,7 @@ main(int argc, char **argv)
     setenv("HOME", TMP, 1);
     ash_transcript_init();
 
-    test_redact();
+    test_real_text_survives();
     test_config();
     test_no_policy_and_no_keywords();
     test_provider_framing();

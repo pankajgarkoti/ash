@@ -472,6 +472,9 @@ export ASH_PROMPT_MAX_CHARS=12000
 # Agent loop: 1 turn by default, up to 8 (CLI --turns overrides, .ashrc next)
 export ASH_TURNS=1
 
+# Long commands: wait this many seconds, then move to a background job
+export ASH_BG_AFTER=5
+
 # Level label only; every level has full execution authority
 export ASH_LEVEL=L1           # L0..L3 all execute; defaults to L1 when unset
 
@@ -482,6 +485,13 @@ export ASH_DEBUG=0
 The direct provider reads the stored opencode credential at runtime with
 owner-only permission checks; it never prints, logs or stores a key. The CLI
 wrapper fallback inherits whatever auth the `opencode` CLI has configured.
+
+`ASH_BG_AFTER` is the foreground wait in seconds, default `5`, clamped to
+`120`. Set it to `0` to keep the old blocking behavior. A command still
+running after the wait is moved to a background job, never killed. It gets a
+shell id, a PID and a bounded output file under `ASH_SESSIONS_DIR`. The next
+turn carries a `background_complete` transcript event and a USER notification
+element with the exit code and bounded output. `done` waits for pending jobs.
 
 ## Verify
 

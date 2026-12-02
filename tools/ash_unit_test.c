@@ -14,10 +14,12 @@
  */
 #include "ash_port.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int checks = 0, failures = 0;
@@ -1728,6 +1730,272 @@ test_bounded_context_with_images(void)
     unsetenv("ASH_MODEL"); unsetenv("ASH_TURNS");
 }
 
+/* ---- managed background jobs ---- */
+static char *
+sink_line_with(const char *text, const char *needle)
+{
+    const char *p, *start, *end;
+    if (!text || !(p = strstr(text, needle)))
+	return NULL;
+    start = p;
+    while (start > text && start[-1] != '\n')
+	start--;
+    end = strchr(p, '\n');
+    if (!end)
+	end = p + strlen(p);
+    return ash_strndup(start, (size_t) (end - start));
+}
+
+static void
+set_bg_stub_env(const char *after, const char *session)
+{
+    set_agent_stub_env(3);
+    setenv("ASH_BG_AFTER", after, 1);
+    setenv("ASH_DEBUG", "1", 1);
+    unsetenv("ASH_ATTACH");
+    ash_transcript_set_session(session);
+}
+
+static void
+clear_bg_stub_env(void)
+{
+    unsetenv("ASH_BG_AFTER");
+    clear_agent_stub_env();
+    ash_transcript_set_session("ash-unit");
+}
+
+/* A slow command moves to the background with an id, pid and output file;
+ * the next provider call carries both the start message and the completion
+ * notification with exit code and bounded output. */
+static void
+test_bg_threshold_and_notification(void)
+{
+    ash_turn_result_t r;
+    char *sink, *line, *sid, *cmd, *out, *file, *pidstr;
+    struct stat st;
+    int st_status, pid;
+    long long fsize;
+
+    set_bg_stub_env("1", "ash-unit-bg1");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: starting\npropose: sleep 2; echo BG-DONE-MARK");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: the background job finished\ndone");
+    capture_reply_n = 2;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("run a long command", NULL, &r);
+
+    /* The job finishes after the next poll, so the deferred done gives the
+     * model one more turn. The completion is in the third request. */
+    CHECK(capture_n == 3,
+	  "bg: loop continued past the command into a completion turn");
+    CHECK(capture_bodies[0] &&
+	  strstr(capture_bodies[0], "Command moved to the background") == NULL,
+	  "bg: first request has no background notice yet");
+    CHECK(capture_bodies[1] &&
+	  strstr(capture_bodies[1], "Command moved to the background") != NULL &&
+	  strstr(capture_bodies[1], "shell ID: sh_") != NULL &&
+	  strstr(capture_bodies[1], "PID: ") != NULL &&
+	  strstr(capture_bodies[1], "Output file: ") != NULL &&
+	  strstr(capture_bodies[1],
+		 "You will be notified automatically when the command finishes") != NULL,
+	  "bg: start message carries id, pid, output file and notification promise");
+    CHECK(capture_bodies[2] &&
+	  strstr(capture_bodies[2], "The background shell command has finished.") != NULL &&
+	  strstr(capture_bodies[2], "Exit code: 0") != NULL &&
+	  strstr(capture_bodies[2], "BG-DONE-MARK") != NULL,
+	  "bg: completion element carries exit code and command output");
+    {
+	const char *a = strstr(capture_bodies[2], "Command moved to the background");
+	const char *b = strstr(capture_bodies[2],
+			       "The background shell command has finished.");
+	CHECK(a && b && a < b,
+	      "bg: start element precedes the completion element in order");
+    }
+
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"background\":true") != NULL &&
+	  strstr(sink, "\"shell_id\":\"sh_") != NULL &&
+	  strstr(sink, "\"pid\":") != NULL &&
+	  strstr(sink, "\"output_file\":\"") != NULL,
+	  "bg: agent_exec audit has background, shell_id, pid and output_file");
+    CHECK(sink && strstr(sink, "\"kind\":\"background_complete\"") != NULL,
+	  "bg: completion is its own transcript event");
+    line = sink_line_with(sink, "\"kind\":\"background_complete\"");
+    sid = line ? ash_json_get(line, "shell_id") : NULL;
+    cmd = line ? ash_json_get(line, "command") : NULL;
+    out = line ? ash_json_get(line, "output") : NULL;
+    file = line ? ash_json_get(line, "output_file") : NULL;
+    pidstr = line ? ash_json_get(line, "pid") : NULL;
+    CHECK(sid && cmd && out && file && pidstr,
+	  "bg: completion event exposes every field");
+    CHECK(sid && strncmp(sid, "sh_", 3) == 0 &&
+	  cmd && strstr(cmd, "BG-DONE-MARK") != NULL &&
+	  out && strstr(out, "BG-DONE-MARK") != NULL &&
+	  out && strstr(out, "Exit code: 0") != NULL,
+	  "bg: completion event carries the exact command, exit code and output");
+    CHECK(file && getenv("ASH_SESSIONS_DIR") &&
+	  strncmp(file, getenv("ASH_SESSIONS_DIR"),
+		  strlen(getenv("ASH_SESSIONS_DIR"))) == 0,
+	  "bg: output file lives under ASH_SESSIONS_DIR");
+    CHECK(file && capture_bodies[1] && strstr(capture_bodies[1], file) != NULL,
+	  "bg: exact output file path reaches the model unchanged");
+    if (file && stat(file, &st) == 0) {
+	fsize = (long long) st.st_size;
+	CHECK(fsize > 0 && fsize <= ASH_CMD_OUTPUT_CAP,
+	      "bg: output file exists and stays inside the command output cap");
+    } else {
+	CHECK(0, "bg: output file exists and stays inside the command output cap");
+    }
+    pid = pidstr ? atoi(pidstr) : -1;
+    if (pid > 0) {
+	pid_t w = waitpid((pid_t) pid, &st_status, WNOHANG);
+	CHECK(w == -1 && errno == ECHILD,
+	      "bg: completed child was reaped, no zombie left behind");
+    } else {
+	CHECK(0, "bg: completed child was reaped, no zombie left behind");
+    }
+    CHECK(strstr(r.reply, "reason=done") != NULL,
+	  "bg: turn still ends on the model's done after notification");
+
+    free(sid); free(cmd); free(out); free(file); free(pidstr); free(line);
+    ash_http = ash_http_libcurl;
+    clear_bg_stub_env();
+}
+
+/* A done emitted while a job is pending must not stop the loop. */
+static void
+test_bg_no_premature_done(void)
+{
+    ash_turn_result_t r;
+    char *sink, *a, *b;
+
+    set_bg_stub_env("1", "ash-unit-bg2");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: launching\n"
+	     "propose: sleep 2; echo DEFERRED-DONE-MARK\n"
+	     "done");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: waited for the job\ndone");
+    capture_reply_n = 2;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("launch and report", NULL, &r);
+
+    CHECK(capture_n == 2,
+	  "bg done: a done with a pending job did not stop the loop");
+    CHECK(capture_bodies[1] &&
+	  strstr(capture_bodies[1], "The background shell command has finished.") != NULL &&
+	  strstr(capture_bodies[1], "DEFERRED-DONE-MARK") != NULL,
+	  "bg done: next request sees the completion before answering");
+    sink = read_file(ash_transcript_sink_path());
+    a = sink ? strstr(sink, "\"kind\":\"background_complete\"") : NULL;
+    b = sink ? strstr(sink, "\"kind\":\"agent_done\"") : NULL;
+    CHECK(a && b && a < b,
+	  "bg done: completion is audited before agent_done, not after a premature stop");
+    CHECK(strstr(r.reply, "reason=done") != NULL,
+	  "bg done: final stop is still the genuine done");
+
+    ash_http = ash_http_libcurl;
+    clear_bg_stub_env();
+}
+
+/* A noisy long command is bounded both in the file and in the notification. */
+static void
+test_bg_output_bounded(void)
+{
+    ash_turn_result_t r;
+    char *sink, *line, *out;
+    struct stat st;
+    long long fsize;
+
+    set_bg_stub_env("1", "ash-unit-bg3");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: sleep 2; i=0; while [ $i -lt 600 ]; do echo \"line $i 1234567890abcdef\"; i=$((i+1)); done");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]), "done");
+    capture_reply_n = 2;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("run a noisy long command", NULL, &r);
+
+    sink = read_file(ash_transcript_sink_path());
+    line = sink_line_with(sink, "\"kind\":\"background_complete\"");
+    out = line ? ash_json_get(line, "output") : NULL;
+    CHECK(out && strstr(out, "[ash: output capped at 8192 bytes]") != NULL,
+	  "bg cap: completion notification marks bounded output");
+    if (line) {
+	char *file = ash_json_get(line, "output_file");
+	if (file && stat(file, &st) == 0) {
+	    fsize = (long long) st.st_size;
+	    CHECK(fsize <= ASH_CMD_OUTPUT_CAP,
+		  "bg cap: output file never exceeds ASH_CMD_OUTPUT_CAP");
+	} else {
+	    CHECK(0, "bg cap: output file never exceeds ASH_CMD_OUTPUT_CAP");
+	}
+	free(file);
+    } else {
+	CHECK(0, "bg cap: output file never exceeds ASH_CMD_OUTPUT_CAP");
+    }
+    free(out); free(line);
+    ash_http = ash_http_libcurl;
+    clear_bg_stub_env();
+}
+
+/* ASH_BG_AFTER=0 restores the old blocking path and byte-stable bodies. */
+static void
+test_bg_after_zero_blocking(void)
+{
+    ash_turn_result_t r;
+    const char *a, *b, *end;
+    size_t plen;
+
+    unsetenv("ASH_BG_AFTER");
+    CHECK(ash_bg_after() == ASH_BG_AFTER_DEFAULT,
+	  "bg config: absent ASH_BG_AFTER uses the default");
+    setenv("ASH_BG_AFTER", "0", 1);
+    CHECK(ash_bg_after() == 0,
+	  "bg config: ASH_BG_AFTER=0 disables backgrounding");
+    setenv("ASH_BG_AFTER", "9999", 1);
+    CHECK(ash_bg_after() == ASH_BG_AFTER_MAX,
+	  "bg config: oversized threshold is clamped");
+    setenv("ASH_BG_AFTER", "nonsense", 1);
+    CHECK(ash_bg_after() == ASH_BG_AFTER_DEFAULT,
+	  "bg config: malformed threshold falls back to the default");
+
+    set_bg_stub_env("0", "ash-unit-bg4");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: quick\npropose: echo BG-OFF-MARK");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: done\ndone");
+    capture_reply_n = 2;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("run a quick command", NULL, &r);
+
+    CHECK(capture_n == 2, "bg off: the quick command ran inline");
+    CHECK(capture_bodies[0] && capture_bodies[1] &&
+	  strstr(capture_bodies[0], "Command moved to the background") == NULL &&
+	  strstr(capture_bodies[1], "Command moved to the background") == NULL &&
+	  strstr(capture_bodies[1], "BG-OFF-MARK") != NULL,
+	  "bg off: no background message and the output is in the array");
+    a = strstr(capture_bodies[0], "\"messages\":[");
+    b = strstr(capture_bodies[1], "\"messages\":[");
+    end = a ? strstr(a, "],\"reasoning_effort\"") : NULL;
+    plen = (a && end) ? (size_t) (end - a) : 0;
+    CHECK(plen > 0 && b && !strncmp(a, b, plen) && b[plen] == ',',
+	  "bg off: text-only wire bodies keep the byte-stable prefix");
+    CHECK(strstr(r.reply, "reason=done") != NULL,
+	  "bg off: old blocking behavior still stops on done");
+
+    ash_http = ash_http_libcurl;
+    clear_bg_stub_env();
+}
+
 int
 main(int argc, char **argv)
 {
@@ -1768,6 +2036,10 @@ main(int argc, char **argv)
     test_multimodal_wire_shapes();
     test_provider_retry();
     test_bounded_context_with_images();
+    test_bg_threshold_and_notification();
+    test_bg_no_premature_done();
+    test_bg_output_bounded();
+    test_bg_after_zero_blocking();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

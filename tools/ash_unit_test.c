@@ -84,7 +84,7 @@ headers_have(const char *needle)
 }
 
 /* ---- scripted multi-turn stub (for the fix-and-rerun regression) ---- */
-static char scripted[8][8192];
+static char scripted[32][8192];
 static int  scripted_n = 0, scripted_i = 0;
 
 static int
@@ -166,11 +166,30 @@ test_config(void)
     unsetenv("ASH_TURNS"); unsetenv("ASH_LEVEL"); unsetenv("ASH_DEBUG");
     unsetenv("ASH_AGENT_MODEL");
 
-    /* bounded validation */
-    setenv("ASH_TURNS", "99", 1);
-    CHECK(ash_config_load(&c) == 0 && c.turns == ASH_MAX_TURNS,
-	  "config: turns clamped to 8");
+    /* turns: unlimited by default, optional explicit bound with a generous
+     * hard ceiling instead of the old 8. */
+    setenv("ASH_TURNS", "9999", 1);
+    CHECK(ash_config_load(&c) == 0 && c.turns == ASH_TURNS_HARD_CAP,
+	  "config: explicit bound clamped to the hard ceiling, not 8");
     unsetenv("ASH_TURNS");
+    {
+	const char *words[] = { "unlimited", "0", "inf", "INFINITE", NULL };
+	char norc[600];
+	int i;
+	for (i = 0; words[i]; i++) {
+	    setenv("ASH_TURNS", words[i], 1);
+	    CHECK(ash_config_load(&c) == 0 && c.turns == 0,
+		  "config: unlimited/0/inf means no numeric ceiling");
+	}
+	unsetenv("ASH_TURNS");
+	snprintf(norc, sizeof(norc), "%s/norc", TMP);
+	write_file(norc, "ash_provider \"openai\"\n"
+		   "ash_base_url \"https://example.com/v1\"\n");
+	setenv("ASH_RC", norc, 1);
+	CHECK(ash_config_load(&c) == 0 && c.turns == 0,
+	      "config: absent ash_turns defaults to unlimited");
+	setenv("ASH_RC", rcfile, 1);
+    }
     setenv("ASH_LEVEL", "L9", 1);
     CHECK(ash_config_load(&c) != 0, "config: invalid level rejected");
     unsetenv("ASH_LEVEL");
@@ -874,8 +893,8 @@ test_command_output_in_transcript(void)
 }
 
 /* ---- body-capturing multi-turn stub (byte-stable prefix regression) ---- */
-static char capture_bodies[4][65536];
-static char capture_replies[4][4096];
+static char capture_bodies[32][65536];
+static char capture_replies[32][4096];
 static int  capture_n = 0, capture_reply_n = 0;
 
 static int
@@ -887,7 +906,7 @@ capture_http(const char *url, const char *const *headers, const char *body,
     (void) url; (void) headers; (void) timeout_s;
     if (err && errcap)
 	err[0] = '\0';
-    if (capture_n < 4)
+    if (capture_n < 32)
 	snprintf(capture_bodies[capture_n], sizeof(capture_bodies[0]),
 		 "%s", body ? body : "");
     capture_n++;
@@ -1070,6 +1089,91 @@ test_agent_byte_stable_prefix(void)
     clear_agent_stub_env();
 }
 
+/* Regression: no numeric ceiling. Twelve distinct commands, then done. With
+ * the old ASH_MAX_TURNS=8 the loop would have stopped at turn 8 with a fake
+ * max-turns reason. Here ASH_TURNS is absent, so the default must keep the
+ * agent working until done. The ordered messages array must grow past turn 8
+ * while every earlier element stays byte-identical. */
+static void
+test_unlimited_turns_past_eight(void)
+{
+    ash_turn_result_t r;
+    char mark[64];
+    char *sink;
+    const char *a, *b, *end, *prev;
+    size_t plen;
+    long elements, n;
+    int i, ok = 1;
+
+    set_agent_stub_env(0);
+    unsetenv("ASH_TURNS");           /* absent means no numeric ceiling */
+    setenv("ASH_DEBUG", "1", 1);
+    for (i = 1; i <= 12; i++) {
+	snprintf(mark, sizeof(mark), "UNLIMITED-MARK-%02d", i);
+	snprintf(capture_replies[i - 1], sizeof(capture_replies[0]),
+		 "reply: step %02d recorded\npropose: echo %s", i, mark);
+    }
+    snprintf(capture_replies[12], sizeof(capture_replies[0]),
+	     "reply: all twelve steps recorded\ndone");
+    capture_reply_n = 13;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("add twelve markers and report when all are done", NULL, &r);
+
+    CHECK(capture_n == 13,
+	  "unlimited: loop ran 13 turns, well past the old 8-turn ceiling");
+    CHECK(strstr(r.reply, "[ash done] turns=13 reason=done") != NULL &&
+	  strstr(r.reply, "max_turns") == NULL,
+	  "unlimited: stop line carries no fake max_turns");
+
+    for (i = 0; i < capture_n - 1; i++) {
+	a = strstr(capture_bodies[i], "\"messages\":[");
+	b = strstr(capture_bodies[i + 1], "\"messages\":[");
+	end = a ? strstr(a, "],\"reasoning_effort\"") : NULL;
+	plen = (a && end) ? (size_t) (end - a) : 0;
+	if (!plen || !b || strncmp(a, b, plen) || b[plen] != ',')
+	    ok = 0;
+    }
+    CHECK(ok, "unlimited: byte-stable messages prefix across all 13 turns");
+
+    elements = 0;
+    for (i = 0; i < capture_n - 1; i++) {
+	prev = capture_bodies[i];
+	n = 0;
+	while ((prev = strstr(prev, "\"role\":")) != NULL) {
+	    n++;
+	    prev += 8;
+	}
+	if (n <= elements)
+	    ok = 0;
+	elements = n;
+    }
+    CHECK(ok && elements >= 10,
+	  "unlimited: ordered element array keeps growing after turn 8");
+
+    ok = 1;
+    prev = capture_bodies[12];
+    for (i = 1; i <= 12; i++) {
+	const char *p;
+	snprintf(mark, sizeof(mark), "UNLIMITED-MARK-%02d", i);
+	p = strstr(prev, mark);
+	if (!p) { ok = 0; break; }
+	prev = p;
+    }
+    CHECK(ok, "unlimited: all twelve earlier elements survive in order");
+
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"max_turns\":\"unlimited\"") != NULL,
+	  "unlimited: agent_done audit says unlimited, not a fake number");
+    CHECK(sink && strstr(sink, "\"reason\":\"done\"") != NULL,
+	  "unlimited: agent_done keeps the reason field");
+
+    ash_http = ash_http_libcurl;
+    unsetenv("ASH_DEBUG");
+    clear_agent_stub_env();
+}
+
 /* Regression 4: live-command detection, hard cap and redaction. */
 static void
 test_capture_classify_and_bounds(void)
@@ -1235,6 +1339,7 @@ main(int argc, char **argv)
     test_make_red_reaches_array();
     test_prior_history_chronological();
     test_agent_byte_stable_prefix();
+    test_unlimited_turns_past_eight();
     test_capture_classify_and_bounds();
     test_wire_role_sequences();
 

@@ -509,8 +509,8 @@ spec = importlib.util.spec_from_file_location("bridge", sys.argv[1])
 bridge = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bridge)
 done = bridge.done_from_agent_out(
-    "ash_done turns=3 max_turns=8 reason=done")
-assert done == ("3", "8", "done"), done
+    "ash_done turns=3 max_turns=unlimited reason=done")
+assert done == ("3", "unlimited", "done"), done
 assert bridge.done_from_agent_out("no done here") is None
 stripped = bridge.strip_done_lines("keep\n[ash done] turns=3 reason=done")
 assert stripped == "keep", stripped

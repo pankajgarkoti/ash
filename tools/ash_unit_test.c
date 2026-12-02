@@ -2397,6 +2397,266 @@ test_provider_recovery_exhausted(void)
     ash_transcript_set_session("ash-unit");
 }
 
+/* ---- standing instructions quoted into the system element ---- */
+static char *
+instr_system(void)
+{
+    return ash_json_get(stub_body, "messages[0].content");
+}
+
+static void
+instr_setup(const char *home, const char *dir)
+{
+    setenv("HOME", home, 1);
+    unsetenv("ASH_NO_INSTRUCTIONS");
+    set_agent_stub_env(1);
+    setenv("ASH_DEBUG", "1", 1);
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"done\"}}]}");
+    if (chdir(dir) != 0)
+	printf("instr_setup: could not enter %s\n", dir);
+}
+
+static char *
+instr_turn(const char *query, ash_turn_result_t *r)
+{
+    memset(r, 0, sizeof(*r));
+    ash_agent_turn(query, NULL, r);
+    return instr_system();
+}
+
+static void
+test_standing_instructions(void)
+{
+    ash_turn_result_t r;
+    char oldcwd[4096], p[1024], q[1024], z[1024], file[1100];
+    char body[40100], canon[4096], heading[1200], cur[1024], next[1024];
+    char *sys, *base, *opt;
+    const char *pa, *pb, *pc, *pd, *scan;
+    int i, nz;
+
+    if (!getcwd(oldcwd, sizeof(oldcwd)))
+	snprintf(oldcwd, sizeof(oldcwd), ".");
+
+    /* Clean baseline: no instruction files on HOME or on the cwd path. */
+    snprintf(p, sizeof(p), "%s/instr-clean-home", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/instr-clean", TMP);
+    mkdir(q, 0700);
+    instr_setup(p, q);
+    base = instr_turn("instructions baseline", &r);
+    CHECK(base && !strstr(base, "standing instructions:") &&
+	  !strstr(base, "Project instructions from") &&
+	  strstr(r.reply, "reason=done") != NULL,
+	  "instr: clean cwd keeps the original system element and finishes");
+
+    /* Global first, then project files from the root down to cwd. */
+    snprintf(p, sizeof(p), "%s/instr-home", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/.config", p);
+    mkdir(q, 0700);
+    snprintf(z, sizeof(z), "%s/opencode", q);
+    mkdir(z, 0700);
+    snprintf(p, sizeof(p), "%s/opencode/AGENTS.md", q);
+    write_file(p, "GLOBAL-MARK: owner rule one.\n");
+
+    snprintf(p, sizeof(p), "%s/instr-proj", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/AGENTS.md", p);
+    write_file(q, "ROOT-MARK: root rule.\n");
+    snprintf(q, sizeof(q), "%s/a", p);
+    mkdir(q, 0700);
+    snprintf(z, sizeof(z), "%s/AGENTS.md", q);
+    write_file(z, "MID-MARK: middle rule.\n");
+    snprintf(file, sizeof(file), "%s/b", q);
+    mkdir(file, 0700);
+    snprintf(q, sizeof(q), "%s/CLAUDE.md", file);
+    write_file(q, "LOCAL-MARK: local rule.\n");
+
+    snprintf(z, sizeof(z), "%s/instr-home", TMP);
+    instr_setup(z, file);
+    sys = instr_turn("instructions probe", &r);
+    pa = sys ? strstr(sys, "You are ash, the agent inside the owner's zsh.") : NULL;
+    pb = sys ? strstr(sys, "Global standing instructions:") : NULL;
+    pc = sys ? strstr(sys, "Project instructions from") : NULL;
+    CHECK(pa && pb && pc && pa < pb && pb < pc,
+	  "instr: SYSTEM_PROMPT stays the prefix, global heading comes first");
+    pa = sys ? strstr(sys, "GLOBAL-MARK") : NULL;
+    pb = sys ? strstr(sys, "ROOT-MARK") : NULL;
+    pc = sys ? strstr(sys, "MID-MARK") : NULL;
+    pd = sys ? strstr(sys, "LOCAL-MARK") : NULL;
+    CHECK(pa && pb && pc && pd && pa < pb && pb < pc && pc < pd,
+	  "instr: files load global first, then root first, nearest cwd last");
+    snprintf(p, sizeof(p), "%s/instr-proj", TMP);
+    if (!realpath(p, canon))
+	snprintf(canon, sizeof(canon), "%s", p);
+    snprintf(heading, sizeof(heading), "Project instructions from %s/AGENTS.md:",
+	     canon);
+    CHECK(sys && strstr(sys, heading),
+	  "instr: project heading names the canonical file path");
+    CHECK(count_str(stub_body, "LOCAL-MARK") == 1,
+	  "instr: loaded text appears only in the system element");
+    CHECK(strstr(r.reply, "reason=done") != NULL,
+	  "instr: a turn with instruction files still completes");
+
+    setenv("ASH_NO_INSTRUCTIONS", "1", 1);
+    opt = instr_turn("instructions opt out", &r);
+    CHECK(opt && base && !strcmp(opt, base),
+	  "instr: ASH_NO_INSTRUCTIONS=1 restores the exact old system element");
+    CHECK(count_str(stub_body, "standing instructions:") == 0 &&
+	  count_str(stub_body, "Project instructions from") == 0,
+	  "instr: opt-out wire body carries no instruction text");
+    free(sys); free(base); free(opt);
+    sys = base = opt = NULL;
+
+    /* Identical bytes and the same canonical path are loaded only once. */
+    snprintf(p, sizeof(p), "%s/instr-dupe", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/a", p);
+    mkdir(q, 0700);
+    snprintf(file, sizeof(file), "%s/AGENTS.md", p);
+    write_file(file, "DUPE-MARK: same bytes.\n");
+    snprintf(file, sizeof(file), "%s/AGENTS.md", q);
+    write_file(file, "DUPE-MARK: same bytes.\n");
+    snprintf(file, sizeof(file), "%s/CLAUDE.md", q);
+    write_file(file, "DUPE-OTHER-MARK: different.\n");
+    snprintf(z, sizeof(z), "%s/instr-clean-home", TMP);
+    instr_setup(z, q);
+    sys = instr_turn("instructions dedupe", &r);
+    CHECK(count_str(sys, "DUPE-MARK") == 1,
+	  "instr: identical file bytes are loaded once");
+    CHECK(sys && strstr(sys, "DUPE-OTHER-MARK"),
+	  "instr: distinct project content is still loaded");
+    CHECK(count_str(sys, "Project instructions from") == 2,
+	  "instr: only two distinct project files survive dedupe");
+
+    snprintf(p, sizeof(p), "%s/instr-dupe-home", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/.config", p);
+    mkdir(q, 0700);
+    snprintf(z, sizeof(z), "%s/opencode", q);
+    mkdir(z, 0700);
+    snprintf(file, sizeof(file), "%s/AGENTS.md", z);
+    unlink(file);
+    snprintf(q, sizeof(q), "%s/instr-dupe/AGENTS.md", TMP);
+    write_file(q, "CANON-MARK: canonical file.\n");
+    symlink(q, file);
+    snprintf(z, sizeof(z), "%s/instr-dupe-home", TMP);
+    instr_setup(z, p);
+    sys = instr_turn("instructions canonical", &r);
+    CHECK(count_str(sys, "CANON-MARK") == 1,
+	  "instr: global symlink and project file share one canonical path");
+    CHECK(count_str(sys, "Project instructions from") == 0,
+	  "instr: the canonical duplicate is not loaded a second time");
+    free(sys); sys = NULL;
+
+    /* File count bound, root first. */
+    snprintf(cur, sizeof(cur), "%s/instr-depth", TMP);
+    mkdir(cur, 0700);
+    for (i = 1; i <= 10; i++) {
+	snprintf(next, sizeof(next), "%s/d%d", cur, i);
+	mkdir(next, 0700);
+	snprintf(file, sizeof(file), "%s/AGENTS.md", next);
+	snprintf(body, sizeof(body), "DEPTH-%d-MARK\n", i);
+	write_file(file, body);
+	snprintf(cur, sizeof(cur), "%s", next);
+    }
+    snprintf(z, sizeof(z), "%s/instr-clean-home", TMP);
+    instr_setup(z, cur);
+    sys = instr_turn("instructions count cap", &r);
+    CHECK(count_str(sys, "Project instructions from") == 8,
+	  "instr: at most eight instruction files load");
+    CHECK(sys && strstr(sys, "DEPTH-1-MARK") && strstr(sys, "DEPTH-8-MARK"),
+	  "instr: the eight root most files load in order");
+    CHECK(!strstr(sys, "DEPTH-9-MARK") && !strstr(sys, "DEPTH-10-MARK"),
+	  "instr: files past the count cap are skipped");
+    free(sys); sys = NULL;
+
+    /* Synthetic dependency and VCS trees are never searched. */
+    snprintf(p, sizeof(p), "%s/instr-skip", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/node_modules", p);
+    mkdir(q, 0700);
+    snprintf(next, sizeof(next), "%s/inner", q);
+    mkdir(next, 0700);
+    snprintf(file, sizeof(file), "%s/AGENTS.md", q);
+    write_file(file, "SKIP-NODE-MARK\n");
+    snprintf(file, sizeof(file), "%s/CLAUDE.md", next);
+    write_file(file, "SKIP-INNER-MARK\n");
+    snprintf(z, sizeof(z), "%s/instr-clean-home", TMP);
+    instr_setup(z, next);
+    sys = instr_turn("instructions node_modules", &r);
+    CHECK(sys && !strstr(sys, "SKIP-NODE-MARK") &&
+	  !strstr(sys, "SKIP-INNER-MARK") &&
+	  !strstr(sys, "Project instructions from") &&
+	  strstr(r.reply, "reason=done") != NULL,
+	  "instr: node_modules paths and their children are skipped");
+    free(sys); sys = NULL;
+
+    snprintf(p, sizeof(p), "%s/instr-skip/.git", TMP);
+    mkdir(p, 0700);
+    snprintf(q, sizeof(q), "%s/inner", p);
+    mkdir(q, 0700);
+    snprintf(file, sizeof(file), "%s/AGENTS.md", p);
+    write_file(file, "SKIP-GIT-MARK\n");
+    instr_setup(z, q);
+    sys = instr_turn("instructions git tree", &r);
+    CHECK(sys && !strstr(sys, "SKIP-GIT-MARK") &&
+	  !strstr(sys, "Project instructions from"),
+	  "instr: .git paths and their children are skipped");
+    free(sys); sys = NULL;
+
+    /* Total byte cap truncates the last file with a visible marker. */
+    snprintf(p, sizeof(p), "%s/instr-cap", TMP);
+    mkdir(p, 0700);
+    memset(body, 'C', 40000);
+    memcpy(body + 40000, "CAP-TAIL-MARK\n", 14);
+    body[40014] = '\0';
+    snprintf(file, sizeof(file), "%s/AGENTS.md", p);
+    write_file(file, body);
+    instr_setup(z, p);
+    sys = instr_turn("instructions byte cap", &r);
+    CHECK(sys && strstr(sys, "[ash: instruction text truncated]") != NULL,
+	  "instr: total byte cap adds a clear truncation marker");
+    CHECK(!strstr(stub_body, "CAP-TAIL-MARK"),
+	  "instr: bytes past the cap never reach the provider");
+    scan = sys ? strstr(sys, "Project instructions from") : NULL;
+    if (scan) {
+	scan = strchr(scan, '\n');
+	if (scan)
+	    scan++;
+    }
+    nz = 0;
+    for (; scan && *scan; scan++)
+	if (*scan == 'C')
+	    nz++;
+    CHECK(nz == 32768, "instr: instruction text is capped at 32768 bytes");
+    free(sys); sys = NULL;
+
+    /* Missing, dangling and non regular files are skipped without a fail. */
+    snprintf(p, sizeof(p), "%s/instr-miss", TMP);
+    mkdir(p, 0700);
+    snprintf(file, sizeof(file), "%s/AGENTS.md", p);
+    mkdir(file, 0700);
+    snprintf(file, sizeof(file), "%s/CLAUDE.md", p);
+    unlink(file);
+    symlink("nowhere-target", file);
+    instr_setup(z, p);
+    sys = instr_turn("instructions missing files", &r);
+    CHECK(sys && !strstr(sys, "Project instructions from") &&
+	  strstr(r.reply, "reason=done") != NULL,
+	  "instr: broken and non regular instruction files never break a turn");
+    free(sys);
+
+    if (chdir(oldcwd) != 0) { }
+    setenv("HOME", TMP, 1);
+    unsetenv("ASH_NO_INSTRUCTIONS");
+    unsetenv("ASH_DEBUG");
+    clear_agent_stub_env();
+    ash_http = ash_http_libcurl;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -2445,6 +2705,7 @@ main(int argc, char **argv)
     test_bg_no_premature_done();
     test_bg_output_bounded();
     test_bg_after_zero_blocking();
+    test_standing_instructions();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

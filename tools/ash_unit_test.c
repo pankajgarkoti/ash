@@ -2209,6 +2209,26 @@ test_protocol_hardening(void)
     CHECK(file && !strcmp(file, "  alpha\n\tbeta\n"),
 	  "protocol: genuine heredoc stays byte exact, indentation included");
 
+    /* Closing tags with harness ids and suffixes also close the action. */
+    capture_n = 0;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: echo ID-CLEAN-MARK\n"
+	     "</" "think:6124c78e" ">\n"
+	     "We should stop here and think about the plan.\n"
+	     "We: command not found\n"
+	     "propose: echo ID-AFTER-MARK\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol tagged leak", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "We should stop here") == NULL &&
+	  strstr(sink, "We: command not found") == NULL,
+	  "protocol: closing tag with an id truncates leaked reasoning");
+    cmd = exec_command_field(sink, "ID-AFTER-MARK");
+    CHECK(cmd && !strcmp(cmd, "echo ID-AFTER-MARK"),
+	  "protocol: a clean propose after an id tag still runs");
+    free(cmd);
+
     /* A markdown fence and a harness token notice also close the action. */
     capture_n = 0;
     snprintf(capture_replies[0], sizeof(capture_replies[0]),

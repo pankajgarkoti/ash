@@ -255,7 +255,7 @@ read_key_file(const char *raw, char *out, size_t cap, char *err, size_t errcap)
 	snprintf(err, errcap, "ash key file is empty");
 	return -1;
     }
-    snprintf(out, cap, "%s", line);
+    snprintf(out, cap, "%.*s", (int) (cap - 1), line);
     return 0;
 }
 

@@ -3,10 +3,16 @@
  * Two stores, matching the Python source of truth:
  *   sink:    ASH_TRANSCRIPT_DIR/<session>.jsonl   (command_* + router_decision)
  *   agent:   ASH_SESSIONS_DIR/<session>/transcript.jsonl (agent_* events)
- * agent_query/agent_done are written to both (append_audit); replies and
- * exec events are written to the agent store and, for the sink's benefit,
- * also mirrored there. Everything is redacted by the caller before it is
- * passed here. Sessions are per-pid unless ASH_SESSION_SHARED opts in.
+ * agent_query/agent_done are written to both (append_audit). Everything is
+ * redacted by the caller before it is passed here. Sessions are per-pid
+ * unless ASH_SESSION_SHARED opts in.
+ *
+ * Third-parity fix (owner 2 Dec): the DIRECTORIES are resolved lazily, at
+ * call time, not snapshotted at ash_native_init(). The Python bridge read
+ * ASH_TRANSCRIPT_DIR / ASH_SESSIONS_DIR from the environment at call time, so
+ * exports from ~/.zshrc (sourced AFTER init) took effect. Resolving on each
+ * write/path lookup restores that. The per-pid SESSION id stays fixed at
+ * init, as required, and ash_transcript_set_session() still pins it.
  */
 #include "ash_port.h"
 
@@ -21,8 +27,6 @@
 #include <time.h>
 #include <unistd.h>
 
-static char  ash_sink_dir[512];
-static char  ash_agent_dir[512];
 static char  ash_session[256];
 static int   ash_ready = 0;
 
@@ -34,46 +38,48 @@ ash_transcript_session(void)
     return ash_session;
 }
 
-void
-ash_transcript_init(void)
+/* Resolve the sink/agent directories from the CURRENT environment. Called on
+ * every write and path lookup, so .zshrc exports are honoured. */
+static void
+resolve_dirs(char *sink, size_t scap, char *agent, size_t acap)
 {
-    char *v;
-    char *home;
-    char *sess;
-    char *shared;
-    char buf[256];
-    time_t now;
-    struct tm *tm;
-
-    /* Idempotent: ash_native_init() sets the exact per-pid session once;
-     * ash_agent_turn() may call again but must not re-namespace it. */
-    if (ash_ready)
-	return;
-    memset(ash_sink_dir, 0, sizeof(ash_sink_dir));
-    memset(ash_agent_dir, 0, sizeof(ash_agent_dir));
-    memset(ash_session, 0, sizeof(ash_session));
-
+    char *v, *home;
     v = ash_env("ASH_TRANSCRIPT_DIR");
-    if (v && *v)
-	snprintf(ash_sink_dir, sizeof(ash_sink_dir), "%s", v);
-    else {
+    if (v && *v) {
+	snprintf(sink, scap, "%s", v);
+    } else {
 	home = ash_env("HOME");
-	snprintf(ash_sink_dir, sizeof(ash_sink_dir), "%s/.local/state/ash/sessions",
+	snprintf(sink, scap, "%s/.local/state/ash/sessions",
 		 home ? home : "/root");
 	free(home);
     }
     free(v);
     v = ash_env("ASH_SESSIONS_DIR");
     if (v && *v)
-	snprintf(ash_agent_dir, sizeof(ash_agent_dir), "%s", v);
+	snprintf(agent, acap, "%s", v);
     else
-	snprintf(ash_agent_dir, sizeof(ash_agent_dir), "%s", ash_sink_dir);
+	snprintf(agent, acap, "%s", sink);
     free(v);
+}
 
+void
+ash_transcript_init(void)
+{
+    char *sess, *shared;
+    char buf[256];
+    time_t now;
+    struct tm *tm;
+
+    /* Idempotent: only the SESSION id is fixed here, once. Directories are
+     * deliberately NOT captured (see resolve_dirs above). */
+    if (ash_ready)
+	return;
+    memset(ash_session, 0, sizeof(ash_session));
     sess = ash_env("ASH_SESSION");
     shared = ash_env("ASH_SESSION_SHARED");
     if (sess && *sess) {
-	if (shared && (!strcmp(shared, "1") || !strcasecmp(shared, "true") ||
+	if (shared && (!strcmp(shared, "1") ||
+		       !strcasecmp(shared, "true") ||
 		       !strcasecmp(shared, "yes"))) {
 	    snprintf(ash_session, sizeof(ash_session), "%s", sess);
 	} else {
@@ -145,46 +151,47 @@ append_line(const char *path, const char *line)
 }
 
 static void
-sink_path(char *out, size_t cap)
+sink_path(char *out, size_t cap, const char *sink)
 {
-    snprintf(out, cap, "%s/%s.jsonl", ash_sink_dir, ash_session);
+    snprintf(out, cap, "%s/%s.jsonl", sink, ash_session);
 }
 
 static void
-agent_path(char *out, size_t cap)
+agent_path(char *out, size_t cap, const char *agent)
 {
-    snprintf(out, cap, "%s/%s/transcript.jsonl",
-	     ash_agent_dir, ash_session);
+    snprintf(out, cap, "%s/%s/transcript.jsonl", agent, ash_session);
 }
 
 const char *
 ash_transcript_sink_path(void)
 {
     static char path[1024];
+    char sink[512], agent[512];
     if (!ash_ready)
 	ash_transcript_init();
-    sink_path(path, sizeof(path));
+    resolve_dirs(sink, sizeof(sink), agent, sizeof(agent));
+    sink_path(path, sizeof(path), sink);
     return path;
 }
 
 int
 ash_transcript_write(const char *object_json, int to_sink, int to_agent)
 {
-    char path[1024];
+    char sink[512], agent[512], dir[1024], path[1024];
     if (!ash_ready)
 	ash_transcript_init();
     if (!object_json || !*object_json)
 	return -1;
+    resolve_dirs(sink, sizeof(sink), agent, sizeof(agent));
     if (to_sink) {
-	sink_path(path, sizeof(path));
-	ensure_dir(ash_sink_dir);
+	sink_path(path, sizeof(path), sink);
+	ensure_dir(sink);
 	append_line(path, object_json);
     }
     if (to_agent) {
-	char dir[1024];
-	snprintf(dir, sizeof(dir), "%s/%s", ash_agent_dir, ash_session);
+	snprintf(dir, sizeof(dir), "%s/%s", agent, ash_session);
 	ensure_dir(dir);
-	agent_path(path, sizeof(path));
+	agent_path(path, sizeof(path), agent);
 	append_line(path, object_json);
     }
     return 0;

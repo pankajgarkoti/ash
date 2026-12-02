@@ -82,9 +82,13 @@ behaviour is displayed. Turns are bounded (`ASH_TURNS`, max 8), one provider
 call per turn, self-stop on `done` or the bound. A policy gate runs on every
 turn: L0 denies all, L1..L3 immediately execute admitted proposals, with a
 per-proposal attempt cap, no duplicate execution and no hidden retries.
-`state:` never mutates state. Final replies are grounded in fresh command
-output; unresolved referents are asked about, never invented. Transcripts are
-redacted, sessions are per-pid (`ASH_SESSION_SHARED=1` opts in to sharing).
+A repeated command is suppressed, not treated as completion; a grounded stop
+fires only for a read-only query already answered by fresh output, while a
+state-changing task is driven to its writes. `state:` never mutates state.
+Final replies are short, grounded in fresh command output, and interim
+"I will ..." narration is discarded; unresolved referents are asked about,
+never invented. Transcripts are redacted, sessions are per-pid
+(`ASH_SESSION_SHARED=1` opts in to sharing).
 
 ## Router in the binary
 

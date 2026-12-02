@@ -507,8 +507,11 @@ cnn_is_query(const char *text)
     double maxact[ASH_CNN_C1];
     double logit[ASH_CNN_FC], m, e0, e1;
     int t, o, i, k, c, j;
+    size_t n;
     char *lower = lower_dup(text ? text : "");
 
+    if (!lower)
+	return 0;                 /* out of memory: fall back to command */
     if (!built) {
 	for (i = 0; i < 256; i++)
 	    ci[i] = 0;
@@ -516,9 +519,22 @@ cnn_is_query(const char *text)
 	    ci[(unsigned char) ash_cnn_alphabet[i]] = i + 1;
 	built = 1;
     }
+    /* lower holds only strlen(text)+1 bytes, but the CNN input is a fixed
+     * width of ASH_CNN_L padded with zeros.  Reading lower[t] for t >= n
+     * used uninitialized heap bytes as character indices, which made the
+     * label process-dependent (git status sometimes routed to the agent).
+     * Bound the read and zero-pad the rest. */
+    n = strlen(lower);
+    if (n > ASH_CNN_L)
+	n = ASH_CNN_L;
     for (t = 0; t < ASH_CNN_L; t++) {
-	unsigned char ch = (unsigned char) lower[t];
-	enc[t] = lower[t] ? ci[ch] : 0;
+	unsigned char ch;
+	if ((size_t) t >= n) {
+	    enc[t] = 0;
+	    continue;
+	}
+	ch = (unsigned char) lower[t];
+	enc[t] = ch ? ci[ch] : 0;
     }
     for (o = 0; o < ASH_CNN_C1; o++) {
 	double best = -1e30;

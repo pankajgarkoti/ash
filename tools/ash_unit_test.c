@@ -335,6 +335,33 @@ test_router(void)
 	      "router: decision JSON has label/confidence/via");
 	free(d);
     }
+    /* Regression: cnn_is_query() used to read lower[t] for the full
+     * ASH_CNN_L width while lower held only strlen+1 bytes, so the label
+     * depended on uninitialized heap bytes and "git status" flipped between
+     * command and query across processes.  Churn the heap between calls and
+     * require the same label every time. */
+    {
+	int k, stable = 1;
+	char label[32], via[64], first[32];
+	double conf;
+	for (k = 0; k < 128; k++) {
+	    size_t sz = (size_t) (32 + (k * 37) % 4096);
+	    unsigned char *junk = (unsigned char *) malloc(sz);
+	    if (junk) {
+		memset(junk, (unsigned char) (k * 31 + 7), sz);
+		free(junk);
+	    }
+	    ash_router_parts("git status", label, sizeof(label), &conf, via,
+			     sizeof(via));
+	    if (k == 0)
+		snprintf(first, sizeof(first), "%s", label);
+	    else if (strcmp(label, first) != 0)
+		stable = 0;
+	}
+	CHECK(stable, "router: git status deterministic across 128 heap states");
+	CHECK(!strcmp(first, "command"),
+	      "router: git status is a command, not a query");
+    }
 }
 
 static void

@@ -57,6 +57,13 @@
 #define ASH_INSTRUCTION_NAME_MAX  256
 #define ASH_INSTRUCTION_TRUNC_MARK "\n[ash: instruction text truncated]"
 
+/* Bounds for nested instructions found while a turn runs. Static discovery
+ * starts at cwd and walks outward; these files sit between cwd and a nested
+ * target that a command actually touched. */
+#define ASH_DYNAMIC_FILES_MAX     8
+#define ASH_DYNAMIC_BYTES_MAX     16384
+#define ASH_DYNAMIC_REGISTRY_MAX  64
+
 /* The system message: ash's identity, protocol and grounding rules. */
 static const char *SYSTEM_PROMPT =
     "You are ash, the agent inside the owner's zsh. Answer as ash. You are "
@@ -989,6 +996,22 @@ typedef struct {
     size_t len;
 } instr_file_t;
 
+/* Per-process set of dynamic instruction files already injected into a
+ * messages array. Paths are canonical, owned here, and bounded in count so a
+ * long-lived prompt cannot grow the registry without limit. */
+static char *dyn_injected[ASH_DYNAMIC_REGISTRY_MAX];
+static int dyn_injected_n = 0;
+
+static int
+dyn_already(const char *canon)
+{
+    int i;
+    for (i = 0; i < dyn_injected_n; i++)
+	if (!strcmp(dyn_injected[i], canon))
+	    return 1;
+    return 0;
+}
+
 /* Skip synthetic dependency and VCS trees. Every path component is checked,
  * including the current directory, so a cwd inside node_modules finds none. */
 static int
@@ -1277,6 +1300,172 @@ instr_collect_dirs(char dirs[][4096], int cap)
     return nd;
 }
 
+/* Add one newly discovered file to the dynamic batch. Dedupe against the
+ * per-process registry and against the current batch by canonical path and by
+ * exact bytes. The file that crosses the byte budget is cut and marked, then
+ * discovery stops. */
+static int
+dyn_add(instr_file_t *list, int *n, const char *path, char *text, size_t len,
+	size_t *budget, int *truncated, int *stop)
+{
+    char *canon = realpath(path, NULL);
+    size_t keep = len, marklen = 0;
+    int i;
+
+    if (!canon)
+	canon = ash_strdup(path);
+    if (!canon) {
+	free(text);
+	return 0;
+    }
+    if (dyn_already(canon)) {
+	free(canon);
+	free(text);
+	return 0;
+    }
+    for (i = 0; i < *n; i++) {
+	if (!strcmp(list[i].path, canon) ||
+	    (list[i].len == len && !memcmp(list[i].text, text, len))) {
+	    free(canon);
+	    free(text);
+	    return 0;
+	}
+    }
+    if (*n >= ASH_DYNAMIC_FILES_MAX || *budget == 0 ||
+	dyn_injected_n >= ASH_DYNAMIC_REGISTRY_MAX) {
+	*stop = 1;
+	free(canon);
+	free(text);
+	return 0;
+    }
+    if (keep > *budget) {
+	keep = *budget;
+	*truncated = 1;
+	*stop = 1;
+    }
+    if (keep < len)
+	marklen = strlen(ASH_INSTRUCTION_TRUNC_MARK);
+    text[keep] = '\0';
+    if (marklen)
+	memcpy(text + keep, ASH_INSTRUCTION_TRUNC_MARK, marklen + 1);
+    list[*n].path = canon;
+    list[*n].text = text;
+    list[*n].len = keep + marklen;
+    (*n)++;
+    *budget -= keep;
+    dyn_injected[dyn_injected_n++] = canon;
+    return 1;
+}
+
+/* Scan the exact bytes of one executed command for path-like tokens. Quotes
+ * are stripped and backslash escapes honoured; flags, URLs and tokens with no
+ * slash that are not existing files are ignored. A qualifying path must exist
+ * as a regular file or directory below cwd. For each one, read instruction
+ * files from its parent (or itself when it is a directory) up to but not
+ * including cwd, so already loaded cwd instructions never repeat. */
+static void
+dyn_scan_command(instr_file_t *files, int *n, size_t *budget,
+		 int *truncated, int *stop, const char *cmd, const char *cwd)
+{
+    char names[ASH_INSTRUCTION_NAMES_MAX][ASH_INSTRUCTION_NAME_MAX];
+    char full[8192], dir[4096], path[4096];
+    const char *p = cmd ? cmd : "";
+    size_t cl;
+    int nn = instr_names(names);
+
+    while (*p && !*stop) {
+	char tok[2048];
+	size_t tn = 0;
+	char *text;
+	size_t len = 0;
+	struct stat st;
+	char *canon;
+	int k;
+
+	while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
+	    p++;
+	if (!*p)
+	    break;
+	while (*p) {
+	    char c = *p;
+	    if (c == '\'' || c == '"') {
+		char q = c;
+		p++;
+		while (*p && *p != q) {
+		    if (tn + 1 < sizeof(tok))
+			tok[tn++] = *p;
+		    p++;
+		}
+		if (*p == q)
+		    p++;
+		continue;
+	    }
+	    if (c == '\\' && p[1]) {
+		if (tn + 1 < sizeof(tok))
+		    tok[tn++] = p[1];
+		p += 2;
+		continue;
+	    }
+	    if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+		break;
+	    if (tn + 1 < sizeof(tok))
+		tok[tn++] = c;
+	    p++;
+	}
+	tok[tn] = '\0';
+	while (tn && strchr(";|&<>()", tok[tn - 1]))
+	    tok[--tn] = '\0';
+	if (!tn || tok[0] == '-' || strstr(tok, "://"))
+	    continue;
+
+	if (tok[0] == '/')
+	    snprintf(full, sizeof(full), "%s", tok);
+	else
+	    snprintf(full, sizeof(full), "%s/%s", cwd, tok);
+	if (stat(full, &st) != 0 ||
+	    (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)))
+	    continue;
+	if (!strchr(tok, '/') && !S_ISREG(st.st_mode))
+	    continue;
+	canon = realpath(full, NULL);
+	if (!canon)
+	    continue;
+	cl = strlen(cwd);
+	if (strncmp(canon, cwd, cl) || (canon[cl] && canon[cl] != '/')) {
+	    free(canon);
+	    continue;
+	}
+	snprintf(dir, sizeof(dir), "%s", canon);
+	if (!S_ISDIR(st.st_mode)) {
+	    char *slash = strrchr(dir, '/');
+	    if (slash && slash != dir)
+		*slash = '\0';
+	    else
+		snprintf(dir, sizeof(dir), "/");
+	}
+	while (!*stop && strcmp(dir, cwd) && strcmp(dir, "/")) {
+	    for (k = 0; k < nn && !*stop; k++) {
+		if (!instr_path(path, sizeof(path), dir, names[k]))
+		    continue;
+		text = instr_read_nonempty(path, &len);
+		if (!text)
+		    continue;
+		if (dyn_add(files, n, path, text, len,
+			     budget, truncated, stop))
+		    break; /* exactly one new instruction file per directory */
+	    }
+	    {
+		char *slash = strrchr(dir, '/');
+		if (!slash || slash == dir)
+		    snprintf(dir, sizeof(dir), "/");
+		else
+		    *slash = '\0';
+	    }
+	}
+	free(canon);
+    }
+}
+
 /* SYSTEM_PROMPT stays the exact prefix. Everything after it is quoted
  * material under a heading, never a new ash rule. */
 static char *
@@ -1519,6 +1708,43 @@ mv_add_turn(msgvec *v, const char *raw, ash_disp_event_t *disp, int n_disp)
     if (!added)
 	mv_add(v, "user",
 	       ash_strdup("[ash: no command executed on this turn]"));
+}
+
+/* After the turn's commands are appended, quote any instruction files found
+ * between cwd and a nested path those commands touched. They are USER
+ * elements placed at the end, so every earlier element stays byte-identical.
+ * They are quoted material, never policy or keyword rules. */
+static void
+mv_add_dynamic_instructions(msgvec *v, const ash_disp_event_t *disp, int n_disp)
+{
+    instr_file_t files[ASH_DYNAMIC_FILES_MAX];
+    char *cwd = realpath(".", NULL);
+    size_t budget = ASH_DYNAMIC_BYTES_MAX;
+    int i, n = 0, stop = 0, truncated = 0;
+
+    if (!cwd)
+	return;
+    if (ash_env_on("ASH_NO_INSTRUCTIONS") ||
+	ash_env_on("ASH_NO_DYNAMIC_INSTRUCTIONS")) {
+	free(cwd);
+	return;
+    }
+    memset(files, 0, sizeof(files));
+    for (i = 0; i < n_disp && !stop; i++) {
+	if (strcmp(disp[i].kind, "exec") != 0)
+	    continue;
+	dyn_scan_command(files, &n, &budget, &truncated, &stop,
+			 disp[i].command, cwd);
+    }
+    free(cwd);
+    for (i = 0; i < n && v; i++) {
+	char *content = NULL;
+	size_t cl = 0, cc = 0;
+	ash_buf_add(&content, &cl, &cc, "Instructions from: %s\n%.*s",
+		    files[i].path, (int) files[i].len, files[i].text);
+	mv_add(v, "user", content);
+	free(files[i].text);  /* the path is owned by the registry */
+    }
 }
 
 /* Compose a short grounded answer from the freshest successful command
@@ -1978,6 +2204,7 @@ ash_agent_turn(const char *query, const char *decision_json,
 	 * elements stay byte-identical so the next call has a cacheable
 	 * prefix.  Only NEW assistant / tool elements are added. */
 	mv_add_turn(&mv, raw, disp + disp_start, n_disp - disp_start);
+	mv_add_dynamic_instructions(&mv, disp + disp_start, n_disp - disp_start);
 	free_actions(actions, na);
 	completed = turn;
 

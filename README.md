@@ -2,6 +2,8 @@
   <strong style="font-size:2.4rem;letter-spacing:-.06em">ash</strong>
 </p>
 
+<p align="center"><sub>ash - zsh fork with an embedded agent inside</sub></p>
+
 <p align="center"><strong>The shell is the agent. Replace zsh with ash and you have a coding agent at all times, with no extra dependencies.</strong></p>
 
 <p align="center">

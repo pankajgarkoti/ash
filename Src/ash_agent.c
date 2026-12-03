@@ -266,6 +266,29 @@ structural_stop(const char *det)
     return 0;
 }
 
+/* Inline closing markup can share a line with a command. Whole-line
+ * structural_stop only sees a closing tag when a '>' follows, so a bare
+ * "</think:6124c78e" would otherwise reach the shell as trailing text.
+ * Cut at the first '<' '/' letter marker on every propose line. Replies and
+ * other actions keep their literal bytes, including heredoc bodies. */
+static void
+truncate_inline_close(char *s)
+{
+    char *p;
+    if (!s)
+	return;
+    for (p = s; (p = strchr(p, '<')) != NULL; p++) {
+	unsigned char c;
+	if (p[1] != '/')
+	    continue;
+	c = (unsigned char) p[2];
+	if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+	    *p = '\0';
+	    return;
+	}
+    }
+}
+
 /* First accepted tag in a trimmed line. With no open action, prose before a
  * tag is dropped. With an open action only a tag at the start of the line
  * begins a new action, so heredoc bodies may mention tags without breaking. */
@@ -342,6 +365,7 @@ parse_protocol(const char *raw, action_t **out)
 	    } else if (tag == 1) {
 		snprintf(cur->kind, sizeof(cur->kind), "propose");
 		cur->text = ash_strdup(body);
+		truncate_inline_close(cur->text);
 		trim(cur->text);
 	    } else if (tag == 2) {
 		snprintf(cur->kind, sizeof(cur->kind), "state");
@@ -357,13 +381,16 @@ parse_protocol(const char *raw, action_t **out)
 	    if (structural_stop(det)) {
 		cur = NULL;              /* close here, ignore all following junk */
 	    } else {
-		/* Continuation line: append RAW bytes, preserving indentation. */
+		/* Continuation line: append RAW bytes, preserving indentation.
+		 * Inline closing markup is cut first, only for propose. */
 		size_t l = strlen(cur->text ? cur->text : "");
 		size_t add = strlen(line) + 2;
 		char *nb = (char *) realloc(cur->text, l + add);
 		if (nb) {
 		    cur->text = nb;
 		    cur->text[l] = '\n';
+		    if (!strcmp(cur->kind, "propose"))
+			truncate_inline_close(line);
 		    memcpy(cur->text + l + 1, line, strlen(line) + 1);
 		}
 	    }

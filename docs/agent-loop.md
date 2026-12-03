@@ -80,7 +80,11 @@ commands.
    is dropped. Continuation lines keep their exact bytes, but a markdown
    fence, a closing harness tag such as `</parameter>` or `</think>`, or a
    weighted-token notice closes the open action and all following lines are
-   ignored until the next tag. A propose left empty is audited as
+   ignored until the next tag. Inline closing markup on a propose line is
+   cut at the first `<` followed by `/` and a letter, with or without a
+   closing `>`, so it never reaches the shell. Replies and heredoc bodies
+   keep their literal bytes. A propose left empty, including one emptied by
+   that cut, is audited as
    `malformed_proposal` with `acted:false` and is never executed. A `reply:`
    becomes the final answer, a `propose:` becomes a command, and `state:` and
    `done` are logged without becoming commands.

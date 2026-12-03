@@ -31,10 +31,6 @@
 #define ASH_MAX_TURNS      ASH_TURNS_HARD_CAP
 #define ASH_PROMPT_MAX_CHARS 12000
 #define ASH_MAX_TIMEOUT    600
-/* Managed background jobs. A propose still running after ASH_BG_AFTER seconds
- * is moved to a background job instead of being killed. 0 disables it. */
-#define ASH_BG_AFTER_DEFAULT 5
-#define ASH_BG_AFTER_MAX     120
 
 /* Command output TEXT storage (owner 2 Dec, turns fix). Generous per-command
  * budget so a compiler error wall from `make` survives into the prompt; the
@@ -71,9 +67,6 @@ int    ash_env_on(const char *name);
 char  *ash_env(const char *name);             /* malloc'd getenv copy    */
 double ash_round3(double x);                  /* Python-style round(x,3) */
 int    ash_atoi_bounded(const char *s, int lo, int hi, int dflt);
-/* ASH_BG_AFTER in seconds: default ASH_BG_AFTER_DEFAULT, 0 disables, clamped
- * to ASH_BG_AFTER_MAX. Read at call time, like the other ASH_* overrides. */
-int    ash_bg_after(void);
 /* Run one admitted command via /bin/sh -c with a hard timeout. Returns the
  * exit code, or -1 on spawn failure / timeout. stdout+stderr land in out. */
 int    ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s);

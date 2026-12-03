@@ -80,15 +80,24 @@ commands.
    is dropped. Continuation lines keep their exact bytes, but a markdown
    fence, a closing harness tag such as `</parameter>` or `</think>`, or a
    weighted-token notice closes the open action and all following lines are
-   ignored until the next tag. Inline closing markup on a propose line is
-   cut at the first `<` followed by `/` and a letter, with or without a
-   closing `>`, so it never reaches the shell. Replies and heredoc bodies
-   keep their literal bytes. A propose left empty, including one emptied by
-   that cut, is audited as
-   `malformed_proposal` with `acted:false` and is never executed. A `reply:`
-   is shown immediately as an answer and also becomes the final answer when
-   it is the last distinct reply; a `propose:` becomes a command, and `state:`
-   and `done` are logged without becoming commands.
+   ignored until the next tag. Inline harness markup on a propose line is cut
+   at the first markup-looking `<`, including closing tags with harness ids
+   and a bare trailing `<`, so no fragment reaches the shell. Shell
+   redirections (`< file`, `<<EOF`, `<&1`, `<(cmd)`) are left alone. Heredoc
+   bodies are copied verbatim: no tag check, structural stop or markup cut
+   applies while a heredoc is open, so a valid heredoc is never rejected for
+   containing `<` or a tag-like word. A propose left empty, including one
+   emptied by that cut, is audited as `malformed_proposal` with `acted:false`
+   and is never executed. One reply per turn is shown, at the position of the
+   first reply in that turn, and the pane shows at most eight replies per run.
+   Every reply is still audited in the transcript. A `propose:` becomes a
+   command, and `state:` and `done` are logged without becoming commands.
+   The system prompt states bounded output rules: only the four tags, one
+   short result reply, no reasoning or invented requests, roughly 240
+   characters per reply and 500 for the final answer unless more detail is
+   asked, no unrequested formatting, exact quoted output for facts, `state:`
+   for machine logs only, a mandatory final reply after any tool call, and no
+   early `done` after a single exploratory read.
 5. **Output and execution**: tagged, shell-escaped lines on stdout. `reply:`
    produces `ash_reply '<text>'`. Every `propose:` runs the exact command
    immediately at any level, producing one `ash_exec` line and one `agent_exec`
@@ -540,11 +549,10 @@ the loop stops with `reason=final-pass-limit`, and the denied event plus the
 cut off a pending final pass: the extra call still happens so a tool call is
 never the last thing the agent said.
 
-The background exception is unconditional and runs first. A command that
-becomes a background job ends the turn immediately with `background_pending`
-audited and `reason=backgrounded`, even if the model also emitted `done`. No
-final pass is forced for that turn, and no wait happens. Completion is still
-injected before the first provider call of a later run.
+Every command runs in the foreground to completion. There is no background
+job, shell id, output file or later completion notification, and no turn ends
+with reason `backgrounded`. A `done` with no final reply after work ran also
+forces a final-reply pass, so a read alone cannot end the task silently.
 
 This fixes a real failure: a model said "Finding the color-reporting skill",
 ran a `find`, emitted `done` in that same reply and ended with no final answer.
@@ -579,8 +587,6 @@ The env knobs used here are short and factual:
 - `ASH_NO_DYNAMIC_INSTRUCTIONS=1`: disable discovery from executed commands.
 - `ASH_INSTRUCTION_FALLBACKS`: extra project file names, colon separated.
 - `ASH_INSTRUCTION_ORDER=codex`: root down project order.
-- `ASH_BG_AFTER`: foreground wait in seconds before a proposal becomes a
-  managed background job.
 
 ## No policy layer
 
@@ -625,7 +631,7 @@ more than the theoretical benefit of hiding a secret-shaped token.
 
 What is deliberately unchanged: the 8192 char stored and 1024 char live output
 caps, the 48 element / 131072 char prior window, byte-stable text-only wire
-bodies, protocol parsing, provider recovery, the unconditional background turn,
+bodies, protocol parsing, provider recovery, foreground command execution,
 multimodal parts and standing-instruction loading. No policy, keyword
 classification, confirmation or refusal was added. Config API keys still live
 only in the `Authorization` header and are never printed or logged. The Python
@@ -728,9 +734,6 @@ export ASH_PROMPT_MAX_CHARS=12000
 # Agent loop: 1 turn by default, up to 8 (CLI --turns overrides, .ashrc next)
 export ASH_TURNS=1
 
-# Long commands: wait this many seconds, then move to a background job
-export ASH_BG_AFTER=5
-
 # Level label only; every level has full execution authority
 export ASH_LEVEL=L1           # L0..L3 all execute; defaults to L1 when unset
 
@@ -742,19 +745,10 @@ The direct provider reads the stored opencode credential at runtime with
 owner-only permission checks; it never prints, logs or stores a key. The CLI
 wrapper fallback inherits whatever auth the `opencode` CLI has configured.
 
-`ASH_BG_AFTER` is the foreground wait in seconds, default `5`, clamped to
-`120`. Set it to `0` to keep the old blocking behavior. A command still
-running after the wait is moved to a background job, never killed. It gets a
-shell id, a PID and a bounded output file under `ASH_SESSIONS_DIR`. The next
-turn carries a `background_complete` transcript event and a USER notification
-element with the exit code and bounded output. A backgrounded command ends the
-turn immediately and unconditionally, whether or not the model emitted `done`,
-with stop reason `backgrounded`. It emits a `background_pending` event and
-display notice with the shell id and output file, and returns control to the
-prompt without waiting for the job. The completion is injected before the first
-provider call of a later run. The job
-registry lives for the whole process and only reclaims finished records when
-the table is full. A failed provider call is first retried on the unchanged
+Commands have no background path. A `propose:` runs in the foreground through
+`ash_run_command`, with `ASH_AGENT_TIMEOUT` as its only time bound. The turn
+waits for the real exit code and output and cannot end with reason
+`backgrounded`. A failed provider call is first retried on the unchanged
 message array, then gets at most two bounded recovery attempts that each add a
 USER note and a `provider_recovery` event; the budget is capped at 60 seconds.
 

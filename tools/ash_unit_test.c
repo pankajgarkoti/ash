@@ -2275,6 +2275,120 @@ test_intermediate_replies(void)
     unsetenv("ASH_DEBUG");
 }
 
+/* ---- reply display hygiene: leaked tags stay in the sink, not the pane ---- */
+static void
+test_reply_display_cleanup(void)
+{
+    ash_turn_result_t r;
+    ash_disp_event_t ev[1];
+    char *b, *sink, *row;
+
+    ash_transcript_set_session("ash-unit-reply-clean");
+    set_agent_stub_env(3);
+    setenv("ASH_DEBUG", "0", 1);
+
+    /* The real leak: a closing tag and a trailing propose tag appended to
+     * the answer inside one reply line. The pane shows the prose only. A
+     * second turn proves the raw text is still in the provider array. */
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: The answer is 42. </think>propose: true");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]), "done");
+    capture_reply_n = 2; capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("reply with a trailing leaked tag", NULL, &r);
+    CHECK(strstr(r.reply, "The answer is 42.") &&
+	  !strstr(r.reply, "propose:") && !strstr(r.reply, "think"),
+	  "reply-clean: a reply ending with a leaked propose tag shows only the answer");
+
+    sink = read_file(ash_transcript_sink_path());
+    row = sink_line_with(sink, "agent_reply");
+    CHECK(row && strstr(row, "propose: true") && strstr(row, "think"),
+	  "reply-clean: agent_reply transcript row keeps the raw leaked text");
+    free(row);
+    CHECK(capture_n == 2 && capture_bodies[1] &&
+	  strstr(capture_bodies[1], "propose: true") &&
+	  strstr(capture_bodies[1], "think"),
+	  "reply-clean: the messages array keeps the raw reply text");
+    CHECK(!strstr(sink, "\"command\":\"true\""),
+	  "reply-clean: no command true was executed from the leaked tag");
+
+    /* The remaining cases are one turn each. */
+    setenv("ASH_TURNS", "1", 1);
+    ash_http = stub_http;
+
+    /* A closing tag with a harness id is cleaned on its own. */
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":"
+	     "\"reply: All done </parameter:6124c78e>\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("reply with a harness id tag", NULL, &r);
+    CHECK(strstr(r.reply, "All done") && !strstr(r.reply, "parameter") &&
+	  !strstr(r.reply, "</"),
+	  "reply-clean: a closing tag with a harness id is removed from display");
+
+    /* A bare boolean tag with no closing tag is cleaned too. */
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":"
+	     "\"reply: Answer ready propose: true\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("reply with a bare trailing tag", NULL, &r);
+    CHECK(strstr(r.reply, "Answer ready") && !strstr(r.reply, "propose:"),
+	  "reply-clean: a bare trailing propose tag is removed from display");
+
+    /* Prose that merely mentions propose must survive unchanged. */
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":"
+	     "\"reply: You can propose: a change when ready\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("reply that mentions propose in prose", NULL, &r);
+    CHECK(strstr(r.reply, "You can propose: a change when ready"),
+	  "reply-clean: propose in ordinary prose is not altered");
+
+    /* Whole-line leaked protocol markup is dropped, answer order kept. */
+    memset(ev, 0, sizeof(ev));
+    snprintf(ev[0].kind, sizeof(ev[0].kind), "reply");
+    snprintf(ev[0].reply, sizeof(ev[0].reply),
+	     "First line\npropose: true\nstate: x\nreply: y\ndone\nLast line");
+    b = ash_display_compose(ev, 1, 0, 1, "done", 1, 0, 0, 0, 0);
+    CHECK(b && strstr(b, "First line") && strstr(b, "Last line") &&
+	  strstr(b, "First line") < strstr(b, "Last line") &&
+	  !strstr(b, "propose:") && !strstr(b, "state:") &&
+	  !strstr(b, "reply:") && !strstr(b, "\ndone"),
+	  "reply-clean: lines beginning with protocol tags are dropped in order");
+    free(b);
+
+    /* An answer made only of leaked markup yields no display event. */
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":"
+	     "\"reply: propose: true\\ndone\"}}]}");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("empty after cleanup", NULL, &r);
+    CHECK(!*r.reply && !strstr(r.reply, "propose:"),
+	  "reply-clean: an empty reply after cleanup emits no display event");
+
+    /* Intermediate replies with real content are still shown, cleaned. */
+    setenv("ASH_TURNS", "3", 1);
+    ash_http = scripted_http;
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: First real answer propose: true");
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: Second real answer\ndone");
+    scripted_n = 2; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("intermediate replies with leaks", NULL, &r);
+    CHECK(strstr(r.reply, "First real answer") &&
+	  strstr(r.reply, "Second real answer") &&
+	  strstr(r.reply, "First real answer") < strstr(r.reply, "Second real answer") &&
+	  !strstr(r.reply, "propose:"),
+	  "reply-clean: intermediate replies with real content are still shown");
+
+    ash_http = ash_http_libcurl;
+    unsetenv("ASH_DEBUG");
+    clear_agent_stub_env();
+    ash_transcript_set_session("ash-unit");
+}
+
 static char *
 exec_command_field(const char *sink, const char *marker)
 {
@@ -3424,6 +3538,7 @@ main(int argc, char **argv)
     test_byte_exact_and_display();
     test_batched_command_display();
     test_intermediate_replies();
+    test_reply_display_cleanup();
     test_grounding_and_no_secret();
     test_fix_and_rerun();
     test_lazy_transcript_dirs();

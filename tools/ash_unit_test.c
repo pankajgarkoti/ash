@@ -2846,6 +2846,378 @@ test_standing_instructions(void)
     ash_http = ash_http_libcurl;
 }
 
+/* ---- dynamic nested instruction discovery ---- */
+static int dyn_session_n = 0;
+
+static void
+dyn_setup(const char *home, const char *dir)
+{
+    char sess[64];
+
+    instr_setup(home, dir);
+    snprintf(sess, sizeof(sess), "ash-unit-dyn-%d", ++dyn_session_n);
+    ash_transcript_set_session(sess);
+    unsetenv("ASH_NO_DYNAMIC_INSTRUCTIONS");
+    capture_n = 0;
+    capture_reply_n = 0;
+    memset(capture_replies, 0, sizeof(capture_replies));
+    ash_http = capture_http;
+}
+
+static void
+dyn_run(ash_turn_result_t *r, const char *query, const char *first,
+	const char *second, const char *third)
+{
+    char t[32];
+
+    memset(capture_replies, 0, sizeof(capture_replies));
+    snprintf(capture_replies[0], sizeof(capture_replies[0]), "%s", first);
+    capture_reply_n = 1;
+    if (second) {
+	snprintf(capture_replies[1], sizeof(capture_replies[1]), "%s", second);
+	capture_reply_n = 2;
+    }
+    if (third) {
+	snprintf(capture_replies[2], sizeof(capture_replies[2]), "%s", third);
+	capture_reply_n = 3;
+    }
+    snprintf(t, sizeof(t), "%d", capture_reply_n);
+    setenv("ASH_TURNS", t, 1);
+    capture_n = 0;
+    memset(r, 0, sizeof(*r));
+    ash_agent_turn(query, NULL, r);
+}
+
+static int
+dyn_msg(const char *body, const char *mark)
+{
+    int i;
+    for (i = 0; i < 40; i++) {
+	char p[64], *c;
+	snprintf(p, sizeof(p), "messages[%d].content", i);
+	c = ash_json_get(body, p);
+	if (!c)
+	    break;
+	if (!mark || strstr(c, mark)) {
+	    free(c);
+	    return i;
+	}
+	free(c);
+    }
+    return -1;
+}
+
+static int
+dyn_role_user(const char *body, int idx)
+{
+    char p[64], *r;
+    int user;
+    snprintf(p, sizeof(p), "messages[%d].role", idx);
+    r = ash_json_get(body, p);
+    user = r && !strcmp(r, "user");
+    free(r);
+    return user;
+}
+
+static void
+dyn_heading(char *out, size_t cap, const char *dir, const char *name)
+{
+    char p[1200], canon[4096];
+    snprintf(p, sizeof(p), "%s/%s", dir, name);
+    if (!realpath(p, canon))
+	snprintf(canon, sizeof(canon), "%s", p);
+    snprintf(out, cap, "Instructions from: %s", canon);
+}
+
+static void
+test_dynamic_instructions(void)
+{
+    ash_turn_result_t r;
+    char oldcwd[4096], home[1200], root[1200], work[1200], sub[1200];
+    char sub2[1200], deep[1200], note[1200], p[1200], q[1200];
+    char heading[4200], body[21000], cmd[8192], t[32], *sys, *content;
+    const char *b0, *b1;
+    int idx, i, n, ok;
+    size_t plen;
+
+    if (!getcwd(oldcwd, sizeof(oldcwd)))
+	snprintf(oldcwd, sizeof(oldcwd), ".");
+    snprintf(home, sizeof(home), "%s/dyn-home", TMP);
+    mkdir(home, 0700);
+
+    /* A nested file read injects its ancestor AGENTS.md as a USER element
+     * with the exact heading. Static cwd instructions stay in the system
+     * element and are not injected a second time. */
+    snprintf(root, sizeof(root), "%s/dyn-basic", TMP);
+    mkdir(root, 0700);
+    snprintf(work, sizeof(work), "%s/work", root);
+    mkdir(work, 0700);
+    snprintf(sub, sizeof(sub), "%s/sub", work);
+    mkdir(sub, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", sub);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "nested note\n");
+    instr_put(sub, "AGENTS.md", "DYN-AGENTS-MARK: nested.\n");
+    instr_put(work, "AGENTS.md", "DYN-CWD-MARK: static.\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn basic",
+	    "reply: reading the nested file\npropose: cat sub/deep/note.txt",
+	    "reply: checking again\npropose: wc -l sub/deep/note.txt",
+	    "reply: done\ndone");
+    CHECK(capture_n == 3 && strstr(r.reply, "reason=done") != NULL,
+	  "dyn: a nested file turn finishes after the scripted done");
+    b0 = capture_bodies[0];
+    b1 = capture_bodies[1];
+    CHECK(b0 && !strstr(b0, "DYN-AGENTS-MARK") && strstr(b0, "DYN-CWD-MARK"),
+	  "dyn: before the command only static cwd instructions are present");
+    dyn_heading(heading, sizeof(heading), sub, "AGENTS.md");
+    idx = dyn_msg(b1, "DYN-AGENTS-MARK");
+    CHECK(idx > 0 && dyn_role_user(b1, idx),
+	  "dyn: ancestor AGENTS.md is appended as a USER element");
+    {
+	char path[64];
+	snprintf(path, sizeof(path), "messages[%d].content", idx);
+	content = ash_json_get(b1, path);
+    }
+    CHECK(content && !strncmp(content, heading, strlen(heading)) &&
+	  content[strlen(heading)] == '\n',
+	  "dyn: the element starts with the exact Instructions from: heading");
+    free(content);
+    CHECK(count_str(b1, "DYN-CWD-MARK") == 1,
+	  "dyn: cwd-level instructions are not re-injected");
+    CHECK(count_str(capture_bodies[2], "DYN-AGENTS-MARK") == 1 &&
+	  count_str(capture_bodies[2], heading) == 1,
+	  "dyn: a second turn does not duplicate the same file");
+
+    /* One file per directory: CLAUDE.md only when AGENTS.md is absent, and
+     * AGENTS.override.md wins over both. An already injected first choice does
+     * not hide a later name in the same directory. */
+    snprintf(root, sizeof(root), "%s/dyn-prec", TMP);
+    mkdir(root, 0700);
+    snprintf(work, sizeof(work), "%s/work", root);
+    mkdir(work, 0700);
+    snprintf(sub, sizeof(sub), "%s/sub", work);
+    mkdir(sub, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", sub);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "precedence note\n");
+    instr_put(sub, "AGENTS.md", "DYN-PREC-AGENTS-MARK\n");
+    instr_put(sub, "CLAUDE.md", "DYN-PREC-CLAUDE-MARK\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn precedence",
+	    "reply: reading\npropose: cat sub/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(strstr(capture_bodies[1], "DYN-PREC-AGENTS-MARK") &&
+	  !strstr(capture_bodies[1], "DYN-PREC-CLAUDE-MARK"),
+	  "dyn: AGENTS.md suppresses CLAUDE.md in the same nested directory");
+    instr_rm(sub, "AGENTS.md");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn claude fallback",
+	    "reply: reading\npropose: cat sub/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(strstr(capture_bodies[1], "DYN-PREC-CLAUDE-MARK") &&
+	  !strstr(capture_bodies[1], "DYN-PREC-AGENTS-MARK"),
+	  "dyn: CLAUDE.md is used only when AGENTS.md is absent");
+    instr_put(sub, "AGENTS.override.md", "DYN-PREC-OVERRIDE-MARK\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn override",
+	    "reply: reading\npropose: cat sub/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(strstr(capture_bodies[1], "DYN-PREC-OVERRIDE-MARK") &&
+	  !strstr(capture_bodies[1], "DYN-PREC-CLAUDE-MARK"),
+	  "dyn: AGENTS.override.md wins in the same nested directory");
+    snprintf(sub2, sizeof(sub2), "%s/sub2", work);
+    mkdir(sub2, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", sub2);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "second note\n");
+    instr_put(sub2, "AGENTS.md", "DYN-PREC-FIRST-MARK\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn first choice",
+	    "reply: reading\npropose: cat sub2/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(strstr(capture_bodies[1], "DYN-PREC-FIRST-MARK"),
+	  "dyn: a fresh AGENTS.md in a new nested directory loads");
+    instr_put(sub2, "CLAUDE.md", "DYN-PREC-NEXT-MARK\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn skip injected choice",
+	    "reply: reading\npropose: cat sub2/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(strstr(capture_bodies[1], "DYN-PREC-NEXT-MARK") &&
+	  count_str(capture_bodies[1], "DYN-PREC-FIRST-MARK") == 0,
+	  "dyn: an already injected first choice falls through to CLAUDE.md");
+
+    /* Empty files and blocked component paths are skipped, discovery keeps
+     * walking and a later valid file in an ancestor still loads. */
+    snprintf(root, sizeof(root), "%s/dyn-skip", TMP);
+    mkdir(root, 0700);
+    snprintf(work, sizeof(work), "%s/work", root);
+    mkdir(work, 0700);
+    snprintf(sub, sizeof(sub), "%s/sub", work);
+    mkdir(sub, 0700);
+    snprintf(q, sizeof(q), "%s/node_modules", sub);
+    mkdir(q, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", q);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "blocked note\n");
+    instr_put(q, "AGENTS.md", "DYN-BLOCKED-MARK\n");
+    instr_put(sub, "CLAUDE.md", "DYN-AFTER-BLOCK-MARK\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn blocked",
+	    "reply: reading\npropose: cat sub/node_modules/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(!strstr(capture_bodies[1], "DYN-BLOCKED-MARK") &&
+	  strstr(capture_bodies[1], "DYN-AFTER-BLOCK-MARK"),
+	  "dyn: blocked component files are skipped and ancestors still load");
+    snprintf(sub2, sizeof(sub2), "%s/sub2", work);
+    mkdir(sub2, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", sub2);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "empty note\n");
+    instr_put(sub2, "AGENTS.md", "");
+    instr_put(sub2, "CLAUDE.md", "DYN-EMPTY-MARK\n");
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn empty",
+	    "reply: reading\npropose: cat sub2/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(strstr(capture_bodies[1], "DYN-EMPTY-MARK"),
+	  "dyn: an empty first choice is skipped for the next name");
+
+    /* File cap. Nine nested directories, eight files at most, nearest first
+     * in command order. */
+    snprintf(root, sizeof(root), "%s/dyn-count", TMP);
+    mkdir(root, 0700);
+    snprintf(work, sizeof(work), "%s/work", root);
+    mkdir(work, 0700);
+    snprintf(cmd, sizeof(cmd), "reply: reading\npropose: cat");
+    for (i = 1; i <= 9; i++) {
+	snprintf(p, sizeof(p), "%s/d%d", work, i);
+	mkdir(p, 0700);
+	snprintf(q, sizeof(q), "%s/note.txt", p);
+	write_file(q, "count note\n");
+	snprintf(body, sizeof(body), "DYN-COUNT-%d-MARK\n", i);
+	instr_put(p, "AGENTS.md", body);
+	snprintf(q, sizeof(q), " d%d/note.txt", i);
+	strncat(cmd, q, sizeof(cmd) - strlen(cmd) - 1);
+    }
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn count cap", cmd, "reply: done\ndone", NULL);
+    CHECK(count_str(capture_bodies[1], "Instructions from:") == 8,
+	  "dyn: at most eight nested instruction files load per run");
+    CHECK(strstr(capture_bodies[1], "DYN-COUNT-8-MARK") &&
+	  !strstr(capture_bodies[1], "DYN-COUNT-9-MARK"),
+	  "dyn: files past the count cap are skipped");
+
+    /* Byte cap. One long file is cut at 16384 bytes with the same truncation
+     * marker used by static discovery, and the tail never reaches the wire. */
+    snprintf(root, sizeof(root), "%s/dyn-bytes", TMP);
+    mkdir(root, 0700);
+    snprintf(work, sizeof(work), "%s/work", root);
+    mkdir(work, 0700);
+    snprintf(sub, sizeof(sub), "%s/sub", work);
+    mkdir(sub, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", sub);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "byte note\n");
+    memset(body, 'B', 20000);
+    memcpy(body + 19990, "DYN-CAP-TAIL", 12);
+    body[20002] = '\0';
+    instr_put(sub, "AGENTS.md", body);
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn byte cap",
+	    "reply: reading\npropose: cat sub/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(!strstr(capture_bodies[1], "DYN-CAP-TAIL"),
+	  "dyn: bytes past the cap never reach the wire");
+    idx = dyn_msg(capture_bodies[1], "[ash: instruction text truncated]");
+    {
+	char path[64];
+	snprintf(path, sizeof(path), "messages[%d].content", idx > 0 ? idx : 2);
+	content = ash_json_get(capture_bodies[1], path);
+    }
+    n = 0;
+    {
+	const char *s;
+	for (s = content; s && *s; s++)
+	    if (*s == 'B')
+		n++;
+    }
+    CHECK(n == 16384 && content &&
+	  strstr(content, "[ash: instruction text truncated]"),
+	  "dyn: one file is cut at 16384 bytes and marked");
+    free(content);
+
+    /* Opt-outs keep the old bodies byte-stable even with a nested file read. */
+    snprintf(root, sizeof(root), "%s/dyn-off", TMP);
+    mkdir(root, 0700);
+    snprintf(work, sizeof(work), "%s/work", root);
+    mkdir(work, 0700);
+    snprintf(sub, sizeof(sub), "%s/sub", work);
+    mkdir(sub, 0700);
+    snprintf(deep, sizeof(deep), "%s/deep", sub);
+    mkdir(deep, 0700);
+    snprintf(note, sizeof(note), "%s/note.txt", deep);
+    write_file(note, "off note\n");
+    instr_put(sub, "AGENTS.md", "DYN-OFF-MARK\n");
+    dyn_setup(home, work);
+    setenv("ASH_NO_DYNAMIC_INSTRUCTIONS", "1", 1);
+    dyn_run(&r, "dyn no dynamic",
+	    "reply: reading\npropose: cat sub/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    CHECK(!strstr(capture_bodies[1], "DYN-OFF-MARK"),
+	  "dyn: ASH_NO_DYNAMIC_INSTRUCTIONS=1 keeps the old body");
+    unsetenv("ASH_NO_DYNAMIC_INSTRUCTIONS");
+    dyn_setup(home, work);
+    setenv("ASH_NO_INSTRUCTIONS", "1", 1);
+    dyn_run(&r, "dyn no instructions",
+	    "reply: reading\npropose: cat sub/deep/note.txt",
+	    "reply: done\ndone", NULL);
+    sys = instr_system();
+    CHECK(sys && strstr(sys, "You are ash, the agent inside the owner's zsh.") == sys &&
+	  !strstr(sys, "Instructions from:") && !strstr(stub_body, "DYN-OFF-MARK"),
+	  "dyn: ASH_NO_INSTRUCTIONS=1 keeps the exact old system element and body");
+    free(sys);
+    unsetenv("ASH_NO_INSTRUCTIONS");
+
+    /* Text-only commands do not change the cacheable wire prefix. */
+    snprintf(work, sizeof(work), "%s/dyn-clean", TMP);
+    mkdir(work, 0700);
+    dyn_setup(home, work);
+    dyn_run(&r, "dyn clean", "reply: checking\npropose: echo DYN-PLAIN-MARK",
+	    "reply: done\ndone", NULL);
+    b0 = capture_bodies[0];
+    b1 = capture_bodies[1];
+    {
+	const char *a = b0 ? strstr(b0, "\"messages\":[") : NULL;
+	const char *c = b1 ? strstr(b1, "\"messages\":[") : NULL;
+	const char *end = a ? strstr(a, "],\"reasoning_effort\"") : NULL;
+	plen = (a && end) ? (size_t) (end - a) : 0;
+	ok = plen > 0 && c && !strncmp(a, c, plen) && c[plen] == ',';
+    }
+    CHECK(ok, "dyn: text-only wire prefix stays byte-identical across turns");
+    CHECK(b1 && !strstr(b1, "Instructions from:"),
+	  "dyn: no nested path read means no injected element");
+
+    if (chdir(oldcwd) != 0) { }
+    setenv("HOME", TMP, 1);
+    unsetenv("ASH_NO_INSTRUCTIONS");
+    unsetenv("ASH_NO_DYNAMIC_INSTRUCTIONS");
+    unsetenv("ASH_INSTRUCTION_FALLBACKS");
+    unsetenv("ASH_INSTRUCTION_ORDER");
+    unsetenv("CODEX_HOME");
+    unsetenv("ASH_DEBUG");
+    snprintf(t, sizeof(t), "1");
+    setenv("ASH_TURNS", t, 1);
+    clear_agent_stub_env();
+    ash_http = ash_http_libcurl;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -2895,6 +3267,7 @@ main(int argc, char **argv)
     test_bg_output_bounded();
     test_bg_after_zero_blocking();
     test_standing_instructions();
+    test_dynamic_instructions();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

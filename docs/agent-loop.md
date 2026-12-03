@@ -304,11 +304,44 @@ Export `ASH_NO_INSTRUCTIONS=1` to disable all of it. With that variable set the
 system element is exactly the old `SYSTEM_PROMPT`, so tests and controlled
 comparisons keep byte-stable wire bodies.
 
-One difference remains. opencode also discovers instruction files while the
-agent reads nested directories during a turn. This C loop resolves project
-files once from the starting directory before the first provider call. It does
-not re-discover after a command changes directory or after the agent opens a
-nested path. We do not fake that inside the shell loop.
+#### Dynamic instructions from nested paths
+
+opencode also discovers instruction files from the ancestors of a file when a
+tool targets it. The C loop closes that gap after each turn. Once the turn's
+executed commands are appended to the ordered messages array, the exact command
+bytes are scanned for path tokens. A token qualifies when it is an absolute or
+relative path that exists as a regular file or directory under the current
+working tree. Shell quotes are stripped, flags starting with `-` and URLs are
+ignored, and a token with no `/` is ignored unless it names an existing file.
+
+For each qualifying path the walk starts at its parent directory, or at the
+directory itself when the target is a directory, and visits ancestors up to but
+not including the current directory. Each directory contributes at most one
+file by the same precedence as static discovery: `AGENTS.override.md`, then
+`AGENTS.md`, then `CLAUDE.md`, then the `ASH_INSTRUCTION_FALLBACKS` names.
+Missing, empty, unreadable, non regular and blocked component paths are skipped
+and the next name in that directory can win. Files are deduplicated by
+canonical path and by exact content, and a file already injected on an earlier
+turn is skipped. An already injected first choice does not hide a later name in
+the same directory.
+
+Newly found files are appended as USER elements under the same
+`Instructions from: <path>` heading as static instructions, in discovery order.
+They are quoted material, never policy or keyword rules. Nothing earlier in the
+array is rewritten, so the cacheable prefix stays byte identical. A run adds at
+most eight files and 16384 bytes of dynamic instruction text; the file that
+crosses the byte budget is cut and marked, then discovery stops. The per process
+registry keeps at most 64 canonical paths. Export
+`ASH_NO_DYNAMIC_INSTRUCTIONS=1` to disable only this dynamic step. Export
+`ASH_NO_INSTRUCTIONS=1` to disable both static and dynamic loading and keep the
+original system element and wire body.
+
+The honest difference from opencode is the source of the path. opencode knows
+the structured tool target. Ash extracts path tokens from byte exact shell
+commands, so a path that exists only inside a pipe or is generated at runtime
+may not be seen. A command with no path token adds nothing, and a path outside
+the current working tree is ignored. This is not an attempt to read the mind of
+a shell pipeline.
 
 #### Multimodal input and wire shapes
 

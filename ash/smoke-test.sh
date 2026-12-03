@@ -505,7 +505,7 @@ ansi = re.compile(r"\x1b\[[0-9;]*m")
 lines = [ansi.sub("", l.rstrip("\n")) for l in open(sys.argv[1], encoding="utf-8")]
 assert "> echo NORMOUT" in lines, lines
 assert "all tidy now" in lines, lines
-assert lines.index("> echo NORMOUT") < lines.index("all tidy now"), lines
+assert lines.index("all tidy now") < lines.index("> echo NORMOUT"), lines
 assert not any(l.startswith("ash: executed") for l in lines), lines
 assert not any(l.startswith("exit:") for l in lines), lines
 assert "NORMOUT" not in [l.strip() for l in lines if l != "> echo NORMOUT"], lines

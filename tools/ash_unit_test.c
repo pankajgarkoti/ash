@@ -28,6 +28,11 @@ static int checks = 0, failures = 0;
 #define CHECK(c, m) do { checks++; if (c) { printf("PASS %s\n", (m)); } \
     else { printf("FAIL %s\n", (m)); failures++; } } while (0)
 
+#define INSTR_DIRECTIVE \
+    "On each task, use the shell to find and read instruction files."
+#define SKILL_DIRECTIVE \
+    "When a task matches a skill, use the shell to find the relevant SKILL.md, read it and follow it."
+
 static char TMP[512];
 
 static void
@@ -2807,6 +2812,35 @@ test_standing_instructions(void)
     CHECK(base && count_str(base, "Instructions from:") == 0 &&
 	  strstr(r.reply, "reason=done") != NULL,
 	  "instr: clean cwd keeps the original system element and finishes");
+    CHECK(base && strstr(base, INSTR_DIRECTIVE) && strstr(base, SKILL_DIRECTIVE),
+	  "instr: base prompt carries the instruction and skill directives");
+
+    /* Two provider calls in one text-only turn with no instruction files.
+     * Earlier elements must stay byte-identical for the wire cache. */
+    setenv("ASH_TURNS", "2", 1);
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: checking\npropose: echo INSTR-PLAIN-MARK");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: done\ndone");
+    capture_reply_n = 2;
+    capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("instructions clean prefix", NULL, &r);
+    {
+	const char *a = strstr(capture_bodies[0], "\"messages\":[");
+	const char *b = strstr(capture_bodies[1], "\"messages\":[");
+	const char *end = a ? strstr(a, "],\"reasoning_effort\"") : NULL;
+	size_t plen = (a && end) ? (size_t) (end - a) : 0;
+	CHECK(capture_n == 2 && plen > 0 && b && !strncmp(a, b, plen) &&
+	      b[plen] == ',',
+	      "instr: text-only wire prefix stays byte-identical with no files");
+    }
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"done\"}}]}");
+    setenv("ASH_TURNS", "1", 1);
+    capture_reply_n = 0;
 
     /* One file per directory and strict name precedence. */
     snprintf(p, sizeof(p), "%s/instr-precedence", TMP);
@@ -2825,6 +2859,9 @@ test_standing_instructions(void)
     CHECK(sys && strstr(sys, "You are ash, the agent inside the owner's zsh.") == sys &&
 	  count_str(stub_body, "OVERRIDE-MARK") == 1,
 	  "instr: SYSTEM_PROMPT stays the exact prefix and text stays in system");
+    CHECK(instr_before(sys, INSTR_DIRECTIVE, "Instructions from:") &&
+	  instr_before(sys, SKILL_DIRECTIVE, "Instructions from:"),
+	  "instr: loaded-file headings remain after the prompt directives");
     free(sys); sys = NULL;
 
     /* CLAUDE.md only when AGENTS.md is missing or empty. */
@@ -3126,6 +3163,8 @@ test_standing_instructions(void)
     opt = instr_turn("instructions opt out", &r);
     CHECK(opt && base && !strcmp(opt, base),
 	  "instr: ASH_NO_INSTRUCTIONS=1 restores the exact old system element");
+    CHECK(opt && strstr(opt, INSTR_DIRECTIVE) && strstr(opt, SKILL_DIRECTIVE),
+	  "instr: opt-out system element still carries both directives");
     CHECK(count_str(stub_body, "Instructions from:") == 0,
 	  "instr: opt-out wire body carries no instruction text");
     free(opt); free(base);

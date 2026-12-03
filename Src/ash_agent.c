@@ -1783,6 +1783,37 @@ mv_add_dynamic_instructions(msgvec *v, const ash_disp_event_t *disp, int n_disp)
     }
 }
 
+/* A tool call plus done is a turn that still owes a final reply. Record the
+ * audit event and append a USER note AFTER this turn's own elements, so the
+ * next provider call is an ordinary final-reply turn and every earlier
+ * element stays byte-identical for caching. Returns 1 when the pass was
+ * granted, 0 when the bounded cap was reached. No policy, no classification
+ * and no change to the assistant text the model emitted. */
+static int
+mv_require_final_pass(msgvec *v, int turn, int *passes)
+{
+    char *fields = NULL, *note = NULL;
+    size_t fl = 0, fc = 0, nl = 0, nc = 0;
+    int granted = (*passes < ASH_FINAL_PASS_MAX);
+
+    (*passes)++;
+    add_int(&fields, &fl, &fc, "turn", turn);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_int(&fields, &fl, &fc, "pass", *passes);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_bool(&fields, &fl, &fc, "granted", granted);
+    ash_transcript_agent("final_pass_required", fields);
+    free(fields);
+    if (!granted)
+	return 0;
+
+    ash_buf_add(&note, &nl, &nc,
+		"The previous turn ran commands. You must now give the final "
+		"reply with no further tools.");
+    mv_add(v, "user", note);
+    return 1;
+}
+
 /* Compose a short grounded answer from the freshest successful command
  * output. No invented values: only lines that came back from a command. */
 static char *
@@ -1879,6 +1910,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     int trigger, turn, done_flag = 0, completed = 0;
     int bg_after;
     int turn_backgrounded = 0;
+    int saw_done = 0, final_passes = 0, final_pass_pending = 0;
     const char *reason = "max-turns";
     char *dec_label = NULL;
     strlist executed = { 0 }, seen_replies = { 0 };
@@ -1960,9 +1992,11 @@ ash_agent_turn(const char *query, const char *decision_json,
     }
 
     /* cfg.turns == 0 means no numeric ceiling: stay in the loop until the
-     * task is done, a guard fires, or the owner interrupts (Ctrl-C). */
+     * task is done, a guard fires, or the owner interrupts (Ctrl-C). A
+     * pending final pass also extends an explicit bound by one call, so a
+     * tool call never becomes the last thing the model said. */
     for (turn = 1; !done_flag &&
-	 (cfg.turns == 0 || turn <= cfg.turns); turn++) {
+	 (cfg.turns == 0 || turn <= cfg.turns || final_pass_pending); turn++) {
 	char perr[512];
 	char *raw = NULL;
 	action_t *actions = NULL;
@@ -1971,6 +2005,9 @@ ash_agent_turn(const char *query, const char *decision_json,
 	int turn_proposes = 0, turn_duplicates = 0;
 	int turn_new_reply = 0, turn_denied = 0;
 	int disp_start;
+	int in_final_pass = final_pass_pending;
+
+	final_pass_pending = 0;
 
 	/* Completion notifications are appended BEFORE the provider call, so
 	 * the next request sees them as ordinary USER elements in order. */
@@ -2096,12 +2133,13 @@ ash_agent_turn(const char *query, const char *decision_json,
 		continue;
 	    }
 	    if (!strcmp(act->kind, "done")) {
-		/* Stop at once and hand control back to the prompt. The
-		 * completion is delivered on a later run, never dropped and
-		 * never waited for here. */
+		/* Remember the self-stop, but decide only after every action
+		 * ran. A done written before a propose still sees that turn's
+		 * command count. A done after a tool call becomes a forced
+		 * final-reply pass, not a stop; a done with no tool call stops
+		 * as before. The completion is never dropped or waited for. */
+		saw_done = 1;
 		bg_emit_pending(disp, &n_disp);
-		done_flag = 1;
-		reason = "done";
 		continue;
 	    }
 	    if (!strcmp(act->kind, "state")) {
@@ -2262,13 +2300,27 @@ ash_agent_turn(const char *query, const char *decision_json,
 	free_actions(actions, na);
 	completed = turn;
 
-	/* A backgrounded command always ends the turn here, whatever the
-	 * model said later in the same reply. The prompt returns at once and
-	 * the completion is injected at the start of the next run. */
+	/* A backgrounded command still ends the turn unconditionally, before
+	 * any final pass. The prompt returns at once and the completion is
+	 * injected at the start of the next run. */
 	if (turn_backgrounded) {
 	    bg_emit_pending(disp, &n_disp);
 	    done_flag = 1;
 	    reason = "backgrounded";
+	} else if ((saw_done && turn_exec > 0) ||
+		   (in_final_pass && turn_exec > 0)) {
+	    /* done after a tool call, or more tools in the final-reply turn:
+	     * the model still owes a final reply. Force one more provider
+	     * turn by appending a USER note after this turn's elements. */
+	    if (mv_require_final_pass(&mv, turn, &final_passes))
+		final_pass_pending = 1;
+	    else {
+		done_flag = 1;
+		reason = "final-pass-limit";
+	    }
+	} else if (saw_done) {
+	    done_flag = 1;
+	    reason = "done";
 	}
 	if (done_flag)
 	    break;

@@ -224,6 +224,10 @@ Audit and safety:
   Typographic dashes in model text become commas before any surface sees
   them, and the system prompt bans them outright, so no replacement glyph
   can appear in the pane.
+- Every command is displayed as one single line: the start of the command only.
+  A heredoc or a very long command keeps that first line with no continuation
+  lines and no `... (N more lines)` suffix. The exact bytes still run and are
+  recorded in the transcript and provider message array.
 - Results are never invented. The model grounds its answer in command output,
   quotes exact values and emits `done`. The system prompt states that rule; the
   loop does not classify the query or stop early after a successful read.

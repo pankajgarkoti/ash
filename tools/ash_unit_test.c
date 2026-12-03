@@ -2776,6 +2776,12 @@ test_standing_instructions(void)
     CHECK(sys && strstr(sys, "You are ash, the agent inside the owner's zsh.") == sys &&
 	  count_str(stub_body, "OVERRIDE-MARK") == 1,
 	  "instr: SYSTEM_PROMPT stays the exact prefix and text stays in system");
+    CHECK(sys && strstr(sys, "Output rules. These bound every reply:") != NULL &&
+	  strstr(sys, "under roughly 240 characters") != NULL &&
+	  strstr(sys, "state: is for machine logs only") != NULL &&
+	  strstr(sys, "Never emit done after a single") != NULL &&
+	  strstr(sys, "A long command returns a shell id") == NULL,
+	  "instr: output rules are in the system element and background claims are gone");
     CHECK(instr_before(sys, INSTR_DIRECTIVE, "Instructions from:") &&
 	  instr_before(sys, SKILL_DIRECTIVE, "Instructions from:"),
 	  "instr: loaded-file headings remain after the prompt directives");

@@ -1,10 +1,10 @@
-<p align="center">
-  <strong style="font-size:2.4rem;letter-spacing:-.06em">ash</strong>
-</p>
+<h1 align="center" style="font-size:3rem;letter-spacing:-.06em;margin-bottom:0">ash</h1>
 
-<p align="center"><sub>ash - zsh fork with an embedded agent inside</sub></p>
+<p align="center"><sub>zsh fork with an embedded agent inside</sub></p>
 
-<p align="center"><strong>The shell is the agent. Replace zsh with ash and you have a coding agent at all times, with no extra dependencies.</strong></p>
+<p align="center"><strong>The shell is the agent.</strong></p>
+
+<p align="center">Make ash your default shell and you have a coding agent at all times, with no extra dependencies.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/zsh-5.9.999.3--test-3b82f6?style=flat-square" alt="zsh version">
@@ -20,9 +20,9 @@
 
 <p align="center"><sub>112 second cut, one continuous shell session. <a href="assets/ash-launch.mp4">Watch the mp4</a>.</sub></p>
 
-<p align="center"><strong>ash has the maximum power to weight ratio of any coding agent. It replaces your zsh wholesale and adds a tiny agentic loop to it.</strong></p>
+<p align="center"><strong>Maximum power to weight ratio of any coding agent.</strong></p>
 
-<p align="center"><sub>It gets unrestricted access to your shell because it is the shell. That tiny shift in perspective allows ash to achieve higher performance than full blown harnesses on most tasks.</sub></p>
+<p align="center">It replaces your zsh wholesale and adds a tiny agentic loop. Because it is the shell, it has unrestricted access to your shell. That tiny shift in perspective lets it outperform full blown harnesses on most tasks.</p>
 
 ---
 
@@ -30,8 +30,8 @@ Opencode and Claude Code are agents that have a shell. ash is a shell that is
 the agent. One prompt takes plain commands and plain English in the same
 session, with no mode switch, no handoff, no second process and no separate
 app. A question that needs a model makes one bounded call to the configured
-provider. Everything else stays in the shell. Replacing zsh with ash adds no
-runtime of its own: no Python, no Node, no Electron, no daemon and no model
+provider. Everything else stays in the shell. Making ash your default shell adds
+no runtime of its own: no Python, no Node, no Electron, no daemon and no model
 server. Routing runs on device on CPU, with the weights compiled in.
 
 ## What it can do now

@@ -2061,11 +2061,18 @@ ash_agent_turn(const char *query, const char *decision_json,
 		     * given in an earlier turn disappeared when a later turn
 		     * ended the loop. The agent_reply transcript row below
 		     * is unchanged. */
-		    if (plain && *plain && n_disp < MAX_DISP) {
-			ash_disp_event_t *d = &disp[n_disp++];
-			memset(d, 0, sizeof(*d));
-			snprintf(d->kind, sizeof(d->kind), "reply");
-			snprintf(d->reply, sizeof(d->reply), "%s", plain);
+		    /* Display hygiene only: the transcript row below keeps
+		     * the raw reply, while the pane shows prose without any
+		     * protocol markup the model leaked into its answer. */
+		    {
+			char *shown = ash_clean_display_reply(plain ? plain : "");
+			if (shown && *shown && n_disp < MAX_DISP) {
+			    ash_disp_event_t *d = &disp[n_disp++];
+			    memset(d, 0, sizeof(*d));
+			    snprintf(d->kind, sizeof(d->kind), "reply");
+			    snprintf(d->reply, sizeof(d->reply), "%s", shown);
+			}
+			free(shown);
 		    }
 		    {
 			char *fields = NULL;
@@ -2280,17 +2287,23 @@ ash_agent_turn(const char *query, const char *decision_json,
     /* ---- Final reply: the model's own words, else the freshest output. ---- */
     {
 	char *answer = NULL;
+	char *shown = NULL;
 	if (have_final_reply)
 	    answer = ash_strdup(final_reply);
 	if (!answer)
 	    answer = ground_answer(last_output);
-	if (answer && *answer && n_disp < MAX_DISP) {
+	if (answer && *answer)
+	    shown = ash_clean_display_reply(answer);
+	/* Compare and emit the cleaned text: an intermediate event already
+	 * went through the same display hygiene, so an unchanged final is
+	 * still recognised and shown only once. */
+	if (shown && *shown && n_disp < MAX_DISP) {
 	    /* Add the final reply only when it is not already the most
 	     * recently displayed reply. An unchanged final has already
 	     * been shown as an intermediate answer, so adding it again
 	     * would duplicate it. Scan back over commands to the last
 	     * reply event; only reply text decides what is most recent. */
-	    char *key = ash_reply_key(answer);
+	    char *key = ash_reply_key(shown);
 	    int i, dup = 0;
 	    for (i = n_disp - 1; i >= 0; i--) {
 		if (!strcmp(disp[i].kind, "reply")) {
@@ -2306,9 +2319,10 @@ ash_agent_turn(const char *query, const char *decision_json,
 		ash_disp_event_t *d = &disp[n_disp++];
 		memset(d, 0, sizeof(*d));
 		snprintf(d->kind, sizeof(d->kind), "reply");
-		snprintf(d->reply, sizeof(d->reply), "%s", answer);
+		snprintf(d->reply, sizeof(d->reply), "%s", shown);
 	    }
 	}
+	free(shown);
 	free(answer);
     }
     reply_block = ash_display_compose(disp, n_disp, cfg.debug,

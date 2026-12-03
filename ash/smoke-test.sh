@@ -217,6 +217,37 @@ pass 'ASH_LEVEL=L0 executed the proposal with no policy gate'
 unset ASH_DEBUG
 
 # ---------------------------------------------------------------------------
+# 5b. A non-interactive ash-call-agent prints the composed display block.
+# Orch delivers briefs through this helper, so the "> command" lines must be
+# visible without going through ash-ask-widget.
+# ---------------------------------------------------------------------------
+export ASH_LEVEL=L1
+CALL_MARKER="$TMP/call-agent.txt"
+rm -f "$CALL_MARKER"
+ASH_FAKE_REPLY=$(printf 'reply: call-agent-ok\npropose: printf CALL-AGENT-OK > %s' "$CALL_MARKER")
+export ASH_FAKE_REPLY
+export ASH_SESSION=ash-smoke-call-agent
+
+"$ZSH" -fc "source '$ASH_ZSH_FILE'; ash-call-agent '? create a benign scratch file'" \
+  >"$TMP/call-agent.out" 2>"$TMP/call-agent.err" || {
+    cat "$TMP/call-agent.out" "$TMP/call-agent.err" >&2
+    fail 'non-interactive ash-call-agent exited non-zero'
+  }
+grep -q 'CALL-AGENT-OK' "$CALL_MARKER" || {
+  cat "$TMP/call-agent.out" "$TMP/call-agent.err" >&2
+  fail 'ash-call-agent proposal was not executed'
+}
+grep -q '> ' "$TMP/call-agent.out" || {
+  cat "$TMP/call-agent.out" "$TMP/call-agent.err" >&2
+  fail 'ash-call-agent did not print a command line'
+}
+grep -q 'call-agent-ok' "$TMP/call-agent.out" || {
+  cat "$TMP/call-agent.out" "$TMP/call-agent.err" >&2
+  fail 'ash-call-agent did not print the final reply'
+}
+pass 'ash-call-agent printed the composed block with a command line'
+
+# ---------------------------------------------------------------------------
 # 6-11. Accepted-Enter route, offline fake replies.  The router runs first for
 # every line; its decision is recorded in the sink before any agent call.  The
 # non-interactive fixture stubs `zle`, so `.accept-line` in the zlog means the

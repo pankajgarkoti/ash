@@ -182,10 +182,20 @@ ash-call-agent() {
   # The wait is sourced, not guessed: ASH_AGENT_TIMEOUT is ash's own provider
   # budget.  When it is unset use a 60 s default that lets the paid model
   # finish.  The bridge derives its provider bound from this same value.
-  local bound="${ASH_AGENT_TIMEOUT:-60}"
+  local bound="${ASH_AGENT_TIMEOUT:-60}" rc
   [[ "$bound" == <1-600> ]] || bound=60
   local -x ASH_ASK_TIMEOUT=$bound
+  # One owner for the busy indicator and the display block. Orch delivers
+  # briefs straight here, so a silent helper left those panes showing only
+  # the final reply and no "> command" lines. Callers must not print again.
+  ash-busy-on
   ash-ask "$1"
+  rc=$?
+  ash-busy-off
+  if (( rc == 0 )) && [[ -n "${ASH_REPLY-}" ]]; then
+    ash-show-output "$ASH_REPLY"
+  fi
+  return "$rc"
 }
 
 # Explicit, opt-in agent turn.  With no query argument and a live ZLE, prompt
@@ -193,8 +203,7 @@ ash-call-agent() {
 # (used by the smoke tests); no minibuffer is attempted there.
 ash-ask-widget() {
   emulate -L zsh
-  local query="${1-}" reply rc
-  local exec_status exec_code exec_cmd exec_out exec_reason msg
+  local query="${1-}" rc
 
   if [[ -z "$query" ]]; then
     if [[ -o zle ]]; then
@@ -207,10 +216,11 @@ ash-ask-widget() {
   fi
   [[ -z "$query" ]] && return 1
 
-  ash-busy-on
+  # ash-call-agent owns the busy indicator and prints the composed display
+  # block on success. Keep the failure paths here so rc and the no-reply
+  # reason stay intact, and so the block is never printed twice.
   ash-call-agent "$query"
   rc=$?
-  ash-busy-off
   if (( rc != 0 )); then
     # A failed turn is not a lost reply: say why instead of a bare message.
     ash-show-output "ash: no reply (agent turn failed, exit $rc)"
@@ -222,12 +232,9 @@ ash-ask-widget() {
   fi
 
   # The bridge already composed the one display block in ASH_REPLY: reply text
-  # plus, when relevant, the executed command and its output.  Never append a
-  # second summary here, and never feed agent text into the editor buffer.
-  reply="${ASH_REPLY-}"
-  msg="$reply"
-  ASH_LAST_REPLY="$msg"
-  ash-show-output "$msg"
+  # plus, when relevant, the executed command and its output.  Never feed
+  # agent text into the editor buffer.
+  ASH_LAST_REPLY="$ASH_REPLY"
   return 0
 }
 
@@ -322,10 +329,8 @@ ash-accept-line() {
   # so the final prompt is clean.  The spinner now runs on that empty line.
   ash-echo-accepted "$line"
   BUFFER=''
-  ash-busy-on
   ash-call-agent "$clean"
   rc=$?
-  ash-busy-off
   unset ASH_ROUTER_DECISION ASH_ROUTE_FORCE
 
   if (( rc != 0 )); then
@@ -337,11 +342,9 @@ ash-accept-line() {
     return 0
   fi
 
-  # One block, composed by the bridge: reply text plus the executed command
-  # and its output where applicable.  Do not append a second summary here.
-  msg="${ASH_REPLY-}"
-  ASH_LAST_REPLY="$msg"
-  ash-show-output "$msg"
+  # ash-call-agent already printed the one composed block. Keep only the
+  # last-reply record here; printing again would duplicate it.
+  ASH_LAST_REPLY="$ASH_REPLY"
   return 0
 }
 

@@ -2298,6 +2298,80 @@ test_protocol_hardening(void)
     CHECK(strstr(r.reply, "reason=done") != NULL,
 	  "protocol: a malformed propose does not abort the loop");
 
+    /* Inline closing markup on the first propose line is cut before the
+     * shell sees it; the clean command still runs. */
+    capture_n = 0;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: echo INLINE-FIRST-MARK</parameter:6124c78e>\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol inline first", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    cmd = exec_command_field(sink, "INLINE-FIRST-MARK");
+    CHECK(cmd && !strcmp(cmd, "echo INLINE-FIRST-MARK"),
+	  "protocol: inline closing tag on the first propose line is removed");
+    free(cmd);
+    CHECK(sink && strstr(sink, "</parameter") == NULL,
+	  "protocol: inline markup never reaches the executed command event");
+
+    /* The same cut applies to continuation lines of a propose. The marker
+     * has no closing '>' here, so whole-line structural_stop does not see
+     * it and the inline truncation is the only guard. */
+    capture_n = 0;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose:\n"
+	     "echo INLINE-CONT-MARK</think:6124c78e\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol inline continuation", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    cmd = exec_command_field(sink, "INLINE-CONT-MARK");
+    CHECK(cmd && strstr(cmd, "echo INLINE-CONT-MARK") != NULL &&
+	  strstr(cmd, "</think") == NULL,
+	  "protocol: inline closing tag on a continuation line is removed");
+    free(cmd);
+
+    /* Literal XML in a reply, including a heredoc body, is not a propose,
+     * so the bytes are left alone. */
+    capture_n = 0;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: literal <item>value</item> in a reply\n"
+	     "cat > %s <<'HD'\n"
+	     "  <item attr=\"x\">value\n"
+	     "HD\n"
+	     "done", path);
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol literal xml in reply", NULL, &r);
+    CHECK(strstr(r.reply, "literal <item>value</item> in a reply") != NULL,
+	  "protocol: literal XML in a reply is untouched");
+    CHECK(strstr(r.reply, "<item attr=\"x\">value") != NULL,
+	  "protocol: literal XML in a heredoc body of a reply is untouched");
+
+    /* A propose whose only text is inline markup becomes empty. It is
+     * audited as malformed with acted false and is never executed. */
+    capture_n = 0;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: </think:6124c78e\n"
+	     "propose: echo AFTER-EMPTY-MARK\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol inline empty", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    {
+	char *line = sink ? sink_line_with(sink,
+					   "\"kind\":\"malformed_proposal\"") : NULL;
+	CHECK(line != NULL && strstr(line, "\"acted\":false") != NULL &&
+	      strstr(line, "\"malformed\":true") != NULL,
+	      "protocol: inline truncation to empty is audited with acted false");
+	free(line);
+    }
+    CHECK(sink && strstr(sink, "\"command\":\"</think") == NULL,
+	  "protocol: inline-only propose is never sent to the shell");
+    cmd = exec_command_field(sink, "AFTER-EMPTY-MARK");
+    CHECK(cmd && !strcmp(cmd, "echo AFTER-EMPTY-MARK"),
+	  "protocol: loop continues after an inline-empty propose");
+    free(cmd);
+
     unlink(path);
     for (i = 0; i < 4; i++)
 	capture_replies[i][0] = '\0';

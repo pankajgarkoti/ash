@@ -29,6 +29,8 @@ The only keybindings changed are the two documented below. The fork does not
 capture keystrokes or terminal bytes: the Enter widget sees the completed
 buffer when zsh accepts the line, not individual key presses.
 
+> Orchestrator spawned agents are documented in `docs/agent-loop.md#orch-agent-mode`, including `orch spawn ... --type ash`, brief delivery, finish reporting, instruction files and the `ASH_*` knobs.
+
 ## Danger: full autonomous execution
 
 **At L1, L2 and L3 the agent executes the command it proposes, with no

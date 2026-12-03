@@ -2168,6 +2168,113 @@ count_str(const char *hay, const char *needle)
     return n;
 }
 
+/* ---- intermediate replies: each accepted reply is shown in turn order ---- */
+static void
+test_intermediate_replies(void)
+{
+    ash_turn_result_t r;
+    const char *a, *b, *c;
+    char *sys1, *sys2;
+
+    set_agent_stub_env(4);
+    setenv("ASH_DEBUG", "0", 1);
+    ash_http = scripted_http;
+
+    /* Two replies in two turns both appear, in the order the model gave
+     * them. The command from turn 1 stays between them. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: IR-FIRST-ANSWER\n"
+	     "propose: echo IR-FIRST-CMD");
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: IR-SECOND-ANSWER\n"
+	     "done");
+    scripted_n = 2; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("two replies", NULL, &r);
+    a = strstr(r.reply, "IR-FIRST-ANSWER");
+    b = strstr(r.reply, "IR-SECOND-ANSWER");
+    c = strstr(r.reply, "IR-FIRST-CMD");
+    CHECK(a && b && a < b,
+	  "intermediate: two replies in two turns both appear in turn order");
+    CHECK(a && b && c && a < c && c < b,
+	  "intermediate: the turn 1 command stays between the two replies");
+
+    /* A reply, then a command in a later turn, then a different final
+     * reply: all three appear in chronological order. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: IR-EARLY-MARK");
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "propose: echo IR-MID-CMD\n"
+	     "reply: IR-LATE-MARK\n"
+	     "done");
+    scripted_n = 2; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("reply then command then reply", NULL, &r);
+    a = strstr(r.reply, "IR-EARLY-MARK");
+    b = strstr(r.reply, "IR-MID-CMD");
+    c = strstr(r.reply, "IR-LATE-MARK");
+    CHECK(a && b && c && a < b && b < c,
+	  "intermediate: reply, later command, different final reply in order");
+
+    /* An unchanged final is not shown a second time. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: IR-ONCE-ONLY\ndone");
+    scripted_n = 1; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("unchanged final", NULL, &r);
+    CHECK(count_str(r.reply, "IR-ONCE-ONLY") == 1,
+	  "intermediate: an unchanged final reply is not duplicated");
+
+    /* An unrelated final instruction does not erase the earlier answer. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: IR-VALUE-IS-42\n"
+	     "propose: echo IR-VALUE-IS-42");
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: Use commas, semicolons, colons or plain sentences.\n"
+	     "done");
+    scripted_n = 2; scripted_i = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("answer then unrelated instruction", NULL, &r);
+    a = strstr(r.reply, "IR-VALUE-IS-42");
+    b = strstr(r.reply, "Use commas, semicolons, colons or plain sentences.");
+    CHECK(a && b && a < b,
+	  "intermediate: an unrelated final instruction preserves the earlier answer");
+
+    /* ASH_NO_INSTRUCTIONS keeps the exact old system element and wire
+     * body when a run emits no reply action at all. */
+    setenv("ASH_NO_INSTRUCTIONS", "1", 1);
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: echo IR-NOREPLY-ONE");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "propose: echo IR-NOREPLY-TWO\ndone");
+    capture_reply_n = 2; capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("no reply byte stability", NULL, &r);
+    CHECK(capture_n == 2,
+	  "intermediate: no-reply run still made exactly two provider calls");
+    sys1 = ash_json_get(capture_bodies[0], "messages[0].content");
+    sys2 = ash_json_get(capture_bodies[1], "messages[0].content");
+    CHECK(sys1 && sys2 && !strcmp(sys1, sys2) &&
+	  strstr(sys1, "You are ash, the agent inside the owner's zsh.") == sys1 &&
+	  !strstr(sys1, "Instructions from:"),
+	  "intermediate: ASH_NO_INSTRUCTIONS system element stays exact with no reply");
+    {
+	const char *x = strstr(capture_bodies[0], "\"messages\":[");
+	const char *y = strstr(capture_bodies[1], "\"messages\":[");
+	const char *end = x ? strstr(x, "],\"reasoning_effort\"") : NULL;
+	size_t plen = (x && end) ? (size_t) (end - x) : 0;
+	CHECK(plen > 0 && y && !strncmp(x, y, plen) && y[plen] == ',',
+	      "intermediate: ASH_NO_INSTRUCTIONS body prefix byte-stable with no reply");
+    }
+    free(sys1); free(sys2);
+    unsetenv("ASH_NO_INSTRUCTIONS");
+
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+    unsetenv("ASH_DEBUG");
+}
+
 static char *
 exec_command_field(const char *sink, const char *marker)
 {
@@ -3316,6 +3423,7 @@ main(int argc, char **argv)
     test_router();
     test_byte_exact_and_display();
     test_batched_command_display();
+    test_intermediate_replies();
     test_grounding_and_no_secret();
     test_fix_and_rerun();
     test_lazy_transcript_dirs();

@@ -16,7 +16,9 @@
  */
 #include "ash_port.h"
 #include "ash_router_model.h"
+#include "oc_honest_router_model.h"
 
+#include <ctype.h>
 #include <math.h>
 #include <regex.h>
 #include <stdarg.h>
@@ -570,6 +572,370 @@ cnn_is_query(const char *text)
     e1 = exp(logit[1] - m);
     free(lower);
     return (e1 / (e0 + e1)) >= 0.5;
+}
+
+/* --------------------------- honest router --------------------------- */
+/* Portable port of tools/honest_router.py.  FNV-1a with a sign bit, a
+ * 2**18-bucket bitset for exact feature dedupe, and the compiled weights in
+ * oc_honest_router_model.h.  The legacy hybrid+cnn functions above stay
+ * available for the parity probe; ash-route below uses this decision. */
+
+static unsigned char honest_seen[OC_HONEST_D / 8];
+
+static uint32_t
+honest_hash(const char *f)
+{
+    uint32_t h = 0x811c9dc5u;
+    const unsigned char *p = (const unsigned char *) f;
+    while (*p) {
+	h ^= *p++;
+	h *= 0x01000193u;
+    }
+    return h;
+}
+
+static void
+honest_add(double *sum, const char *fmt, ...)
+{
+    char buf[512];
+    va_list ap;
+    uint32_t h, idx;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    h = honest_hash(buf);
+    idx = h % OC_HONEST_D;
+    if (honest_seen[idx >> 3] & (1u << (idx & 7)))
+	return;
+    honest_seen[idx >> 3] |= (unsigned char) (1u << (idx & 7));
+    *sum += oc_honest_weights[idx] * (((h >> 16) & 1) ? 1.0 : -1.0);
+}
+
+static int
+honest_word_char(unsigned char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '\'';
+}
+
+static int
+honest_has_flag(const char *t)
+{
+    const char *p;
+    for (p = t; *p; p++) {
+	if (*p != '-')
+	    continue;
+	if (p != t && !isspace((unsigned char) p[-1]))
+	    continue;
+	p++;
+	if (*p == '-')
+	    p++;
+	if (*p && (islower((unsigned char) *p) || isdigit((unsigned char) *p)))
+	    return 1;
+	p--;
+    }
+    return 0;
+}
+
+static int
+honest_has_assign(const char *t)
+{
+    const char *p = t;
+    if (!((*p >= 'a' && *p <= 'z') || *p == '_'))
+	return 0;
+    for (p++; *p && *p != '='; p++)
+	if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_'))
+	    return 0;
+    return *p == '=';
+}
+
+static int
+honest_strong_shell(const char *t)
+{
+    return strchr(t, '|') || strstr(t, "&&") || strstr(t, "||") ||
+	   strchr(t, ';') || strchr(t, '>') || strchr(t, '<') ||
+	   strstr(t, "$(") || strchr(t, '$') || strchr(t, '`') ||
+	   strstr(t, "{{") || honest_has_flag(t) || honest_has_assign(t);
+}
+
+static int
+honest_open_phrase(const char *t)
+{
+    static const char *const P[] = {
+	"please ", "can you ", "could you ", "would you ", "how ", "what ",
+	"why ", "when ", "where ", "who ", "are you ", "is it ", "do you ",
+	"does ", "did ", "tell me ", "help me ", "i need ", "i want ",
+	"we need ", "let me ", "may i ", NULL
+    };
+    int i;
+    size_t n;
+    for (i = 0; P[i]; i++) {
+	n = strlen(P[i]) - 1;	/* drop the trailing space */
+	/* Python uses \b: an apostrophe after "what" is a word boundary. */
+	if (!strncmp(t, P[i], n) &&
+	    (!t[n] || !(isalnum((unsigned char) t[n]) || t[n] == '_')))
+	    return 1;
+    }
+    return 0;
+}
+
+static int
+honest_label_colon(const char *t)
+{
+    int i;
+    if (!(*t >= 'A' && *t <= 'Z') && !(*t >= 'a' && *t <= 'z'))
+	return 0;
+    for (i = 1; i <= 25 && t[i]; i++) {
+	if (t[i] == ':')
+	    return 1;
+	if (!(isalpha((unsigned char) t[i]) || t[i] == ' '))
+	    return 0;
+    }
+    return 0;
+}
+
+static const char *const HONEST_KNOWN_CMDS[] = {
+    "echo", "git", "ls", "cd", "cp", "mv", "rm", "mkdir", "cat", "head",
+    "tail", "grep", "find", "awk", "sed", "jq", "curl", "wget", "ssh",
+    "sudo", "make", "cmake", "go", "python", "python3", "pip", "cargo",
+    "docker", "kubectl", "brew", "npm", "node", "test", "pwd", "who",
+    "whoami", "env", "export", "source", "printf", "true", "false", NULL
+};
+
+static const char *const HONEST_REQUEST_VERBS[] = {
+    "commit", "clean", "delete", "remove", "rename", "undo", "force",
+    "block", "track", "diagnose", "explain", "summarize", "compare",
+    "search", "list", "find", "reboot", "uninstall", "remind", "report",
+    "merge", "build", "fix", "update", "check", NULL
+};
+
+static const char *const HONEST_FUNCTION_WORDS[] = {
+    "a", "an", "the", "to", "of", "and", "or", "that", "with", "is", "are",
+    "was", "were", "for", "from", "this", "it", "you", "your", "not", "no",
+    "if", "then", "else", "when", "while", "note", "sure", "back", "all",
+    "up", "into", "out", "on", "at", "by", "as", "be", "been", "being",
+    "do", "does", "did", "have", "has", "had", "will", "would", "can",
+    "could", "should", "may", "might", "must", "any", "some", "each",
+    "which", "who", "whom", "whose", "what", "where", "why", "how", NULL
+};
+
+static int
+honest_in_list(const char *const *list, const char *w)
+{
+    int i;
+    for (i = 0; list[i]; i++)
+	if (!strcmp(list[i], w))
+	    return 1;
+    return 0;
+}
+
+static int
+honest_rule_decision(const char *lower)
+{
+    const char *t = lower;
+    char first[64];
+    size_t n, len;
+    int i, function_words = 0, known_first = 0;
+
+    while (*t && isspace((unsigned char) *t))
+	t++;
+    if (*t == '?')
+	return 1;
+    if (*t == '!')
+	return 0;
+    if (honest_strong_shell(t))
+	return 0;
+    if (!strncmp(t, "echo", 4) && !honest_word_char(t[4]))
+	return 0;
+    if (honest_open_phrase(t))
+	return 1;
+    if (honest_label_colon(t) && !strchr(t, '/') && !strchr(t, '='))
+	return 1;
+
+    n = 0;
+    while (honest_word_char((unsigned char) t[n]) && n < sizeof(first) - 1) {
+	first[n] = t[n];
+	n++;
+    }
+    first[n] = '\0';
+    known_first = n && honest_in_list(HONEST_KNOWN_CMDS, first);
+    if (n && honest_in_list(HONEST_REQUEST_VERBS, first))
+	return 1;
+    len = strlen(t);
+    if (len >= 6 && !strncmp(t + len - 6, "please", 6) && !known_first)
+	return 1;
+
+    for (i = 0; t[i]; i++) {
+	if (!honest_word_char((unsigned char) t[i]))
+	    continue;
+	n = 0;
+	while (honest_word_char((unsigned char) t[i + n]) && n < 64) {
+	    first[n] = t[i + n];
+	    n++;
+	}
+	first[n] = '\0';
+	if (honest_in_list(HONEST_FUNCTION_WORDS, first))
+	    function_words++;
+	i += n;
+    }
+    if (function_words >= 2 && !strchr(t, '/') && !strchr(t, '=')
+	    && !known_first)
+	return 1;
+    return -1;
+}
+
+static double
+honest_score(const char *lower)
+{
+    char norm[401];
+    char **words = NULL;
+    int nw = 0, cap = 0, i, j, n, nl = 0, inspace = 0;
+    const char *p;
+    double sum = OC_HONEST_INTERCEPT;
+
+    memset(honest_seen, 0, sizeof(honest_seen));
+    /* words = re.findall(r"[a-z0-9']+", lower[:800])[:150] */
+    for (p = lower; *p && p - lower < 800 && nw < 150;) {
+	const char *s;
+	size_t l;
+	while (*p && p - lower < 800 && !honest_word_char((unsigned char) *p))
+	    p++;
+	if (!*p || p - lower >= 800)
+	    break;
+	s = p;
+	while (*p && p - lower < 800 && honest_word_char((unsigned char) *p))
+	    p++;
+	l = (size_t) (p - s);
+	if (nw == cap) {
+	    cap = cap ? cap * 2 : 32;
+	    words = (char **) realloc(words, (size_t) cap * sizeof(char *));
+	}
+	if (!words)
+	    return sum;
+	words[nw++] = ash_strndup(s, l);
+    }
+    /* norm = re.sub(r"\s+", " ", lower)[:400] */
+    for (p = lower; *p && nl < 400; p++) {
+	if (isspace((unsigned char) *p)) {
+	    if (!inspace)
+		norm[nl++] = ' ';
+	    inspace = 1;
+	} else {
+	    norm[nl++] = *p;
+	    inspace = 0;
+	}
+    }
+    if (nl && norm[nl - 1] == ' ')
+	nl--;
+    norm[nl] = '\0';
+
+    for (i = 0; i < nw; i++) {
+	honest_add(&sum, "w:%s", words[i]);
+	if (i + 1 < nw)
+	    honest_add(&sum, "b:%s+%s", words[i], words[i + 1]);
+	if (i + 2 < nw)
+	    honest_add(&sum, "g:%s+%s+%s", words[i], words[i + 1], words[i + 2]);
+    }
+    for (n = 3; n <= 5; n++)
+	for (j = 0; j + n <= nl; j++)
+	    honest_add(&sum, "c%d:%.*s", n, n, norm + j);
+    if (nw) {
+	honest_add(&sum, "first:%s", words[0]);
+	honest_add(&sum, "first2:%s+%s", words[0],
+		   nw > 1 ? words[1] : "");
+	for (i = 0; i < nw && i < 3; i++)
+	    honest_add(&sum, "pos%d:%s", i, words[i]);
+    }
+    if (strchr(lower, '|')) honest_add(&sum, "@0");
+    if (strstr(lower, "&&")) honest_add(&sum, "@1");
+    if (strchr(lower, ';')) honest_add(&sum, "@2");
+    if (strchr(lower, '>') || strchr(lower, '<')) honest_add(&sum, "@3");
+    if (strchr(lower, '$')) honest_add(&sum, "@4");
+    if (strchr(lower, '`') || strstr(lower, "$(")) honest_add(&sum, "@5");
+    if (honest_has_flag(lower)) honest_add(&sum, "@6");
+    if (strchr(lower, '/')) honest_add(&sum, "@7");
+    if (honest_has_assign(lower)) honest_add(&sum, "@8");
+    if (strchr(lower, '*')) honest_add(&sum, "@9");
+    if (strchr(lower, '?')) honest_add(&sum, "@10");
+    if (strchr(lower, '\'') || strchr(lower, '"')) honest_add(&sum, "@11");
+    if (strchr(lower, '(') || strchr(lower, ')')) honest_add(&sum, "@12");
+    if (strpbrk(lower, "{}[]")) honest_add(&sum, "@13");
+    if (strchr(lower, '\n')) honest_add(&sum, "@14");
+    if (strchr(lower, '\t')) honest_add(&sum, "@15");
+    if (strchr(lower, ':')) honest_add(&sum, "@16");
+    if (strchr(lower, ',')) honest_add(&sum, "@17");
+    if (strchr(lower, '.')) honest_add(&sum, "@18");
+    if (strchr(lower, '-')) honest_add(&sum, "@19");
+    if (strchr(lower, '=')) honest_add(&sum, "@20");
+    if (strchr(lower, '~')) honest_add(&sum, "@21");
+    if (*lower && isalpha((unsigned char) *lower) &&
+	*lower >= 'A' && *lower <= 'Z')
+	honest_add(&sum, "@22");
+    honest_add(&sum, "@64");
+    honest_add(&sum, "@%d", 65 + (int) (strlen(lower) / 10 > 120 ? 120 :
+					  strlen(lower) / 10));
+    honest_add(&sum, "@%d", 190 + (nw > 20 ? 20 : nw));
+    honest_add(&sum, strchr(lower, '?') ? "@300-q" : "@300-nq");
+    n = (int) strlen(lower);
+    while (n > 0 && isspace((unsigned char) lower[n - 1]))
+	n--;
+    honest_add(&sum, n > 0 && lower[n - 1] == '?' ? "@301-endq" : "@301-noendq");
+    if (honest_open_phrase(lower))
+	honest_add(&sum, "@306-nl-open");
+    if (honest_strong_shell(lower))
+	honest_add(&sum, "@308-shell");
+
+    for (i = 0; i < nw; i++) {
+	if (words[i])
+	    free(words[i]);
+    }
+    free(words);
+    return sum;
+}
+
+route_t
+ash_honest_parts(const char *text)
+{
+    route_t r;
+    char *lower = lower_dup(text ? text : "");
+    int forced;
+    memset(&r, 0, sizeof(r));
+    if (!lower) {
+	snprintf(r.label, sizeof(r.label), "command");
+	snprintf(r.via, sizeof(r.via), "honest-rule");
+	r.conf = 1.0;
+	r.matched = 1;
+	return r;
+    }
+    forced = honest_rule_decision(lower);
+    if (forced >= 0) {
+	snprintf(r.label, sizeof(r.label), "%s", forced ? "query" : "command");
+	snprintf(r.via, sizeof(r.via), "honest-rule");
+	r.conf = 1.0;
+    } else {
+	double score = honest_score(lower);
+	double p = sigmoid(score);
+	int query = score >= OC_HONEST_THRESHOLD;
+	snprintf(r.label, sizeof(r.label), "%s", query ? "query" : "command");
+	snprintf(r.via, sizeof(r.via), "honest-model");
+	r.conf = ash_round3(query ? p : 1.0 - p);
+    }
+    r.matched = 1;
+    free(lower);
+    return r;
+}
+
+char *
+ash_honest_route(const char *text)
+{
+    route_t r = ash_honest_parts(text);
+    char *buf = (char *) malloc(256);
+    if (!buf)
+	return NULL;
+    snprintf(buf, 256,
+	     "{\"label\":\"%s\",\"confidence\":%.3f,\"via\":\"%s\","
+	     "\"hybrid\":\"%s\",\"cnn\":\"command\"}",
+	     r.label, r.conf, r.via, r.label);
+    return buf;
 }
 
 /* ---------------------------- public API ----------------------------- */

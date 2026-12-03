@@ -700,6 +700,13 @@ static const char *const HONEST_KNOWN_CMDS[] = {
     "whoami", "env", "export", "source", "printf", "true", "false", NULL
 };
 
+static const char *const HONEST_REQUEST_VERBS[] = {
+    "commit", "clean", "delete", "remove", "rename", "undo", "force",
+    "block", "track", "diagnose", "explain", "summarize", "compare",
+    "search", "list", "find", "reboot", "uninstall", "remind", "report",
+    "merge", "build", "fix", "update", "check", NULL
+};
+
 static const char *const HONEST_FUNCTION_WORDS[] = {
     "a", "an", "the", "to", "of", "and", "or", "that", "with", "is", "are",
     "was", "were", "for", "from", "this", "it", "you", "your", "not", "no",
@@ -750,6 +757,8 @@ honest_rule_decision(const char *lower)
     }
     first[n] = '\0';
     known_first = n && honest_in_list(HONEST_KNOWN_CMDS, first);
+    if (n && honest_in_list(HONEST_REQUEST_VERBS, first))
+	return 1;
     len = strlen(t);
     if (len >= 6 && !strncmp(t + len - 6, "please", 6) && !known_first)
 	return 1;

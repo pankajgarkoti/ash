@@ -35,6 +35,10 @@ KNOWN_COMMANDS = frozenset(
     "echo git ls cd cp mv rm mkdir cat head tail grep find awk sed jq curl "
     "wget ssh sudo make cmake go python python3 pip cargo docker kubectl "
     "brew npm node test pwd who whoami env export source printf true false".split())
+REQUEST_VERBS = frozenset(
+    "commit clean delete remove rename undo force block track diagnose "
+    "explain summarize compare search list find reboot uninstall remind "
+    "report merge build fix update check".split())
 MODEL_PATH = os.path.join(ROOT, "models", "oc-honest-router.json")
 _CACHE = {}
 
@@ -121,6 +125,8 @@ def rule_decision(text):
     if LABEL_COLON.match(t) and "/" not in t and "=" not in t:
         return 1
     known_first = bool(words) and words[0] in KNOWN_COMMANDS
+    if words and words[0] in REQUEST_VERBS:
+        return 1
     if t.endswith("please") and not known_first:
         return 1
     function_words = sum(1 for w in words if w in FUNCTION_WORDS)

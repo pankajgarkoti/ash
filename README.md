@@ -18,6 +18,8 @@
 
 <p align="center"><sub>112 second cut, one continuous shell session. <a href="assets/ash-launch.mp4">Watch the mp4</a>.</sub></p>
 
+<p align="center"><sub>Maximum power to weight ratio.</sub></p>
+
 ---
 
 Opencode and Claude Code are agents that have a shell. ash is a shell that is
@@ -27,6 +29,41 @@ app. A question that needs a model makes one bounded call to the configured
 provider. Everything else stays in the shell. Replacing zsh with ash adds no
 runtime of its own: no Python, no Node, no Electron, no daemon and no model
 server. Routing runs on device on CPU, with the weights compiled in.
+
+## What it can do now
+
+Long playground sessions took ash from a shell with an agent to a complete
+editing and task path. It is still one stripped C binary, with the router
+weights compiled in.
+
+- Plain commands and plain English share one prompt. Nothing is routed to a
+  model unless the local router says the line is a question.
+- No policy layer, allowlist, confirmation tier or keyword request
+  classification. Every proposal runs immediately at every level.
+  `ASH_AGENT_ENABLED` is the only opt-in.
+- No numeric turn ceiling. Transcript, output and context windows stay bounded.
+- Images reach the transcript and both provider wires as structured parts.
+- Standing instructions load from `AGENTS.override.md`, `AGENTS.md` and
+  `CLAUDE.md`, from global scope through parent directories to the current
+  directory. The prompt itself teaches that order, plus how to find and read
+  `SKILL.md` files with the shell. Nested instructions are discovered from
+  paths in commands that actually ran.
+- Long commands become managed background jobs with a shell id, output file and
+  automatic completion notification. The prompt returns while the job runs.
+- A turn that executes a tool call always gets one more pass, capped and
+  audited, so the agent gives a final reply instead of ending on a tool call.
+- Intermediate replies stay visible, long commands display as one line, and
+  leaked protocol markup is not executed or shown in final replies.
+- Earlier message-array elements are byte-identical across turns. In a
+  five-turn real provider wire session, prefix reuse measured 99.6 to 99.8
+  percent from turn two onward, with the cached prefix growing from about 6.5
+  KB to 16.7 KB. That is wire-level prefix reuse, not a billed cache claim.
+- Ash shells can act as orchestrator agents with `orch spawn ... --type ash`.
+  Simple bounded work goes there; heavy implementation stays with opencode.
+- Verification on the latest build: 339 C unit checks, 20 smoke tests, router
+  parity 408/408, zsh pty suite 75 successful, 0 failures, 3 skipped, and 219
+  Python unit tests. Every major change was also driven in the playground with
+  real provider turns.
 
 ## Quickstart
 
@@ -151,7 +188,7 @@ owner's opt-in switch for the agent path, not a policy layer.
 
 ## Build and distribution
 
-One binary, `Src/zsh`, stripped, 3,264,456 bytes, with the router weights
+One binary, `Src/zsh`, stripped, 3,284,968 bytes, with the router weights
 compiled in. About 10 MB peak RSS. No runtime interpreter, no model file to
 ship, no wrapper and no model server. It links system `libcurl`, `libsqlite3`
 and OpenSSL, all present in standard installs.

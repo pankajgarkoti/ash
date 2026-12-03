@@ -68,13 +68,13 @@ nonblank_lines(const char *cmd)
  * heredoc continuation are shown ONE PER LINE, each prefixed with "> ", in
  * order (the Python converged behaviour).
  *
- * The bounded single-line summary (first line + "... (N more lines)") is
- * kept ONLY for genuine heredocs, a very long single command, or debug
- * detail. The executed command bytes are never reformatted here. */
+ * Every command is shown as one single-line entry. For a heredoc or a very
+ * long command only the first line is shown, with no continuation lines and
+ * no "... (N more lines)" suffix. The executed bytes are never reformatted
+ * here. */
 static void
 command_block(char **buf, size_t *len, size_t *cap, const char *command,
-	      const char *prefix, const char *cont_prefix, int max_lines,
-	      int normal_mode)
+	      const char *prefix, int normal_mode)
 {
     const char *p = command ? command : "";
     int total, heredoc, batch;
@@ -106,14 +106,11 @@ command_block(char **buf, size_t *len, size_t *cap, const char *command,
 		for (k = 0; k < b - a && k < SHOW_COLS; k++)
 		    line[k] = q[a + k];
 		line[k] = '\0';
-		if (shown < MAX_BATCH_LINES) {
+			if (shown < MAX_BATCH_LINES) {
 		    ash_buf_add(buf, len, cap, "%s%s%s\n", prefix, line,
 				(b - a) > SHOW_COLS ? " ..." : "");
 		    shown++;
 		} else {
-		    ash_buf_add(buf, len, cap,
-				"%s... (%d more commands)\n", cont_prefix,
-				total - MAX_BATCH_LINES);
 		    break;
 		}
 	    }
@@ -123,34 +120,18 @@ command_block(char **buf, size_t *len, size_t *cap, const char *command,
 	}
 	return;
     }
-    /* Bounded single-line summary: heredoc, very long single command, or
-     * debug detail. */
+    /* One entry per command: the first line only, no continuation and no
+     * count suffix, in normal and debug modes alike. */
     {
-	int line_no = 0, shown = 0;
-	while (*p) {
-	    const char *e = strchr(p, '\n');
-	    size_t n = e ? (size_t) (e - p) : strlen(p);
-	    char line[SHOW_COLS + 1];
-	    size_t k;
-	    for (k = 0; k < n && k < SHOW_COLS; k++)
-		line[k] = p[k];
-	    line[k] = '\0';
-	    if (shown < max_lines) {
-		ash_buf_add(buf, len, cap, "%s%s%s\n",
-			    line_no == 0 ? prefix : cont_prefix, line,
-			    n > SHOW_COLS ? " ..." : "");
-		shown++;
-	    } else {
-		break;
-	    }
-	    line_no++;
-	    p = e ? e + 1 : p + n;
-	    if (!e)
-		break;
-	}
-	if (total > max_lines)
-	    ash_buf_add(buf, len, cap, "%s... (%d more lines)\n", cont_prefix,
-			total - max_lines);
+	const char *e = strchr(p, '\n');
+	size_t n = e ? (size_t) (e - p) : strlen(p);
+	char line[SHOW_COLS + 1];
+	size_t k;
+	for (k = 0; k < n && k < SHOW_COLS; k++)
+	    line[k] = p[k];
+	line[k] = '\0';
+	ash_buf_add(buf, len, cap, "%s%s%s\n", prefix, line,
+		    n > SHOW_COLS ? " ..." : "");
     }
 }
 
@@ -221,10 +202,9 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
 	    char *b = NULL;
 	    size_t bl = 0, bc = 0;
 	    if (!debug) {
-		command_block(&b, &bl, &bc, ev->command, "> ", "  ", 1, 1);
+		command_block(&b, &bl, &bc, ev->command, "> ", 1);
 	    } else {
-		command_block(&b, &bl, &bc, ev->command, "ash: executed ", "  ",
-			      SHOW_LINES, 0);
+		command_block(&b, &bl, &bc, ev->command, "ash: executed ", 0);
 		ash_buf_add(&b, &bl, &bc, "exit: %d\n", ev->exit_code);
 		if (ev->output[0]) {
 		    const char *p = ev->output;

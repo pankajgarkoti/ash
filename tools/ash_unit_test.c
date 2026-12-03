@@ -487,9 +487,9 @@ test_byte_exact_and_display(void)
 	got = read_file("/tmp/opencode/ash-unit-heredoc.txt");
 	CHECK(got && !strcmp(got, "  alpha\n    beta\n      gamma\n"),
 	      "byte-exact: heredoc executed with indentation intact");
-	CHECK(strstr(r.reply, "> cat") && strstr(r.reply, "more lines") &&
+	CHECK(strstr(r.reply, "> cat") && !strstr(r.reply, "more lines") &&
 	      !strstr(r.reply, "      gamma") && !strstr(r.reply, "    beta"),
-	      "display: multi-line command shown bounded, not a giant block");
+	      "display: multi-line command shown as one first line only");
 	unsetenv("ASH_FAKE_REPLY"); unsetenv("ASH_LEVEL");
     }
 
@@ -755,14 +755,14 @@ test_batched_command_display(void)
     }
     free(b);
 
-    /* Heredoc keeps the bounded single-line summary, no giant block. */
+    /* Heredoc shows only the start of the command, no count suffix. */
     snprintf(ev[0].command, sizeof(ev[0].command),
 	     "cat > /tmp/opencode/ash-unit-hd.txt <<'PYEOF'\n"
 	     "  alpha\n    beta\n      gamma\nPYEOF");
     b = ash_display_compose(ev, 1, 0, 1, "done", 1, 1, 1, 0, 0);
-    CHECK(b && strstr(b, "> cat") && strstr(b, "more lines") &&
+    CHECK(b && strstr(b, "> cat") && !strstr(b, "more lines") &&
 	  !strstr(b, "    beta"),
-	  "heredoc: bounded single-line summary kept");
+	  "heredoc: first line only, no count suffix");
     free(b);
 
     /* A very long single command stays a single bounded > line. */

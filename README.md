@@ -52,8 +52,8 @@ weights compiled in.
   directory. The prompt itself teaches that order, plus how to find and read
   `SKILL.md` files with the shell. Nested instructions are discovered from
   paths in commands that actually ran.
-- Long commands become managed background jobs with a shell id, output file and
-  automatic completion notification. The prompt returns while the job runs.
+- Commands run in the foreground until they finish. There are no background
+  jobs, shell ids, output files or later completion notifications.
 - A turn that executes a tool call always gets one more pass, capped and
   audited, so the agent gives a final reply instead of ending on a tool call.
 - Intermediate replies stay visible, long commands display as one line, and

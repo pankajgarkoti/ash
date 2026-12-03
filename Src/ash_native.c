@@ -235,7 +235,7 @@ bin_ash_route(char *name, char **argv, UNUSED(Options ops), UNUSED(int func))
 	return 1;
     }
     text = ash_join_argv(argv);
-    decision = ash_router_route(text);
+    decision = ash_honest_route(text);
     if (!decision) {
 	zsfree(text);
 	return 3;

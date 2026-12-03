@@ -294,6 +294,7 @@ int  ash_transcript_agent(const char *kind, const char *extra_fields);
 /* ------------------------------------------------------------------ */
 /* Returns malloc'd decision JSON: {"label":..,"confidence":..,"via":..} */
 char *ash_router_route(const char *text);
+char *ash_honest_route(const char *text);
 void  ash_router_parts(const char *text, char *label, size_t lcap,
 		       double *conf, char *via, size_t vcap);
 

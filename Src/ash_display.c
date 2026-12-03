@@ -213,7 +213,6 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
     size_t len = 0, cap = 0;
     char **seen = NULL;
     int seen_n = 0, seen_cap = 0;
-    char *final_reply = NULL;
     int i, j;
 
     for (i = 0; i < n; i++) {
@@ -256,23 +255,22 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
 		add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap,
 			 ash_strdup(ev->reply));
 	} else if (!strcmp(ev->kind, "reply")) {
-	    free(final_reply);
-	    final_reply = ash_strdup(ev->reply);
+	    /* Show each reply where it was produced, between the commands
+	     * that follow in later turns. add_seen keeps one copy per
+	     * distinct text and drops a repeat. */
+	    char *plain = ash_plain_text(ev->reply);
+	    char *clean = debug ? ash_strdup(plain) : strip_done(plain);
+	    if (clean) {
+		size_t k = strlen(clean);
+		while (k && (clean[k - 1] == '\n' || clean[k - 1] == ' '))
+		    clean[--k] = '\0';
+		if (*clean)
+		    add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap,
+			     ash_strdup(clean));
+		free(clean);
+	    }
+	    free(plain);
 	}
-    }
-
-    if (final_reply && *final_reply) {
-	char *plain = ash_plain_text(final_reply);
-	char *clean = debug ? ash_strdup(plain) : strip_done(plain);
-	if (clean) {
-	    size_t k = strlen(clean);
-	    while (k && (clean[k - 1] == '\n' || clean[k - 1] == ' '))
-		clean[--k] = '\0';
-	    if (*clean)
-		ash_buf_add(&buf, &len, &cap, "%s\n", clean);
-	    free(clean);
-	}
-	free(plain);
     }
 
     if (debug) {
@@ -295,7 +293,6 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
     for (j = 0; j < seen_n; j++)
 	free(seen[j]);
     free(seen);
-    free(final_reply);
     if (len && buf[len - 1] == '\n')
 	buf[--len] = '\0';
     if (!buf) {

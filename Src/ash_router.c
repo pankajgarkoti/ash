@@ -670,8 +670,9 @@ honest_open_phrase(const char *t)
     size_t n;
     for (i = 0; P[i]; i++) {
 	n = strlen(P[i]) - 1;	/* drop the trailing space */
+	/* Python uses \b: an apostrophe after "what" is a word boundary. */
 	if (!strncmp(t, P[i], n) &&
-	    (t[n] == ' ' || t[n] == '\0'))
+	    (!t[n] || !(isalnum((unsigned char) t[n]) || t[n] == '_')))
 	    return 1;
     }
     return 0;

@@ -2056,6 +2056,17 @@ ash_agent_turn(const char *query, const char *decision_json,
 			     plain ? plain : "");
 		    have_final_reply = 1;
 		    turn_new_reply = 1;
+		    /* Show the answer now, in turn order. The old loop only
+		     * added one display event at finalization, so an answer
+		     * given in an earlier turn disappeared when a later turn
+		     * ended the loop. The agent_reply transcript row below
+		     * is unchanged. */
+		    if (plain && *plain && n_disp < MAX_DISP) {
+			ash_disp_event_t *d = &disp[n_disp++];
+			memset(d, 0, sizeof(*d));
+			snprintf(d->kind, sizeof(d->kind), "reply");
+			snprintf(d->reply, sizeof(d->reply), "%s", plain);
+		    }
 		    {
 			char *fields = NULL;
 			size_t fl = 0, fc = 0;
@@ -2274,9 +2285,29 @@ ash_agent_turn(const char *query, const char *decision_json,
 	if (!answer)
 	    answer = ground_answer(last_output);
 	if (answer && *answer && n_disp < MAX_DISP) {
-	    ash_disp_event_t *d = &disp[n_disp++];
-	    snprintf(d->kind, sizeof(d->kind), "reply");
-	    snprintf(d->reply, sizeof(d->reply), "%s", answer);
+	    /* Add the final reply only when it is not already the most
+	     * recently displayed reply. An unchanged final has already
+	     * been shown as an intermediate answer, so adding it again
+	     * would duplicate it. Scan back over commands to the last
+	     * reply event; only reply text decides what is most recent. */
+	    char *key = ash_reply_key(answer);
+	    int i, dup = 0;
+	    for (i = n_disp - 1; i >= 0; i--) {
+		if (!strcmp(disp[i].kind, "reply")) {
+		    char *dk = ash_reply_key(disp[i].reply);
+		    if (dk && key && !strcmp(dk, key))
+			dup = 1;
+		    free(dk);
+		    break;
+		}
+	    }
+	    free(key);
+	    if (!dup) {
+		ash_disp_event_t *d = &disp[n_disp++];
+		memset(d, 0, sizeof(*d));
+		snprintf(d->kind, sizeof(d->kind), "reply");
+		snprintf(d->reply, sizeof(d->reply), "%s", answer);
+	    }
 	}
 	free(answer);
     }

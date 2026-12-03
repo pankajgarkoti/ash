@@ -86,8 +86,9 @@ commands.
    keep their literal bytes. A propose left empty, including one emptied by
    that cut, is audited as
    `malformed_proposal` with `acted:false` and is never executed. A `reply:`
-   becomes the final answer, a `propose:` becomes a command, and `state:` and
-   `done` are logged without becoming commands.
+   is shown immediately as an answer and also becomes the final answer when
+   it is the last distinct reply; a `propose:` becomes a command, and `state:`
+   and `done` are logged without becoming commands.
 5. **Output and execution**: tagged, shell-escaped lines on stdout. `reply:`
    produces `ash_reply '<text>'`. Every `propose:` runs the exact command
    immediately at any level, producing one `ash_exec` line and one `agent_exec`
@@ -216,11 +217,13 @@ Audit and safety:
   as the one-shot path.
 - A reply whose folded form (case, whitespace and punctuation ignored) was
   already shown in this invocation is dropped everywhere: no second
-  `agent_reply` row, no second line in the display block. For a question-only
-  invocation the pane shows only the final reply; the transcript keeps every
-  turn for audit. Typographic dashes in model text become commas before any
-  surface sees them, and the system prompt bans them outright, so no
-  replacement glyph can appear in the pane.
+  `agent_reply` row, no second line in the display block. Every accepted
+  reply is shown when it is produced, in turn order, so an answer given in
+  an earlier turn survives even if a later turn ends the loop with an
+  unrelated final reply. The transcript keeps every turn for audit.
+  Typographic dashes in model text become commas before any surface sees
+  them, and the system prompt bans them outright, so no replacement glyph
+  can appear in the pane.
 - Results are never invented. The model grounds its answer in command output,
   quotes exact values and emits `done`. The system prompt states that rule; the
   loop does not classify the query or stop early after a successful read.
@@ -426,9 +429,9 @@ last turn instead of one reply line per turn. What the block contains depends
 on debug mode (see `.ashrc` below; `ash_debug on` or `ASH_DEBUG=1`, OFF by
 default).
 
-Normal mode shows only the query's result: each executed command's output in
-order, closed by the final reply. No internal tags, no exit codes,
-no turn counts, no stop reasons:
+Normal mode shows the query's result in chronological order: each reply when
+it was given and each executed command's `> command` line, with no internal
+tags, no exit codes, no turn counts and no stop reasons:
 
 ```
 3 scratch/note.txt
@@ -460,6 +463,33 @@ The tagged `ash_done` line stays machine-facing in both modes: the bridge
 relays it, the pane never shows it. One Enter therefore leaves one persistent
 block with correctly paired results. One-turn callers keep their original
 per-reply lines.
+
+#### Intermediate replies in the C loop
+
+The shipped C loop adds a display event as soon as a `reply:` action is
+accepted, with the cleaned text. Replies are therefore shown in the pane in
+the order the model produced them, interleaved with the `> command` lines
+that follow in later turns. At finalization the final answer is added only
+when it is not already the most recently displayed reply, so an unchanged
+final is not shown twice. One copy per distinct reply text is kept. The
+`agent_reply` transcript rows are unchanged and still carry every turn for
+audit.
+
+A run that reported a value in one turn and then ended with an unrelated
+final instruction shows both lines, with the earlier answer preserved:
+
+```
+> cat sub/data.txt
+the value in sub/data.txt is 42
+Use commas, semicolons, colons or plain sentences. Never use em dashes.
+```
+
+Normal mode shows every reply line plus each `> command` line, with no exit
+codes, turn counts or stop reasons. Debug mode keeps the same reply order and
+adds per-command exit codes, the `[ash done]` stop line and the `[ash debug]`
+summary. No new keyword, policy decision, confirmation or refusal was added.
+`ASH_NO_INSTRUCTIONS` still keeps the exact old system element and wire body
+when a run emits no reply.
 
 ## Orch agent mode
 

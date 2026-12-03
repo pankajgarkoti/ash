@@ -265,6 +265,159 @@ ash_plain_text(const char *s)
     return buf;
 }
 
+/* Case-insensitive substring search, so no GNU-only strcasestr is needed. */
+static char *
+ci_find(const char *hay, const char *needle)
+{
+    size_t n = strlen(needle);
+    const char *p;
+    if (!n)
+	return NULL;
+    for (p = hay; *p; p++)
+	if (!strncasecmp(p, needle, n))
+	    return (char *) p;
+    return NULL;
+}
+
+/* Harness closing markers only. Known harness names and any closing tag with
+ * a colon id, such as </think:6124c78e>, count. Literal XML in an answer,
+ * for example </item>, is left alone. */
+static int
+harness_close(const char *p)
+{
+    static const char *names[] = { "think", "parameter", "manager",
+				   "analysis", "antArtifact", NULL };
+    const char *e, *q, *colon = NULL;
+    size_t len;
+    int i;
+
+    if (p[0] != '<' || p[1] != '/')
+	return 0;
+    q = p + 2;
+    if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z')))
+	return 0;
+    e = strchr(q, '>');
+    if (!e)
+	e = q + strlen(q);
+    for (; q < e; q++) {
+	if (*q == ':') {
+	    colon = q;
+	    break;
+	}
+	if (*q == ' ' || *q == '\t' || *q == '\r')
+	    break;
+    }
+    len = (size_t) (q - (p + 2));
+    for (i = 0; names[i]; i++)
+	if (strlen(names[i]) == len &&
+	    !strncasecmp(p + 2, names[i], len))
+	    return 1;
+    return colon != NULL;
+}
+
+/* Display hygiene only. A model sometimes leaks harness markup into its own
+ * answer, for example "done.</think:6124c78e>propose: true". The transcript row, the
+ * provider messages array and the executed command bytes keep the raw text;
+ * only the text shown in the pane is cleaned here.
+ *
+ * Drop whole lines that begin with a protocol tag or a bare done. On other
+ * lines cut harness closing tags, with or without a '>', and cut a trailing
+ * boolean tag such as "propose: true". Literal XML and prose that merely
+ * mentions propose are left alone. Answer text and line order are otherwise
+ * preserved. */
+char *
+ash_clean_display_reply(const char *s)
+{
+    static const char *tags[] = { "propose:", "state:", "reply:" };
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    const char *p = s ? s : "";
+
+    while (*p) {
+	const char *e = strchr(p, '\n');
+	size_t n = e ? (size_t) (e - p) : strlen(p);
+	char *line = ash_strndup(p, n);
+	char *det = ash_strndup(p, n);
+	size_t a = 0, b = n;
+	int drop = 0, changed = 0, i;
+
+	if (!line || !det) {
+	    free(line);
+	    free(det);
+	    break;
+	}
+	while (a < b && (det[a] == ' ' || det[a] == '\t' || det[a] == '\r'))
+	    a++;
+	while (b > a && (det[b - 1] == ' ' || det[b - 1] == '\t' ||
+			 det[b - 1] == '\r'))
+	    b--;
+	det[b] = '\0';
+	memmove(det, det + a, b - a + 1);
+	for (i = 0; i < 3; i++)
+	    if (!strncasecmp(det, tags[i], strlen(tags[i]))) {
+		drop = 1;
+		break;
+	    }
+	if (!strcasecmp(det, "done"))
+	    drop = 1;
+
+	if (!drop) {
+	    char *q = line;
+	    while ((q = strchr(q, '<')) != NULL) {
+		char *gt;
+		if (!harness_close(q)) {
+		    q++;
+		    continue;
+		}
+		gt = strchr(q, '>');
+		if (gt)
+		    memmove(q, gt + 1, strlen(gt + 1) + 1);
+		else
+		    *q = '\0';
+		changed = 1;
+	    }
+	    for (i = 0; i < 3; i++) {
+		char *t = ci_find(line, tags[i]);
+		if (!t)
+		    continue;
+		{
+		    char *v = t + strlen(tags[i]);
+		    while (*v == ' ' || *v == '\t')
+			v++;
+		    if ((!strncasecmp(v, "true", 4) &&
+			 (v[4] == '\0' || v[4] == '\r')) ||
+			(!strncasecmp(v, "false", 5) &&
+			 (v[5] == '\0' || v[5] == '\r'))) {
+			*t = '\0';
+			changed = 1;
+		    }
+		}
+	    }
+	    if (changed) {
+		size_t k = strlen(line);
+		while (k && (line[k - 1] == ' ' || line[k - 1] == '\t' ||
+			     line[k - 1] == '\r'))
+		    line[--k] = '\0';
+	    }
+	}
+	if (!drop && (*line || n == 0))
+	    ash_buf_add(&buf, &len, &cap, "%s\n", line);
+	free(line);
+	free(det);
+	p = e ? e + 1 : p + n;
+	if (!e)
+	    break;
+    }
+    if (len && buf[len - 1] == '\n')
+	buf[--len] = '\0';
+    if (!buf) {
+	buf = (char *) malloc(1);
+	if (buf)
+	    buf[0] = '\0';
+    }
+    return buf;
+}
+
 char *
 ash_reply_key(const char *s)
 {

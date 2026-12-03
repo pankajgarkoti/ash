@@ -22,6 +22,8 @@
 
 <p align="center"><strong>ash has the maximum power to weight ratio of any coding agent. It replaces your zsh wholesale and adds a tiny agentic loop to it.</strong></p>
 
+<p align="center"><sub>It gets unrestricted access to your shell because it is the shell. That tiny shift in perspective allows ash to achieve higher performance than full blown harnesses on most tasks.</sub></p>
+
 ---
 
 Opencode and Claude Code are agents that have a shell. ash is a shell that is

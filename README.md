@@ -20,7 +20,7 @@
 
 <p align="center"><sub>112 second cut, one continuous shell session. <a href="assets/ash-launch.mp4">Watch the mp4</a>.</sub></p>
 
-<p align="center"><sub>Maximum power to weight ratio.</sub></p>
+<p align="center"><strong>ash has the maximum power to weight ratio of any coding agent. It replaces your zsh wholesale and adds a tiny agentic loop to it.</strong></p>
 
 ---
 

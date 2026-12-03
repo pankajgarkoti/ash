@@ -194,6 +194,66 @@ ash_native_cmd_end(int status)
 			   1, status, started);
 }
 
+/* ---- streaming pane writer -------------------------------------------
+ * The C loop hands each finished display block here as soon as it exists.
+ * Write it to stdout and flush at once, so the owner sees a command before
+ * the next provider call. Styling matches ash-show-output exactly: label
+ * lines are dimmed only when NO_COLOR is unset; command output and user
+ * text are never touched. No jobs, no ids, no notifications, no buffering
+ * until the end of the turn. */
+typedef struct {
+    int blocks;
+} ash_stream_state_t;
+
+static int
+ash_stream_label(const char *line, size_t n)
+{
+    static const char *const labels[] = {
+	"ash: executed ", "exit: ", "ash: denied: ", "ash: no reply",
+	"> ", "[ash done] "
+    };
+    size_t i;
+    for (i = 0; i < sizeof(labels) / sizeof(labels[0]); i++) {
+	size_t l = strlen(labels[i]);
+	if (n >= l && !strncmp(line, labels[i], l))
+	    return 1;
+    }
+    return 0;
+}
+
+static void
+ash_stream_emit(const char *block, void *ctx)
+{
+    ash_stream_state_t *st = (ash_stream_state_t *) ctx;
+    const char *p = block ? block : "";
+    char *nc;
+    int no_color;
+
+    if (!*p)
+	return;
+    nc = ash_zenv("NO_COLOR");
+    no_color = nc && *nc;
+    if (nc)
+	zsfree(nc);
+    if (st)
+	st->blocks++;
+    while (*p) {
+	const char *e = strchr(p, '\n');
+	size_t n = e ? (size_t) (e - p) : strlen(p);
+	int dim = !no_color && ash_stream_label(p, n);
+	if (dim)
+	    fputs("\033[2m", stdout);
+	fwrite(p, 1, n, stdout);
+	if (dim)
+	    fputs("\033[22m", stdout);
+	fputc('\n', stdout);
+	if (!e)
+	    break;
+	p = e + 1;
+    }
+    fflush(stdout);
+}
+
 /* Join builtin argv into one malloc'd (zsh-owned) string. */
 static char *
 ash_join_argv(char **argv)
@@ -265,6 +325,7 @@ bin_ash_ask(char *name, char **argv, UNUSED(Options ops), UNUSED(int func))
     char *decision;
     char *force;
     ash_turn_result_t result;
+    ash_stream_state_t stream = { 0 };
 
     /* Opt-in gate first: no agent turn, no provider call, no agent event. */
     if (!ash_env_is_on("ASH_AGENT_ENABLED")) {
@@ -283,13 +344,16 @@ bin_ash_ask(char *name, char **argv, UNUSED(Options ops), UNUSED(int func))
     }
 
     setsparam("ASH_REPLY", ztrdup(""));
+    setsparam("ASH_STREAMED", ztrdup(""));
     setsparam("ASH_EXEC_STATUS", ztrdup(""));
     setsparam("ASH_EXEC_EXIT", ztrdup(""));
     setsparam("ASH_EXEC_COMMAND", ztrdup(""));
     setsparam("ASH_EXEC_OUTPUT", ztrdup(""));
     setsparam("ASH_EXEC_REASON", ztrdup(""));
 
-    ash_agent_turn(query, (decision && *decision) ? decision : NULL, &result);
+    ash_agent_turn_stream(query, (decision && *decision) ? decision : NULL,
+			  &result, ash_stream_emit, &stream);
+    setsparam("ASH_STREAMED", ztrdup(stream.blocks ? "1" : ""));
 
     setsparam("ASH_REPLY", ztrdup(result.reply));
     setsparam("ASH_EXEC_STATUS", ztrdup(result.exec_status));

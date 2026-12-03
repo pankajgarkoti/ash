@@ -136,6 +136,15 @@ ash-show-output() {
   return 0
 }
 
+# The C turn already wrote every display block to the pane as it was
+# produced. Only ZLE needs resyncing below those lines; printing ASH_REPLY
+# again would duplicate the whole block. No-output path for a streamed turn.
+ash-display-sync() {
+  emulate -L zsh
+  [[ -o zle ]] || return 0
+  zle .reset-prompt 2>/dev/null || zle -I
+}
+
 # Reproduce what zsh would have shown for an accepted command: one prompt+ask
 # line in scrollback.  The live line is cleared first so the ask appears once,
 # then BUFFER is emptied by the caller and ZLE redraws a clean empty prompt.
@@ -193,7 +202,13 @@ ash-call-agent() {
   rc=$?
   ash-busy-off
   if (( rc == 0 )) && [[ -n "${ASH_REPLY-}" ]]; then
-    ash-show-output "$ASH_REPLY"
+    if [[ -n "${ASH_STREAMED-}" ]]; then
+      # The builtin streamed the command lines, output, denials and replies
+      # already. Resync only; never print the composed block a second time.
+      ash-display-sync
+    else
+      ash-show-output "$ASH_REPLY"
+    fi
   fi
   return "$rc"
 }

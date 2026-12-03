@@ -1583,10 +1583,42 @@ sl_free(strlist *s)
     memset(s, 0, sizeof(*s));
 }
 
+/* Emit the display events in [from,to) in composed order. Called at a turn
+ * boundary and for the final answer, never mid-turn: a reply slot may still
+ * be updated by a later reply in the same turn, and emitting it twice would
+ * duplicate a line on the pane. At the boundary every event is final, so the
+ * streamed order and text match ASH_REPLY exactly. No extra provider calls,
+ * no background work, and nothing is emitted before a foreground command
+ * finishes. */
+static void
+emit_disp_range(ash_disp_emit_fn emit, void *emit_ctx, int debug,
+		char ***seen, int *seen_n, int *seen_cap,
+		ash_disp_event_t *disp, int from, int to)
+{
+    int i;
+    if (!emit)
+	return;
+    for (i = from; i < to; i++) {
+	char *b = ash_display_event_block(&disp[i], debug);
+	if (b && ash_display_seen_add(seen, seen_n, seen_cap, b)) {
+	    emit(b, emit_ctx);
+	    free(b);
+	}
+    }
+}
+
 /* --------------------------- the loop --------------------------------- */
 int
 ash_agent_turn(const char *query, const char *decision_json,
 	       ash_turn_result_t *result)
+{
+    return ash_agent_turn_stream(query, decision_json, result, NULL, NULL);
+}
+
+int
+ash_agent_turn_stream(const char *query, const char *decision_json,
+		      ash_turn_result_t *result,
+		      ash_disp_emit_fn emit, void *emit_ctx)
 {
     ash_config_t cfg;
     ash_attach_list_t atts;
@@ -1610,6 +1642,8 @@ ash_agent_turn(const char *query, const char *decision_json,
     int first_exec_code = 0;
     char have_deny = 0, deny_reason[256];
     char *reply_block = NULL;
+    char **emit_seen = NULL;
+    int emit_seen_n = 0, emit_seen_cap = 0;
 
     memset(result, 0, sizeof(*result));
     memset(disp, 0, sizeof(disp));
@@ -1747,6 +1781,9 @@ ash_agent_turn(const char *query, const char *decision_json,
 		snprintf(d->reply, sizeof(d->reply), "ash: no reply (%s)",
 			 perr[0] ? perr : "provider failed");
 	    }
+	    emit_disp_range(emit, emit_ctx, cfg.debug, &emit_seen,
+			    &emit_seen_n, &emit_seen_cap,
+			    disp, disp_start, n_disp);
 	    reason = "provider-error";
 	    break;
 	}
@@ -1928,6 +1965,11 @@ ash_agent_turn(const char *query, const char *decision_json,
 	mv_add_turn(&mv, raw, disp + disp_start, n_disp - disp_start);
 	mv_add_dynamic_instructions(&mv, disp + disp_start, n_disp - disp_start);
 	free_actions(actions, na);
+	/* The whole turn is done: every command finished in the foreground and
+	 * the reply slot holds its final text. Show this turn's block now,
+	 * before the next provider call and its tool calls. */
+	emit_disp_range(emit, emit_ctx, cfg.debug, &emit_seen, &emit_seen_n,
+			&emit_seen_cap, disp, disp_start, n_disp);
 	completed = turn;
 
 	if ((saw_done && turn_exec > 0) ||
@@ -1972,6 +2014,7 @@ ash_agent_turn(const char *query, const char *decision_json,
     {
 	char *answer = NULL;
 	char *shown = NULL;
+	int final_start = n_disp;
 	if (have_final_reply)
 	    answer = ash_strdup(final_reply);
 	if (!answer)
@@ -2006,9 +2049,24 @@ ash_agent_turn(const char *query, const char *decision_json,
 		snprintf(d->reply, sizeof(d->reply), "%s", shown);
 	    }
 	}
+	/* The final answer is streamed last. The dup check above keeps an
+	 * unchanged answer off the pane, so it is shown once and only after
+	 * every tool call. */
+	emit_disp_range(emit, emit_ctx, cfg.debug, &emit_seen, &emit_seen_n,
+			&emit_seen_cap, disp, final_start, n_disp);
+	if (emit && cfg.debug) {
+	    char *footer = ash_display_footer(cfg.debug, completed, reason,
+					      cfg.turns, proposals, n_executed,
+					      n_denied, n_duplicates);
+	    if (footer && *footer) {
+		emit(footer, emit_ctx);
+		free(footer);
+	    }
+	}
 	free(shown);
 	free(answer);
     }
+    ash_display_seen_free(emit_seen, emit_seen_n);
     reply_block = ash_display_compose(disp, n_disp, cfg.debug,
 				      completed, reason, cfg.turns,
 				      proposals, n_executed, n_denied,

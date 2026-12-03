@@ -304,6 +304,19 @@ typedef struct {
     char reply[ASH_MAX_OUTPUT];
 } ash_disp_event_t;
 
+/* One event rendered to the exact pane bytes compose would show for it.
+ * malloc'd, no trailing newline; NULL when the event has nothing to show.
+ * Streaming and composition share this so the pane and ASH_REPLY agree. */
+char *ash_display_event_block(const ash_disp_event_t *ev, int debug);
+/* Dedup set shared by the pane writer and compose. Takes ownership of block:
+ * returns 1 when new (caller still owns block), 0 when duplicate (freed). */
+int  ash_display_seen_add(char ***seen, int *n, int *cap, char *block);
+void ash_display_seen_free(char **seen, int n);
+/* Debug audit footer ([ash done] / [ash debug]), malloc'd, no trailing LF. */
+char *ash_display_footer(int debug, int turns, const char *reason,
+			 int max_turns, int proposals, int executed,
+			 int denied, int duplicates);
+
 char *ash_display_compose(ash_disp_event_t *events, int n, int debug,
 			  int turns, const char *reason, int max_turns,
 			  int proposals, int executed, int denied,
@@ -331,5 +344,14 @@ typedef struct {
  * forbids the agent, 3 on provider failure. Never runs Python.          */
 int ash_agent_turn(const char *query, const char *decision_json,
 		   ash_turn_result_t *result);
+
+/* Streaming variant. The loop calls emit once per display block, at the
+ * point the block becomes final (turn boundary, then the final answer), so
+ * a command appears on the pane before the next provider call. emit_ctx is
+ * passed through untouched. No background work, no changed turn semantics. */
+typedef void (*ash_disp_emit_fn)(const char *block, void *emit_ctx);
+int ash_agent_turn_stream(const char *query, const char *decision_json,
+			  ash_turn_result_t *result,
+			  ash_disp_emit_fn emit, void *emit_ctx);
 
 #endif /* ASH_PORT_H */

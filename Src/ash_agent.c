@@ -52,7 +52,9 @@
  * element. They are not new ash rules: no policy, classification or gate. */
 #define ASH_INSTRUCTION_FILES_MAX 8
 #define ASH_INSTRUCTION_BYTES_MAX 32768
-#define ASH_INSTRUCTION_READ_MAX  (256 * 1024)
+#define ASH_INSTRUCTION_READ_MAX  (512 * 1024)
+#define ASH_INSTRUCTION_NAMES_MAX 32
+#define ASH_INSTRUCTION_NAME_MAX  256
 #define ASH_INSTRUCTION_TRUNC_MARK "\n[ash: instruction text truncated]"
 
 /* The system message: ash's identity, protocol and grounding rules. */
@@ -985,7 +987,6 @@ typedef struct {
     char  *path;     /* canonical path, owned */
     char  *text;     /* bounded file bytes, owned */
     size_t len;
-    int    global;   /* global file rather than a project file */
 } instr_file_t;
 
 /* Skip synthetic dependency and VCS trees. Every path component is checked,
@@ -1019,18 +1020,144 @@ instr_path_blocked(const char *path)
     return 0;
 }
 
-static void
+static int
 instr_path(char *out, size_t cap, const char *dir, const char *name)
 {
     size_t n = strlen(dir);
+    int m;
     if (n && dir[n - 1] == '/')
-	snprintf(out, cap, "%s%s", dir, name);
+	m = snprintf(out, cap, "%s%s", dir, name);
     else
-	snprintf(out, cap, "%s/%s", dir, name);
+	m = snprintf(out, cap, "%s/%s", dir, name);
+    return m >= 0 && (size_t) m < cap;
 }
 
-/* Regular readable files only. A file larger than the read cap is cut there.
- * Missing, unreadable and non-regular paths are skipped without a turn error. */
+/* One file per directory. Built-in names follow opencode: override, then
+ * AGENTS.md, then CLAUDE.md. Extra colon-separated names come from
+ * ASH_INSTRUCTION_FALLBACKS, like Codex project_doc_fallback_filenames. */
+static int
+instr_names(char names[ASH_INSTRUCTION_NAMES_MAX][ASH_INSTRUCTION_NAME_MAX])
+{
+    static const char *builtin[] = {
+	"AGENTS.override.md", "AGENTS.md", "CLAUDE.md", NULL
+    };
+    char *extra, *p;
+    int n = 0, i;
+
+    for (i = 0; builtin[i]; i++)
+	snprintf(names[n++], ASH_INSTRUCTION_NAME_MAX, "%s", builtin[i]);
+    extra = ash_env("ASH_INSTRUCTION_FALLBACKS");
+    p = extra;
+    while (p && n < ASH_INSTRUCTION_NAMES_MAX) {
+	char *colon = strchr(p, ':');
+	size_t len;
+	if (colon)
+	    *colon = '\0';
+	len = strlen(p);
+	while (len && (p[0] == ' ' || p[0] == '\t')) {
+	    p++;
+	    len--;
+	}
+	while (len && (p[len - 1] == ' ' || p[len - 1] == '\t'))
+	    len--;
+	if (len && len < ASH_INSTRUCTION_NAME_MAX && !memchr(p, '/', len) &&
+	    !(len == 1 && p[0] == '.') &&
+	    !(len == 2 && p[0] == '.' && p[1] == '.')) {
+	    memcpy(names[n], p, len);
+	    names[n][len] = '\0';
+	    n++;
+	}
+	if (!colon)
+	    break;
+	p = colon + 1;
+    }
+    free(extra);
+    return n;
+}
+
+/* Regular readable files only. A file larger than the 512 KiB read cap is cut
+ * there. Missing, unreadable and non-regular paths are skipped without a turn
+ * error. Empty files are skipped so a later name in the same directory wins. */
+static char *instr_read_file(const char *path, size_t *len);
+
+static char *
+instr_read_nonempty(const char *path, size_t *len)
+{
+    char *text;
+
+    if (instr_path_blocked(path))
+	return NULL;
+    text = instr_read_file(path, len);
+    if (!text || *len == 0) {
+	free(text);
+	return NULL;
+    }
+    return text;
+}
+
+/* First non-empty global file only: opencode config, then Codex home, then
+ * the Claude global file. CODEX_HOME defaults to $HOME/.codex. HOME is always
+ * read from the environment and never hardcoded. */
+static char *
+instr_global(char *found, size_t cap, size_t *len)
+{
+    static const char *names[] = { "AGENTS.override.md", "AGENTS.md", NULL };
+    char *home = ash_env("HOME");
+    char *codex = ash_env("CODEX_HOME");
+    char fallback[4096], path[4096];
+    const char *base;
+    char *text = NULL;
+    int i, m;
+
+    if (!home || !*home) {
+	free(home);
+	free(codex);
+	return NULL;
+    }
+    for (i = 0; i < 2 && !text; i++) {
+	m = snprintf(path, sizeof(path), "%s/.config/opencode/%s",
+		     home, names[i]);
+	if (m >= 0 && (size_t) m < sizeof(path))
+	    text = instr_read_nonempty(path, len);
+    }
+    if (!text) {
+	if (codex && *codex)
+	    base = codex;
+	else {
+	    m = snprintf(fallback, sizeof(fallback), "%s/.codex", home);
+	    base = (m >= 0 && (size_t) m < sizeof(fallback)) ? fallback : NULL;
+	}
+	if (base) {
+	    for (i = 0; i < 2 && !text; i++) {
+		m = snprintf(path, sizeof(path), "%s/%s", base, names[i]);
+		if (m >= 0 && (size_t) m < sizeof(path))
+		    text = instr_read_nonempty(path, len);
+	    }
+	}
+    }
+    if (!text) {
+	m = snprintf(path, sizeof(path), "%s/.claude/CLAUDE.md", home);
+	if (m >= 0 && (size_t) m < sizeof(path))
+	    text = instr_read_nonempty(path, len);
+    }
+    if (text)
+	snprintf(found, cap, "%s", path);
+    free(home);
+    free(codex);
+    return text;
+}
+
+/* Default is opencode order: global, then cwd outward to root. Setting
+ * ASH_INSTRUCTION_ORDER=codex switches only the order to root down to cwd. */
+static int
+instr_codex_order(void)
+{
+    char *v = ash_env("ASH_INSTRUCTION_ORDER");
+    int codex = v && !strcasecmp(v, "codex");
+    free(v);
+    return codex;
+}
+
 static char *
 instr_read_file(const char *path, size_t *len)
 {
@@ -1069,7 +1196,7 @@ instr_read_file(const char *path, size_t *len)
  * marked, then discovery stops. */
 static void
 instr_add(instr_file_t *list, int *n, const char *path, char *text, size_t len,
-	  int global, size_t *budget, int *truncated, int *stop)
+	  size_t *budget, int *truncated, int *stop)
 {
     char *canon;
     size_t keep = len;
@@ -1115,14 +1242,13 @@ instr_add(instr_file_t *list, int *n, const char *path, char *text, size_t len,
     list[*n].path = canon;
     list[*n].text = text;
     list[*n].len = keep;
-    list[*n].global = global;
     (*n)++;
     *budget -= keep;
 }
 
-/* Collect cwd and its ancestors, then walk the list in reverse so the root is
- * read first and files nearest cwd come last. Later files override earlier
- * quoted text by reading order. */
+/* Collect cwd and its ancestors in that order. The caller walks this list
+ * nearest first for opencode or root first for codex. Later files appear
+ * later in the system element, which is the only override mechanism here. */
 static int
 instr_collect_dirs(char dirs[][4096], int cap)
 {
@@ -1159,55 +1285,50 @@ system_with_instructions(void)
     instr_file_t files[ASH_INSTRUCTION_FILES_MAX];
     char dirs[256][4096];
     char path[4096], cwdpath[4096];
-    char *sys = NULL, *home;
+    char names[ASH_INSTRUCTION_NAMES_MAX][ASH_INSTRUCTION_NAME_MAX];
+    char *sys = NULL, *text;
     size_t sl = 0, sc = 0, len = 0, budget = ASH_INSTRUCTION_BYTES_MAX;
-    int n = 0, i, nd, stop = 0, truncated = 0;
-    static const char *names[] = { "AGENTS.md", "CLAUDE.md", NULL };
+    int n = 0, i, k, nd, nn, from, to, step, stop = 0, truncated = 0;
 
     memset(files, 0, sizeof(files));
     ash_buf_add(&sys, &sl, &sc, "%s", SYSTEM_PROMPT);
     if (ash_env_on("ASH_NO_INSTRUCTIONS"))
 	return sys;
 
-    home = ash_env("HOME");
-    if (home && *home) {
-	snprintf(path, sizeof(path), "%s/.config/opencode/AGENTS.md", home);
-	if (!instr_path_blocked(path)) {
-	    char *text = instr_read_file(path, &len);
-	    if (text)
-		instr_add(files, &n, path, text, len, 1,
-			  &budget, &truncated, &stop);
-	}
-    }
-    free(home);
+    text = instr_global(path, sizeof(path), &len);
+    if (text)
+	instr_add(files, &n, path, text, len,
+		  &budget, &truncated, &stop);
 
     if (!stop) {
+	nn = instr_names(names);
 	nd = instr_collect_dirs(dirs, 256);
-	for (i = nd - 1; i >= 0 && !stop; i--) {
-	    int k;
-	    for (k = 0; names[k] && !stop; k++) {
-		instr_path(cwdpath, sizeof(cwdpath), dirs[i], names[k]);
-		if (instr_path_blocked(cwdpath))
+	if (instr_codex_order()) {
+	    from = nd - 1;
+	    to = -1;
+	    step = -1;
+	} else {
+	    from = 0;
+	    to = nd;
+	    step = 1;
+	}
+	for (i = from; i != to && !stop; i += step) {
+	    for (k = 0; k < nn && !stop; k++) {
+		if (!instr_path(cwdpath, sizeof(cwdpath), dirs[i], names[k]))
 		    continue;
-		{
-		    char *text = instr_read_file(cwdpath, &len);
-		    if (text)
-			instr_add(files, &n, cwdpath, text, len, 0,
-				  &budget, &truncated, &stop);
-		}
+		text = instr_read_nonempty(cwdpath, &len);
+		if (!text)
+		    continue;
+		instr_add(files, &n, cwdpath, text, len,
+			  &budget, &truncated, &stop);
+		break; /* exactly one instruction file per directory */
 	    }
 	}
     }
 
-    for (i = 0; i < n && sys; i++) {
-	if (files[i].global)
-	    ash_buf_add(&sys, &sl, &sc, "\n\nGlobal standing instructions:\n%.*s",
-			(int) files[i].len, files[i].text);
-	else
-	    ash_buf_add(&sys, &sl, &sc,
-			"\n\nProject instructions from %s:\n%.*s",
-			files[i].path, (int) files[i].len, files[i].text);
-    }
+    for (i = 0; i < n && sys; i++)
+	ash_buf_add(&sys, &sl, &sc, "\n\nInstructions from: %s\n%.*s",
+		    files[i].path, (int) files[i].len, files[i].text);
     if (truncated && sys)
 	ash_buf_add(&sys, &sl, &sc, "%s", ASH_INSTRUCTION_TRUNC_MARK);
     for (i = 0; i < n; i++) {

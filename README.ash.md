@@ -188,6 +188,10 @@ the stock shell hooks instead, set `ASH_NATIVE_DISABLED=1`.
 | `ASH_ROUTER_DECISION` | unset | internal: router JSON passed from widget to builtin |
 | `ASH_ROUTE_FORCE` | unset | internal: post-router `query` / `shell` force |
 | `ASH_NATIVE_DISABLED` | unset | suppress native command events |
+| `ASH_NO_INSTRUCTIONS` | unset | `1` keeps the original system element with no instruction files |
+| `ASH_INSTRUCTION_ORDER` | `opencode` | `codex` loads project files root down to cwd instead |
+| `ASH_INSTRUCTION_FALLBACKS` | unset | extra colon-separated project filenames after built-in `CLAUDE.md` |
+| `CODEX_HOME` | `$HOME/.codex` | global instruction search after `$HOME/.config/opencode` |
 
 ## Safety rules
 

@@ -491,6 +491,38 @@ summary. No new keyword, policy decision, confirmation or refusal was added.
 `ASH_NO_INSTRUCTIONS` still keeps the exact old system element and wire body
 when a run emits no reply.
 
+## Orch agent mode
+
+`orch spawn NAME CWD BRIEF --type ash` creates a tmux window running a plain
+ash shell agent. The orchestrator writes a `.zshrc` that enables the agent,
+then its start-check waits for the prompt and sends
+`ash-call-agent "Read <brief> and do it."` to that pane. The brief itself adds
+the finish footer, so the agent reports with `orch done NAME "<result>"`.
+Ash is the default agent type during the trial. `ORCH_DEFAULT_TYPE` can change
+that default, and `--type opencode` opts out and keeps the opencode TUI path.
+
+An ash spawned this way loads the same standing instructions as any other
+ash agent turn. Global scope loads `~/.config/opencode/AGENTS.md` when it is
+the first non-empty global file, with `AGENTS.override.md` taking precedence.
+Project scope then loads `AGENTS.md` or `CLAUDE.md` from the current directory
+outward, with `AGENTS.override.md` first in each directory. Setting
+`ASH_INSTRUCTION_ORDER=codex` changes only that order to root down to the
+current directory. After a turn, dynamic discovery also adds instruction files
+from paths seen in the exact commands that ran. See the instruction sections
+above for precedence, budgets and deduplication.
+
+The env knobs used here are short and factual:
+
+- `ASH_AGENT_ENABLED`: owner opt-in gate for the agent path.
+- `ASH_AGENT_MODEL`: model spec, ahead of `.ashrc` and the built-in default.
+- `ASH_LEVEL`: level label `L0` through `L3`; every level executes proposals.
+- `ASH_NO_INSTRUCTIONS=1`: keep the original system element, no loaded files.
+- `ASH_NO_DYNAMIC_INSTRUCTIONS=1`: disable discovery from executed commands.
+- `ASH_INSTRUCTION_FALLBACKS`: extra project file names, colon separated.
+- `ASH_INSTRUCTION_ORDER=codex`: root down project order.
+- `ASH_BG_AFTER`: foreground wait in seconds before a proposal becomes a
+  managed background job.
+
 ## No policy layer
 
 The shipped C loop has no policy layer and no keyword policy. `Src/ash_agent.c`

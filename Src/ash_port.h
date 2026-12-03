@@ -62,6 +62,7 @@ char  *ash_json_escape(const char *s);        /* value escaped, no quotes */
 char  *ash_one_line(const char *s);           /* \r\n,\r,\n,\ -> \\n,\\ */
 char  *ash_unline(const char *s);             /* inverse for run/show     */
 char  *ash_plain_text(const char *s);         /* typographic dashes -> ,  */
+char  *ash_clean_display_reply(const char *s); /* strip leaked tags, view only */
 char  *ash_reply_key(const char *s);          /* folded dedupe key        */
 void   ash_buf_add(char **buf, size_t *len, size_t *cap, const char *fmt, ...);
 char  *ash_now_iso(char *out, size_t cap);    /* ISO8601 milliseconds    */

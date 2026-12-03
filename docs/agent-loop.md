@@ -479,6 +479,16 @@ final is not shown twice. One copy per distinct reply text is kept. The
 `agent_reply` transcript rows are unchanged and still carry every turn for
 audit.
 
+Protocol markup that a model leaks into its own answer is display hygiene
+only. The pane drops whole lines beginning with `reply:`, `propose:`, `state:`
+or a bare `done`, cuts XML-like closing tags including harness ids such as
+`</parameter:6124c78e>`, and cuts a trailing boolean tag such as
+`propose: true`. Prose that merely mentions propose is left alone, answer text and line
+order stay intact, and a reply that becomes empty is not shown at all while
+earlier replies with real content are still shown. The raw `agent_reply` row,
+the provider messages array and the executed command bytes are untouched, so
+this adds no policy, classification, confirmation or refusal.
+
 A run that reported a value in one turn and then ended with an unrelated
 final instruction shows both lines, with the earlier answer preserved:
 

@@ -237,18 +237,23 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
 	} else if (!strcmp(ev->kind, "reply")) {
 	    /* Show each reply where it was produced, between the commands
 	     * that follow in later turns. add_seen keeps one copy per
-	     * distinct text and drops a repeat. */
+	     * distinct text and drops a repeat. The hygiene pass is also
+	     * applied here so a caller that composes a reply event with
+	     * leaked markup gets the same clean pane text. */
 	    char *plain = ash_plain_text(ev->reply);
-	    char *clean = debug ? ash_strdup(plain) : strip_done(plain);
-	    if (clean) {
-		size_t k = strlen(clean);
-		while (k && (clean[k - 1] == '\n' || clean[k - 1] == ' '))
-		    clean[--k] = '\0';
-		if (*clean)
+	    char *clean = ash_clean_display_reply(plain ? plain : "");
+	    char *shown = debug ? clean : strip_done(clean ? clean : "");
+	    if (shown) {
+		size_t k = strlen(shown);
+		while (k && (shown[k - 1] == '\n' || shown[k - 1] == ' '))
+		    shown[--k] = '\0';
+		if (*shown)
 		    add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap,
-			     ash_strdup(clean));
-		free(clean);
+			     ash_strdup(shown));
+		if (shown != clean)
+		    free(shown);
 	    }
+	    free(clean);
 	    free(plain);
 	}
     }

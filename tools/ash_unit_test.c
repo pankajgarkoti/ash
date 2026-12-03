@@ -279,10 +279,13 @@ test_no_policy_and_no_keywords(void)
 	     "propose: printf 'FOURTH\\n' >> %s\n"
 	     "propose: wc -l < %s\n"
 	     "done", note, note);
-    scripted_n = 2; scripted_i = 0;
+    /* The tool turn said done, so a final-reply turn follows it. */
+    snprintf(scripted[2], sizeof(scripted[2]),
+	     "reply: committed the change\ndone");
+    scripted_n = 3; scripted_i = 0;
     memset(&r, 0, sizeof(r));
     ash_agent_turn("commit this", NULL, &r);
-    CHECK(scripted_i == 2,
+    CHECK(scripted_i == 3,
 	  "no-keyword: 'commit this' ran to done, not stopped after one read");
     got = read_file(note);
     CHECK(got && strstr(got, "FOURTH"),
@@ -297,7 +300,9 @@ test_no_policy_and_no_keywords(void)
     snprintf(scripted[0], sizeof(scripted[0]),
 	     "reply: made the marker\npropose: printf x > %s\n"
 	     "done", marker);
-    scripted_n = 1; scripted_i = 0;
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: made the marker\ndone");
+    scripted_n = 2; scripted_i = 0;
     memset(&r, 0, sizeof(r));
     ash_agent_turn("clean this up", NULL, &r);
     got = read_file(marker);
@@ -587,14 +592,16 @@ test_fix_and_rerun(void)
 	     "propose: printf 'echo 42\\n' > %s\n"
 	     "propose: sh %s\n"
 	     "done", script, script);
-    scripted_n = 2; scripted_i = 0;
+    snprintf(scripted[2], sizeof(scripted[2]),
+	     "reply: total revenue is 42\ndone");
+    scripted_n = 3; scripted_i = 0;
     ash_http = scripted_http;
     memset(&r, 0, sizeof(r));
     ash_agent_turn("fix report.sh and run it again. report the total revenue",
 		   NULL, &r);
-    CHECK(scripted_i == 2,
-	  "fix-and-rerun: completed in 2 turns (bound 4), no extra calls");
-    CHECK(strstr(r.reply, "[ash done] turns=2/4 reason=done") != NULL,
+    CHECK(scripted_i == 3,
+	  "fix-and-rerun: two tool turns plus the final-reply turn (bound 4)");
+    CHECK(strstr(r.reply, "[ash done] turns=3/4 reason=done") != NULL,
 	  "fix-and-rerun: self-stop on done inside the bound");
     CHECK(strstr(r.reply, "total revenue is 42") != NULL,
 	  "fix-and-rerun: grounded final sentence");
@@ -625,14 +632,14 @@ test_fix_and_rerun(void)
 		 "propose: wc -l < %s\n"
 		 "done", note, note, note);
 	snprintf(scripted[3], sizeof(scripted[3]),
-		 "reply: TOO-LATE\ndone");
+		 "reply: The file now has 3 lines.\ndone");
 	scripted_n = 4; scripted_i = 0;
 	memset(&r, 0, sizeof(r));
 	ash_agent_turn("In scratch/note.txt, add a line called FOURTH using "
 		       "one command, then add a line called FIFTH using a "
 		       "second command, then report the line count and stop.",
 		       NULL, &r);
-	CHECK(scripted_i == 3,
+	CHECK(scripted_i == 4,
 	      "duplicate: NOT completion, loop continued to the pending writes");
 	got = read_file(note);
 	CHECK(got && strstr(got, "FOURTH") && strstr(got, "FIFTH"),
@@ -2173,6 +2180,175 @@ count_str(const char *hay, const char *needle)
     return n;
 }
 
+/* ---- mandatory final reply after a tool call ---- */
+static void
+test_final_pass(void)
+{
+    ash_turn_result_t r;
+    char *sink, *line, mark[64];
+    const char *a, *b, *end, *prev;
+    size_t plen;
+    int i, ok;
+
+    /* 1 and 2. A reply that runs a tool and says done is not the end. It
+     * forces exactly one more provider call, which gives the final reply
+     * with done and no tool and stops at two calls, even with ASH_TURNS=1. */
+    ash_transcript_set_session("ash-unit-finalpass-two");
+    set_agent_stub_env(1);
+    setenv("ASH_DEBUG", "1", 1);   /* reason strings are a debug display line */
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: looking for the skill\n"
+	     "propose: echo FP-TOOL-MARK\n"
+	     "done");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: the color report is blue\ndone");
+    capture_reply_n = 2; capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("find the color report", NULL, &r);
+    CHECK(capture_n == 2,
+	  "final-pass: tool call plus done triggers a second provider call");
+    CHECK(strstr(r.reply, "the color report is blue") != NULL,
+	  "final-pass: the extra turn supplies the final reply");
+    CHECK(strstr(r.reply, "reason=done") != NULL,
+	  "final-pass: final reply with done and no tool stops normally");
+    CHECK(capture_bodies[1] && strstr(capture_bodies[1],
+	  "The previous turn ran commands. You must now give the final reply "
+	  "with no further tools.") != NULL,
+	  "final-pass: a USER note is appended before the next provider call");
+    CHECK(capture_bodies[1] &&
+	  strstr(capture_bodies[1], "command: echo FP-TOOL-MARK") != NULL,
+	  "final-pass: the executed tool stays in the ordered messages array");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"kind\":\"final_pass_required\"") != NULL &&
+	  strstr(sink, "\"turn\":1") != NULL &&
+	  strstr(sink, "\"granted\":true") != NULL,
+	  "final-pass: final_pass_required is audited with the turn number");
+    line = sink ? sink_line_with(sink, "\"kind\":\"agent_done\"") : NULL;
+    CHECK(line && strstr(line, "\"reason\":\"done\"") != NULL,
+	  "final-pass: agent_done keeps reason done after the final reply");
+    free(line);
+
+    /* 3 and 7. Two tool turns each force their own final pass, and every
+     * earlier messages element stays byte-identical as notes append. */
+    ash_transcript_set_session("ash-unit-finalpass-chain");
+    for (i = 1; i <= 2; i++) {
+	snprintf(mark, sizeof(mark), "FP-CHAIN-MARK-%d", i);
+	snprintf(capture_replies[i - 1], sizeof(capture_replies[0]),
+		 "reply: step %d\npropose: echo %s\ndone", i, mark);
+    }
+    snprintf(capture_replies[2], sizeof(capture_replies[0]),
+	     "reply: both steps are done\ndone");
+    capture_reply_n = 3; capture_n = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("run two steps and report", NULL, &r);
+    CHECK(capture_n == 3,
+	  "final-pass: each tool turn forces its own final-reply pass");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && count_str(sink, "\"kind\":\"final_pass_required\"") == 2,
+	  "final-pass: two forced passes are audited in a chain");
+    CHECK(sink && strstr(sink, "\"turn\":2") != NULL,
+	  "final-pass: the second event carries its turn number");
+    CHECK(strstr(r.reply, "both steps are done") != NULL &&
+	  strstr(r.reply, "FP-CHAIN-MARK-1") != NULL &&
+	  strstr(r.reply, "FP-CHAIN-MARK-2") != NULL,
+	  "final-pass: both commands and the final reply are displayed");
+    ok = 1;
+    for (i = 0; i < capture_n - 1; i++) {
+	a = strstr(capture_bodies[i], "\"messages\":[");
+	b = strstr(capture_bodies[i + 1], "\"messages\":[");
+	end = a ? strstr(a, "],\"reasoning_effort\"") : NULL;
+	plen = (a && end) ? (size_t) (end - a) : 0;
+	if (!plen || !b || strncmp(a, b, plen) || b[plen] != ',')
+	    ok = 0;
+    }
+    CHECK(ok, "final-pass: earlier messages stay byte-identical as notes append");
+
+    /* 4. A done with no tool call still stops after one call, with no
+     * forced pass event. */
+    ash_transcript_set_session("ash-unit-finalpass-one");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: only an answer\ndone");
+    capture_reply_n = 1; capture_n = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("no tools needed", NULL, &r);
+    CHECK(capture_n == 1,
+	  "final-pass: done without a tool call stops after one provider call");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"kind\":\"final_pass_required\"") == NULL,
+	  "final-pass: no forced pass when no tool ran");
+
+    /* 5. The cap stops a model that runs a tool and emits done on every
+     * turn. The pass that cannot be granted is audited as well. */
+    ash_transcript_set_session("ash-unit-finalpass-cap");
+    set_agent_stub_env(0);
+    setenv("ASH_DEBUG", "1", 1);
+    for (i = 0; i <= ASH_FINAL_PASS_MAX; i++) {
+	snprintf(mark, sizeof(mark), "FP-CAP-MARK-%d", i + 1);
+	snprintf(capture_replies[i], sizeof(capture_replies[0]),
+		 "reply: step %d\npropose: echo %s\ndone", i + 1, mark);
+    }
+    capture_reply_n = ASH_FINAL_PASS_MAX + 1; capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("keep working and report", NULL, &r);
+    CHECK(capture_n == ASH_FINAL_PASS_MAX + 1,
+	  "final-pass: cap stops after eight forced passes and one denied turn");
+    CHECK(strstr(r.reply, "reason=final-pass-limit") != NULL,
+	  "final-pass: stop reason is final-pass-limit at the cap");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && count_str(sink, "\"kind\":\"final_pass_required\"") ==
+	  ASH_FINAL_PASS_MAX + 1,
+	  "final-pass: all forced pass events are audited at the cap");
+    CHECK(sink && strstr(sink, "\"granted\":false") != NULL,
+	  "final-pass: the denied event is audited with granted false");
+    line = sink ? sink_line_with(sink, "\"kind\":\"agent_done\"") : NULL;
+    CHECK(line && strstr(line, "\"reason\":\"final-pass-limit\"") != NULL,
+	  "final-pass: agent_done records the cap reason");
+    free(line);
+
+    /* 6. A backgrounded command still ends the turn unconditionally, even
+     * with a done in the same reply, and never gets a final pass. */
+    ash_transcript_set_session("ash-unit-finalpass-bg");
+    set_agent_stub_env(1);
+    setenv("ASH_DEBUG", "1", 1);
+    setenv("ASH_BG_AFTER", "1", 1);
+    unsetenv("ASH_ATTACH");
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: launching\n"
+	     "propose: sleep 2; echo FP-BG-MARK\n"
+	     "done");
+    capture_reply_n = 1; capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("launch and stop", NULL, &r);
+    CHECK(capture_n == 1,
+	  "final-pass: a backgrounded command stops with no extra provider call");
+    CHECK(strstr(r.reply, "reason=backgrounded") != NULL,
+	  "final-pass: background exception keeps reason backgrounded");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"kind\":\"final_pass_required\"") == NULL &&
+	  strstr(sink, "\"kind\":\"background_pending\"") != NULL,
+	  "final-pass: background pending is audited instead of a forced pass");
+    line = sink ? sink_line_with(sink, "\"kind\":\"background_pending\"") : NULL;
+    {
+	char *file = line ? ash_json_get(line, "output_file") : NULL;
+	CHECK(wait_bg_status(file, 5000),
+	      "final-pass: the background job keeps running after the turn");
+	setenv("ASH_FAKE_REPLY", "reply: idle\ndone", 1);
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn("quiesce", NULL, &r);
+	unsetenv("ASH_FAKE_REPLY");
+	free(file);
+    }
+    free(line);
+    unsetenv("ASH_BG_AFTER");
+    unsetenv("ASH_DEBUG");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+    ash_transcript_set_session("ash-unit");
+}
+
 /* ---- intermediate replies: each accepted reply is shown in turn order ---- */
 static void
 test_intermediate_replies(void)
@@ -2252,12 +2428,13 @@ test_intermediate_replies(void)
 	     "propose: echo IR-NOREPLY-ONE");
     snprintf(capture_replies[1], sizeof(capture_replies[1]),
 	     "propose: echo IR-NOREPLY-TWO\ndone");
-    capture_reply_n = 2; capture_n = 0;
+    snprintf(capture_replies[2], sizeof(capture_replies[2]), "done");
+    capture_reply_n = 3; capture_n = 0;
     ash_http = capture_http;
     memset(&r, 0, sizeof(r));
     ash_agent_turn("no reply byte stability", NULL, &r);
-    CHECK(capture_n == 2,
-	  "intermediate: no-reply run still made exactly two provider calls");
+    CHECK(capture_n == 3,
+	  "intermediate: no-reply tool turn plus its final-reply call");
     sys1 = ash_json_get(capture_bodies[0], "messages[0].content");
     sys2 = ash_json_get(capture_bodies[1], "messages[0].content");
     CHECK(sys1 && sys2 && !strcmp(sys1, sys2) &&
@@ -2510,6 +2687,8 @@ test_protocol_hardening(void)
 	     "</think>\n"
 	     "propose: echo AFTER-MALFORMED-MARK\n"
 	     "done");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]), "done");
+    capture_reply_n = 2;
     memset(&r, 0, sizeof(r));
     ash_agent_turn("protocol malformed", NULL, &r);
     sink = read_file(ash_transcript_sink_path());
@@ -3586,6 +3765,7 @@ main(int argc, char **argv)
     test_make_red_reaches_array();
     test_prior_history_chronological();
     test_agent_byte_stable_prefix();
+    test_final_pass();
     test_unlimited_turns_past_eight();
     test_capture_classify_and_bounds();
     test_wire_role_sequences();

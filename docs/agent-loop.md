@@ -248,12 +248,15 @@ The C loop in `Src/ash_agent.c` is the path built into `Src/zsh`. It resolves
 - a positive integer: an explicit bound, capped at 500;
 - a malformed or negative value: one turn, the smallest explicit bound.
 
-It stops on `done`, a provider error (`provider-error`), three consecutive turns
-with no new command or reply (`duplicate-stall`, which covers repeated
-proposals with no pending work), an explicit bound, or an owner interrupt. One
-or two stalled turns do not stop it: a duplicate is never completion, and the
-pending writes may arrive on the next turn. Reaching an explicit bound without
-`done` still ends with `reason=max-turns`.
+It stops on `done` with no tool call in that turn, a provider error
+(`provider-error`), three consecutive turns with no new command or reply
+(`duplicate-stall`, which covers repeated proposals with no pending work), an
+explicit bound, or an owner interrupt. A `done` in a turn that ran a command is
+not a stop: it forces a final-reply pass, as described below, and that pending
+pass extends an explicit bound by one call. One or two stalled turns do not
+stop it: a duplicate is never completion, and the pending writes may arrive on
+the next turn. Reaching an explicit bound without `done` still ends with
+`reason=max-turns`.
 
 The `agent_done` audit keeps `turns` and `reason` and writes
 `"max_turns":"unlimited"` when no bound is set. In debug mode the stop line is
@@ -504,6 +507,48 @@ adds per-command exit codes, the `[ash done]` stop line and the `[ash debug]`
 summary. No new keyword, policy decision, confirmation or refusal was added.
 `ASH_NO_INSTRUCTIONS` still keeps the exact old system element and wire body
 when a run emits no reply.
+
+#### Mandatory final reply after a tool call
+
+A `done` in the same reply that ran one or more commands is not treated as a
+finished answer. The model still owes a final reply, so the loop forces one
+more provider turn. That turn is an ordinary provider turn: its reply, exec
+and `done` actions are parsed and handled exactly like any other turn. If it
+gives a final reply with `done` and runs no command, the loop stops there with
+`reason=done`. If it runs more commands, those run and another final pass is
+required after the last tool call. This is the n+1 rule: every turn that ends
+on a tool call gets one more turn to state the result.
+
+The forced pass is appended to the ordered `messages` array as a USER element
+after the turn's own assistant, tool and dynamic-instruction elements:
+
+```
+The previous turn ran commands. You must now give the final reply with no further tools.
+```
+
+Nothing earlier in the array is rewritten, so the cacheable prefix stays byte
+identical. This is a note in the user data, not a new system instruction, a
+keyword request classifier, a confirmation or a refusal. The system element is
+unchanged.
+
+Each detected final pass writes a `final_pass_required` transcript event with
+the turn number, a 1-based `pass` count and `granted: true` or `false`. The
+count of forced passes is bounded by `ASH_FINAL_PASS_MAX` (8, defined in
+`Src/ash_port.h`). When a ninth final pass is demanded, no note is appended,
+the loop stops with `reason=final-pass-limit`, and the denied event plus the
+`agent_done` record are still audited. An explicit `ASH_TURNS` bound does not
+cut off a pending final pass: the extra call still happens so a tool call is
+never the last thing the agent said.
+
+The background exception is unconditional and runs first. A command that
+becomes a background job ends the turn immediately with `background_pending`
+audited and `reason=backgrounded`, even if the model also emitted `done`. No
+final pass is forced for that turn, and no wait happens. Completion is still
+injected before the first provider call of a later run.
+
+This fixes a real failure: a model said "Finding the color-reporting skill",
+ran a `find`, emitted `done` in that same reply and ended with no final answer.
+The forced pass makes it state the result instead.
 
 ## Orch agent mode
 

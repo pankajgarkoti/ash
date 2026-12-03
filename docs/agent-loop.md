@@ -257,30 +257,58 @@ There is no policy gate and no attempt cap.
 
 At each agent turn the C loop reads standing instructions before building the
 messages vector. They are quoted material appended to the system element after
-the unchanged `SYSTEM_PROMPT` prefix, under headings such as `Global standing
-instructions:` and `Project instructions from <path>:`. They add no ash rules:
-there is no keyword policy, no request classification and no confirmation
-logic.
+the unchanged `SYSTEM_PROMPT` prefix, under a heading that names the real file:
 
-The global file is `$HOME/.config/opencode/AGENTS.md`. `HOME` comes from the
-environment and is never hardcoded in C. Project files are `AGENTS.md` and
-`CLAUDE.md` found by walking from the current directory up to the filesystem
-root, including the current directory itself. A path with any component named
-`.git`, `node_modules`, `.venv`, `venv`, `vendor`, `dist`, `build` or
-`__pycache__` is skipped. Files are deduplicated by canonical path and by exact
-content. The order is global first, then project files root first with files
-nearest the current directory last, so later quoted text wins when files
-disagree.
+```
+Instructions from: /path/to/AGENTS.md
+<file bytes>
+```
+
+They add no ash rules: there is no keyword policy, no request classification
+and no confirmation logic.
+
+Global scope loads the first non-empty file in this order:
+`$HOME/.config/opencode/AGENTS.override.md`, then
+`$HOME/.config/opencode/AGENTS.md`, then
+`$CODEX_HOME/AGENTS.override.md` or `$CODEX_HOME/AGENTS.md` (`CODEX_HOME`
+defaults to `$HOME/.codex`), then `$HOME/.claude/CLAUDE.md`. `HOME` and
+`CODEX_HOME` come from the environment and are never hardcoded in C.
+
+Project scope walks from the current directory through its ancestors to the
+filesystem root, including the current directory itself. Each directory
+contributes at most one file, chosen by precedence: `AGENTS.override.md`, then
+`AGENTS.md`, then `CLAUDE.md`, then any extra colon-separated names from
+`ASH_INSTRUCTION_FALLBACKS` (the same idea as Codex
+`project_doc_fallback_filenames`). A missing, empty, unreadable or non-regular
+file is skipped, so the next name in that directory can win. A path with any
+component named `.git`, `node_modules`, `.venv`, `venv`, `vendor`, `dist`,
+`build` or `__pycache__` is skipped. Files are deduplicated by canonical path
+and by exact content.
+
+Order is a switch, not new policy. The default is opencode order: global file
+first, then project files from the current directory outward to the root. For
+example `Instructions from: /repo/sub/CLAUDE.md`, then `/repo/AGENTS.md`.
+Setting `ASH_INSTRUCTION_ORDER=codex` loads the same files in Codex order:
+global first, then project files from the root down to the current directory.
+For example `/repo/AGENTS.md`, then `/repo/sub/CLAUDE.md`. Later quoted text
+appears later in the system element.
 
 Bounds are eight files in total, 32768 bytes of instruction text in total and
-256 KiB read from any one file. The file that crosses the total byte budget is
+512 KiB read from any one file. The file that crosses the total byte budget is
 cut and marked with `[ash: instruction text truncated]`, then discovery stops.
-Missing, unreadable and non regular files are skipped silently and never fail a
-turn. Loaded text stays in the system element, never in a user or tool element.
+Missing, unreadable, empty and non regular files are skipped silently and never
+fail a turn. Loaded text stays in the system element, never in a user or tool
+element.
 
 Export `ASH_NO_INSTRUCTIONS=1` to disable all of it. With that variable set the
 system element is exactly the old `SYSTEM_PROMPT`, so tests and controlled
 comparisons keep byte-stable wire bodies.
+
+One difference remains. opencode also discovers instruction files while the
+agent reads nested directories during a turn. This C loop resolves project
+files once from the starting directory before the first provider call. It does
+not re-discover after a command changes directory or after the agent opens a
+nested path. We do not fake that inside the shell loop.
 
 #### Multimodal input and wire shapes
 
@@ -532,6 +560,12 @@ export ASH_PROMPT_MAX_CHARS=12000
 
 # Standing instructions: 1 keeps the original system element with no loaded files
 # export ASH_NO_INSTRUCTIONS=1
+# opencode order is the default; codex loads project files root down to cwd
+# export ASH_INSTRUCTION_ORDER=codex
+# extra project fallback names, colon separated, after the built-in CLAUDE.md
+# export ASH_INSTRUCTION_FALLBACKS=TEAM_GUIDE.md:EXTRA_GUIDE.md
+# global Codex home override; defaults to $HOME/.codex
+# export CODEX_HOME=$HOME/.codex
 
 # Agent loop: 1 turn by default, up to 8 (CLI --turns overrides, .ashrc next)
 export ASH_TURNS=1

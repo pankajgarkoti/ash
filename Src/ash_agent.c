@@ -103,6 +103,15 @@ static const char *SYSTEM_PROMPT =
     "notification arrives automatically on a later turn.\n"
     "You may emit done while a background job is pending. Control returns "
     "to the prompt and the completion notification arrives on a later turn.\n"
+    "On each task, use the shell to find and read instruction files. Read "
+    "system or global files first, then each ancestor directory from broadest "
+    "to current, with the current directory last. Look for AGENTS.override.md, "
+    "AGENTS.md and CLAUDE.md. Later files refine earlier ones. Existing loader "
+    "limits bound how many files and bytes are read.\n"
+    "When a task matches a skill, use the shell to find the relevant SKILL.md, "
+    "read it and follow it. A skill's base directory is the directory holding "
+    "its SKILL.md; relative paths in its body are relative to that directory. "
+    "There is no harness skill tool; use the shell to load skills.\n"
     "Use commas, semicolons, colons or plain sentences. Never use em dashes "
     "or en dashes.";
 

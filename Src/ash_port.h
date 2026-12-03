@@ -328,6 +328,10 @@ typedef struct {
     int  rc;
 } ash_turn_result_t;
 
+/* A turn that ran a tool and said done owes one final-reply provider turn.
+ * This bounds those forced passes so a tool-emitting model cannot spin. */
+#define ASH_FINAL_PASS_MAX 8
+
 /* decision_json: router's verdict (or NULL for an explicit '?' sigil).
  * Returns 0 on a completed turn (rc in result), 2 when the gate/level
  * forbids the agent, 3 on provider failure. Never runs Python.          */

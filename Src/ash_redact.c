@@ -258,7 +258,21 @@ m_pem(const char *base, const char *p, const char **repl)
     return (size_t) (r - p);
 }
 
-/* P7: \b[A-Za-z0-9_\-+/=]{24,}\b  (conservative: any 24+ token run). */
+/* P7: \b[A-Za-z0-9_\-+/=]{24,}\b  (conservative: any 24+ token run).
+ *
+ * Path-aware (3 Dec): an ordinary absolute or relative file path is not a
+ * secret. A run of path characters that contains at least one '/' is emitted
+ * verbatim segment by segment, and only a 24+ word-bounded run inside a
+ * segment is replaced. This keeps long real paths in tool output while the
+ * credential-shaped passes above (P1-P6) still redact tokens and secrets.
+ */
+static int
+is_path_char(unsigned char c)
+{
+    return is_word(c) || c == '/' || c == '.' || c == '-' || c == '+' ||
+	   c == '~';
+}
+
 static size_t
 m_blob(const char *base, const char *p, const char **repl)
 {
@@ -275,6 +289,91 @@ m_blob(const char *base, const char *p, const char **repl)
     return 0;
 }
 
+/* Emit one is_tok run the way P7 always did: leading/trailing non-word token
+ * characters stay, a 24+ word-bounded core becomes [REDACTED]. */
+static void
+add_blob_run(char **buf, size_t *len, size_t *cap, const char *t,
+	     const char *u)
+{
+    const char *fw = t, *lw = u;
+    while (fw < u && !is_word((unsigned char) *fw))
+	fw++;
+    while (lw > fw && !is_word((unsigned char) lw[-1]))
+	lw--;
+    if (lw - fw >= 24) {
+	ash_buf_add(buf, len, cap, "%.*s", (int) (fw - t), t);
+	ash_buf_add(buf, len, cap, "[REDACTED]");
+	ash_buf_add(buf, len, cap, "%.*s", (int) (u - lw), lw);
+    } else {
+	ash_buf_add(buf, len, cap, "%.*s", (int) (u - t), t);
+    }
+}
+
+/* Like redact_pass(m_blob), but a path-shaped run is exempt as a whole. */
+static char *
+redact_blobs(const char *s)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    const char *p = s;
+
+    while (*p) {
+	if (is_path_char((unsigned char) *p) &&
+	    (p == s || !is_path_char((unsigned char) p[-1]))) {
+	    const char *q = p;
+	    int has_slash = 0;
+	    while (*q && is_path_char((unsigned char) *q)) {
+		if (*q == '/')
+		    has_slash = 1;
+		q++;
+	    }
+	    if (has_slash) {
+		const char *r = p;
+		while (r < q) {
+		    if (*r == '/') {
+			ash_buf_add(&buf, &len, &cap, "/");
+			r++;
+			continue;
+		    }
+		    const char *seg = r;
+		    while (r < q && *r != '/')
+			r++;
+		    const char *t = seg;
+		    while (t < r) {
+			if (!is_tok((unsigned char) *t)) {
+			    ash_buf_add(&buf, &len, &cap, "%c", *t);
+			    t++;
+			    continue;
+			}
+			const char *u = t;
+			while (u < r && is_tok((unsigned char) *u))
+			    u++;
+			add_blob_run(&buf, &len, &cap, t, u);
+			t = u;
+		    }
+		}
+		p = q;
+		continue;
+	    }
+	}
+	const char *repl = NULL;
+	size_t n = m_blob(s, p, &repl);
+	if (n > 0 && repl) {
+	    ash_buf_add(&buf, &len, &cap, "%s", repl);
+	    p += n;
+	} else {
+	    ash_buf_add(&buf, &len, &cap, "%c", *p);
+	    p++;
+	}
+    }
+    if (!buf) {
+	buf = (char *) malloc(1);
+	if (buf)
+	    buf[0] = '\0';
+    }
+    return buf;
+}
+
 char *
 ash_clean_and_redact(const char *text)
 {
@@ -288,7 +387,7 @@ ash_clean_and_redact(const char *text)
     d = redact_pass(c, m_bearer);
     e = redact_pass(d, m_secret);
     f = redact_pass(e, m_pem);
-    g = redact_pass(f, m_blob);
+    g = redact_blobs(f);
     free(clean); free(a); free(b); free(c); free(d); free(e); free(f);
     return g;
 }

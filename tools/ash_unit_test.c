@@ -97,7 +97,7 @@ headers_have(const char *needle)
 
 /* ---- scripted multi-turn stub (for the fix-and-rerun regression) ---- */
 static char scripted[32][8192];
-static int  scripted_n = 0, scripted_i = 0;
+static int  scripted_n = 0, scripted_i = 0, scripted_calls = 0;
 
 static int
 scripted_http(const char *url, const char *const *headers, const char *body,
@@ -107,6 +107,7 @@ scripted_http(const char *url, const char *const *headers, const char *body,
     (void) url; (void) headers; (void) body; (void) timeout_s;
     if (err && errcap)
 	err[0] = '\0';
+    scripted_calls++;
     if (scripted_i >= scripted_n) {
 	*out = ash_strdup("");
 	return 0;
@@ -1850,6 +1851,179 @@ count_str(const char *hay, const char *needle)
     return n;
 }
 
+/* ---- streaming: blocks reach the pane at their turn boundary ----------
+ * The callback records each finished block and the provider-call number at
+ * which it arrived. A command emitted at call 1 is on the pane before call 2
+ * and before that call's tool runs: no end-of-turn dump. */
+static char  stream_log[65536];
+static char *stream_arr[64];
+static int   stream_at_call[64];
+static int   stream_blocks = 0;
+
+static void
+stream_cb(const char *block, void *ctx)
+{
+    (void) ctx;
+    if (!block || !*block)
+	return;
+    if (stream_blocks < 64) {
+	stream_arr[stream_blocks] = ash_strdup(block);
+	stream_at_call[stream_blocks] = scripted_calls;
+	stream_blocks++;
+    }
+    if (strlen(stream_log) + strlen(block) + 2 < sizeof(stream_log)) {
+	strcat(stream_log, block);
+	strcat(stream_log, "\n");
+    }
+}
+
+static void
+stream_reset(void)
+{
+    int i;
+    stream_log[0] = '\0';
+    stream_blocks = 0;
+    scripted_calls = 0;
+    for (i = 0; i < 64; i++) {
+	free(stream_arr[i]);
+	stream_arr[i] = NULL;
+	stream_at_call[i] = 0;
+    }
+}
+
+static int
+stream_find(const char *needle)
+{
+    int i;
+    for (i = 0; i < stream_blocks; i++)
+	if (stream_arr[i] && strstr(stream_arr[i], needle))
+	    return i;
+    return -1;
+}
+
+static void
+test_streaming_order(void)
+{
+    ash_turn_result_t r;
+    char composed[65536];
+    int one, two, first, final;
+
+    set_agent_stub_env(4);
+    setenv("ASH_DEBUG", "0", 1);
+    ash_http = scripted_http;
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: STREAM-FIRST-ANSWER\n"
+	     "propose: echo STREAM-CMD-ONE\ndone");
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "propose: echo STREAM-CMD-TWO\n"
+	     "reply: STREAM-MID-ANSWER\ndone");
+    snprintf(scripted[2], sizeof(scripted[2]),
+	     "reply: STREAM-FINAL-ANSWER\ndone");
+    scripted_n = 3; scripted_i = 0;
+    stream_reset();
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn_stream("stream two steps", NULL, &r, stream_cb, NULL);
+
+    one = stream_find("STREAM-CMD-ONE");
+    two = stream_find("STREAM-CMD-TWO");
+    first = stream_find("STREAM-FIRST-ANSWER");
+    final = stream_find("STREAM-FINAL-ANSWER");
+    CHECK(one >= 0 && stream_at_call[one] == 1,
+	  "stream: first command line is on the pane before the next provider call");
+    CHECK(two >= 0 && stream_at_call[two] == 2,
+	  "stream: second command line follows the second provider call");
+    CHECK(one >= 0 && two > one && final > two && first >= 0 && first < one,
+	  "stream: command and reply blocks arrive in turn order");
+    CHECK(count_str(stream_log, "STREAM-CMD-ONE") == 1 &&
+	  count_str(stream_log, "STREAM-CMD-TWO") == 1 &&
+	  count_str(stream_log, "STREAM-FIRST-ANSWER") == 1 &&
+	  count_str(stream_log, "STREAM-MID-ANSWER") == 1 &&
+	  count_str(stream_log, "STREAM-FINAL-ANSWER") == 1,
+	  "stream: no command or reply is duplicated on the pane");
+    snprintf(composed, sizeof(composed), "%s\n", r.reply);
+    CHECK(!strcmp(composed, stream_log),
+	  "stream: pane bytes match the composed ASH_REPLY block exactly");
+
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+    unsetenv("ASH_DEBUG");
+    stream_reset();
+}
+
+static void
+test_streaming_no_duplicates(void)
+{
+    ash_turn_result_t r;
+
+    set_agent_stub_env(3);
+    setenv("ASH_DEBUG", "0", 1);
+    ash_http = scripted_http;
+
+    /* An unchanged final is the reply already streamed in turn 1. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: STREAM-ONCE-ONLY\ndone");
+    scripted_n = 1; scripted_i = 0;
+    stream_reset();
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn_stream("stream unchanged final", NULL, &r, stream_cb, NULL);
+    CHECK(count_str(stream_log, "STREAM-ONCE-ONLY") == 1,
+	  "stream: an unchanged final answer is shown exactly once");
+
+    /* A narration streak shares one display slot: only its final text is
+     * streamed, and only once. All three stay in the transcript. */
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "reply: STREAK-A\nreply: STREAK-B\nreply: STREAK-C\ndone");
+    scripted_n = 1; scripted_i = 0;
+    stream_reset();
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn_stream("stream reply streak", NULL, &r, stream_cb, NULL);
+    CHECK(count_str(stream_log, "STREAK-") == 1 &&
+	  strstr(stream_log, "STREAK-C") != NULL &&
+	  !strstr(stream_log, "STREAK-A") && !strstr(stream_log, "STREAK-B"),
+	  "stream: a one-turn reply streak streams only its final text once");
+
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+    unsetenv("ASH_DEBUG");
+    stream_reset();
+}
+
+static void
+test_streaming_debug(void)
+{
+    ash_turn_result_t r;
+    char composed[65536];
+
+    set_agent_stub_env(3);
+    setenv("ASH_DEBUG", "1", 1);
+    ash_http = scripted_http;
+    snprintf(scripted[0], sizeof(scripted[0]),
+	     "propose: echo STREAM-DEBUG-OUT\n"
+	     "reply: STREAM-DEBUG-OK\ndone");
+    snprintf(scripted[1], sizeof(scripted[1]),
+	     "reply: STREAM-DEBUG-FINAL\ndone");
+    scripted_n = 2; scripted_i = 0;
+    stream_reset();
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn_stream("stream debug", NULL, &r, stream_cb, NULL);
+    CHECK(strstr(stream_log, "ash: executed") &&
+	  strstr(stream_log, "exit: 0") &&
+	  strstr(stream_log, "STREAM-DEBUG-OUT") &&
+	  strstr(stream_log, "[ash debug]"),
+	  "stream: debug mode streams command detail, output and audit footer");
+    CHECK(count_str(stream_log, "\nSTREAM-DEBUG-OUT\n") == 1 &&
+	  count_str(stream_log, "STREAM-DEBUG-OK") == 1,
+	  "stream: debug command output and reply each appear once");
+    snprintf(composed, sizeof(composed), "%s\n", r.reply);
+    CHECK(!strcmp(composed, stream_log),
+	  "stream: debug pane bytes match the composed ASH_REPLY block");
+
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+    unsetenv("ASH_DEBUG");
+    stream_reset();
+}
+
 /* ---- mandatory final reply after a tool call ---- */
 static void
 test_final_pass(void)
@@ -3500,6 +3674,9 @@ main(int argc, char **argv)
     test_byte_exact_and_display();
     test_batched_command_display();
     test_intermediate_replies();
+    test_streaming_order();
+    test_streaming_no_duplicates();
+    test_streaming_debug();
     test_reply_display_cleanup();
     test_grounding_and_no_secret();
     test_fix_and_rerun();

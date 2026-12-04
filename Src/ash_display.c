@@ -163,26 +163,140 @@ strip_done(const char *s)
     return out;
 }
 
-/* Dedupe whole blocks; append the first occurrence of each. */
-static void
-add_seen(char ***seen, int *seen_n, int *seen_cap, char **buf,
-	 size_t *len, size_t *cap, char *block)
+/* Dedup set shared by the streaming writer and the composer. Takes ownership
+ * of block: a new block is remembered and returns 1, a repeat is freed and
+ * returns 0. This keeps one copy of each distinct display line. */
+int
+ash_display_seen_add(char ***seen, int *seen_n, int *seen_cap, char *block)
 {
     int j;
     if (!block)
-	return;
+	return 0;
     for (j = 0; j < *seen_n; j++)
 	if (!strcmp((*seen)[j], block)) {
 	    free(block);
-	    return;
+	    return 0;
 	}
     if (*seen_n == *seen_cap) {
 	*seen_cap = *seen_cap ? *seen_cap * 2 : 8;
 	*seen = (char **) realloc(*seen, (size_t) *seen_cap * sizeof(char *));
     }
     (*seen)[(*seen_n)++] = ash_strdup(block);
-    ash_buf_add(buf, len, cap, "%s\n", block);
-    free(block);
+    return 1;
+}
+
+void
+ash_display_seen_free(char **seen, int n)
+{
+    int j;
+    for (j = 0; j < n; j++)
+	free(seen[j]);
+    free(seen);
+}
+
+/* Append the first occurrence of a block to a composed buffer. */
+static void
+add_seen(char ***seen, int *seen_n, int *seen_cap, char **buf,
+	 size_t *len, size_t *cap, char *block)
+{
+    if (ash_display_seen_add(seen, seen_n, seen_cap, block)) {
+	ash_buf_add(buf, len, cap, "%s\n", block);
+	free(block);
+    }
+}
+
+/* Render one display event to the exact bytes compose would show for it.
+ * The hygiene pass runs here so a streamed reply and a composed reply get
+ * the same clean pane text. No trailing newline; caller adds it. */
+char *
+ash_display_event_block(const ash_disp_event_t *ev, int debug)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+
+    if (!ev)
+	return NULL;
+    if (!strcmp(ev->kind, "exec")) {
+	if (!debug) {
+	    command_block(&buf, &len, &cap, ev->command, "> ", 1);
+	} else {
+	    command_block(&buf, &len, &cap, ev->command, "ash: executed ", 0);
+	    ash_buf_add(&buf, &len, &cap, "exit: %d\n", ev->exit_code);
+	    if (ev->output[0]) {
+		const char *p = ev->output;
+		while (*p) {
+		    const char *e = strchr(p, '\n');
+		    size_t m = e ? (size_t) (e - p) : strlen(p);
+		    ash_buf_add(&buf, &len, &cap, "%.*s\n", (int) m, p);
+		    p = e ? e + 1 : p + m;
+		    if (!e)
+			break;
+		}
+	    }
+	}
+    } else if (!strcmp(ev->kind, "deny")) {
+	buf = (char *) malloc(strlen(ev->reason) + 32);
+	if (buf)
+	    snprintf(buf, strlen(ev->reason) + 32, "ash: denied: %s",
+		     ev->reason);
+    } else if (!strcmp(ev->kind, "reply")) {
+	char *plain = ash_plain_text(ev->reply);
+	char *clean = ash_clean_display_reply(plain ? plain : "");
+	char *shown = debug ? clean : strip_done(clean ? clean : "");
+	if (shown) {
+	    size_t k = strlen(shown);
+	    while (k && (shown[k - 1] == '\n' || shown[k - 1] == ' '))
+		shown[--k] = '\0';
+	    if (*shown)
+		ash_buf_add(&buf, &len, &cap, "%s", shown);
+	    if (shown != clean)
+		free(shown);
+	}
+	free(clean);
+	free(plain);
+    }
+    if (len && buf && buf[len - 1] == '\n')
+	buf[--len] = '\0';
+    if (!buf) {
+	buf = (char *) malloc(1);
+	if (buf)
+	    buf[0] = '\0';
+    }
+    return buf;
+}
+
+/* Debug audit lines, emitted last in both paths. */
+char *
+ash_display_footer(int debug, int turns, const char *reason, int max_turns,
+		   int proposals, int executed, int denied, int duplicates)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+
+    if (!debug)
+	return NULL;
+    if (reason && *reason) {
+	if (max_turns > 0)
+	    ash_buf_add(&buf, &len, &cap,
+			"[ash done] turns=%d/%d reason=%s\n",
+			turns, max_turns, reason);
+	else
+	    ash_buf_add(&buf, &len, &cap,
+			"[ash done] turns=%d reason=%s\n", turns, reason);
+    }
+    ash_buf_add(&buf, &len, &cap,
+		"[ash debug] turns=%d reason=%s proposals=%d executed=%d "
+		"denied=%d duplicates=%d\n",
+		turns, reason ? reason : "", proposals, executed, denied,
+		duplicates);
+    if (len && buf[len - 1] == '\n')
+	buf[--len] = '\0';
+    if (!buf) {
+	buf = (char *) malloc(1);
+	if (buf)
+	    buf[0] = '\0';
+    }
+    return buf;
 }
 
 char *
@@ -194,84 +308,22 @@ ash_display_compose(ash_disp_event_t *events, int n, int debug,
     size_t len = 0, cap = 0;
     char **seen = NULL;
     int seen_n = 0, seen_cap = 0;
-    int i, j;
+    int i;
 
     for (i = 0; i < n; i++) {
-	ash_disp_event_t *ev = &events[i];
-	if (!strcmp(ev->kind, "exec")) {
-	    char *b = NULL;
-	    size_t bl = 0, bc = 0;
-	    if (!debug) {
-		command_block(&b, &bl, &bc, ev->command, "> ", 1);
-	    } else {
-		command_block(&b, &bl, &bc, ev->command, "ash: executed ", 0);
-		ash_buf_add(&b, &bl, &bc, "exit: %d\n", ev->exit_code);
-		if (ev->output[0]) {
-		    const char *p = ev->output;
-		    while (*p) {
-			const char *e = strchr(p, '\n');
-			size_t m = e ? (size_t) (e - p) : strlen(p);
-			ash_buf_add(&b, &bl, &bc, "%.*s\n", (int) m, p);
-			p = e ? e + 1 : p + m;
-			if (!e)
-			    break;
-		    }
-		}
-	    }
-	    if (bl && b[bl - 1] == '\n')
-		b[--bl] = '\0';
-	    add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap, b);
-	} else if (!strcmp(ev->kind, "deny")) {
-	    char *b = (char *) malloc(strlen(ev->reason) + 32);
-	    if (b) {
-		snprintf(b, strlen(ev->reason) + 32, "ash: denied: %s",
-			 ev->reason);
-		add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap, b);
-	    }
-	} else if (!strcmp(ev->kind, "reply")) {
-	    /* Show each reply where it was produced, between the commands
-	     * that follow in later turns. add_seen keeps one copy per
-	     * distinct text and drops a repeat. The hygiene pass is also
-	     * applied here so a caller that composes a reply event with
-	     * leaked markup gets the same clean pane text. */
-	    char *plain = ash_plain_text(ev->reply);
-	    char *clean = ash_clean_display_reply(plain ? plain : "");
-	    char *shown = debug ? clean : strip_done(clean ? clean : "");
-	    if (shown) {
-		size_t k = strlen(shown);
-		while (k && (shown[k - 1] == '\n' || shown[k - 1] == ' '))
-		    shown[--k] = '\0';
-		if (*shown)
-		    add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap,
-			     ash_strdup(shown));
-		if (shown != clean)
-		    free(shown);
-	    }
-	    free(clean);
-	    free(plain);
-	}
+	char *b = ash_display_event_block(&events[i], debug);
+	add_seen(&seen, &seen_n, &seen_cap, &buf, &len, &cap, b);
+    }
+    {
+	char *footer = ash_display_footer(debug, turns, reason, max_turns,
+					  proposals, executed, denied,
+					  duplicates);
+	if (footer && *footer)
+	    ash_buf_add(&buf, &len, &cap, "%s\n", footer);
+	free(footer);
     }
 
-    if (debug) {
-	if (reason && *reason) {
-	    if (max_turns > 0)
-		ash_buf_add(&buf, &len, &cap,
-			    "[ash done] turns=%d/%d reason=%s\n",
-			    turns, max_turns, reason);
-	    else
-		ash_buf_add(&buf, &len, &cap,
-			    "[ash done] turns=%d reason=%s\n", turns, reason);
-	}
-	ash_buf_add(&buf, &len, &cap,
-		    "[ash debug] turns=%d reason=%s proposals=%d executed=%d "
-		    "denied=%d duplicates=%d\n",
-		    turns, reason ? reason : "", proposals, executed, denied,
-		    duplicates);
-    }
-
-    for (j = 0; j < seen_n; j++)
-	free(seen[j]);
-    free(seen);
+    ash_display_seen_free(seen, seen_n);
     if (len && buf[len - 1] == '\n')
 	buf[--len] = '\0';
     if (!buf) {

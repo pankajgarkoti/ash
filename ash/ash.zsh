@@ -71,15 +71,22 @@ ash-busy-on() {
     # that row, leaving a blank line between the ask and the result block.
     (
       local tick=0
-      while :; do
+      # Ephemeral by design: at most 3 seconds. The first streamed block kills
+      # this process earlier through ASH_BUSY_PID. Either way it never becomes
+      # a persistent status line.
+      while (( tick < 30 )); do
         for frame in '|' '/' '-' '\'; do
           (( tick++ ))
           ash-busy-frame "$frame" "$(( tick / 10 ))" >/dev/tty
           sleep 0.1
         done
       done
+      printf '\r\033[K' >/dev/tty
     ) >/dev/null 2>&1 &!
     ash_busy_pids+=($!)
+    # Pass the spinner PID to the native turn so the first streamed block can
+    # stop it. The spinner is an initial hint, not a permanent status line.
+    export ASH_BUSY_PID=$!
   else
     # Fallback only when the tty spinner is impossible.
     zle -M "$msg"
@@ -92,6 +99,7 @@ ash-busy-off() {
     kill "$pid" 2>/dev/null || :
   done
   ash_busy_pids=()
+  unset ASH_BUSY_PID
   if [[ -o zle && -e /dev/tty && -z "${ASH_SMOKE_ZLE:-}" ]]; then
     # Clear the spinner row only.  No zle -R here: ZLE's model row is not the
     # row we printed on, and its redraw is what opened a blank line between

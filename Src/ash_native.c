@@ -235,6 +235,20 @@ ash_stream_emit(const char *block, void *ctx)
     no_color = nc && *nc;
     if (nc)
 	zsfree(nc);
+    if (st && st->blocks == 0) {
+	/* First streamed block. Stop the initial spinner and erase its line
+	 * before the output, so "working on it" is not repeated per turn. */
+	char *bp = ash_zenv("ASH_BUSY_PID");
+	if (bp && *bp) {
+	    pid_t spinner = (pid_t) atoi(bp);
+	    if (spinner > 0) {
+		kill(spinner, SIGTERM);
+		fputs("\r\033[K", stdout);
+		fflush(stdout);
+	    }
+	    zsfree(bp);
+	}
+    }
     if (st)
 	st->blocks++;
     while (*p) {

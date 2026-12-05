@@ -282,8 +282,8 @@ ci_find(const char *hay, const char *needle)
 /* Harness closing markers only. Known harness names and any closing tag with
  * a colon id, such as </think:6124c78e>, count. Literal XML in an answer,
  * for example </item>, is left alone. */
-static int
-harness_close(const char *p)
+int
+ash_harness_close(const char *p)
 {
     static const char *names[] = { "think", "parameter", "manager",
 				   "analysis", "antArtifact", NULL };
@@ -313,6 +313,39 @@ harness_close(const char *p)
 	    !strncasecmp(p + 2, names[i], len))
 	    return 1;
     return colon != NULL;
+}
+
+/* Harness reasoning OPENING markers, the other half of the leak. Model text
+ * arrives as <think:6124c78e>Lets check, or as an HTML comment form with a
+ * trailing --> . Match the known harness names only: literal XML such as
+ * <item> or <!-- a note --> in an answer is not a harness marker. */
+int
+ash_harness_open(const char *p)
+{
+    static const char *names[] = { "think", "parameter", "manager",
+				   "analysis", "antArtifact", NULL };
+    const char *q, *name;
+    size_t len;
+    int i;
+
+    if (!p || p[0] != '<' || p[1] == '/')
+	return 0;
+    q = p + 1;
+    if (q[0] == '!' && q[1] == '-' && q[2] == '-') {
+	q += 3;
+	while (*q == ' ' || *q == '\t')
+	    q++;
+    }
+    if (!((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z')))
+	return 0;
+    name = q;
+    while ((*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z'))
+	q++;
+    len = (size_t) (q - name);
+    for (i = 0; names[i]; i++)
+	if (strlen(names[i]) == len && !strncasecmp(name, names[i], len))
+	    return 1;
+    return 0;
 }
 
 /* One definition of a protocol-like line, shared by the first and second
@@ -375,7 +408,15 @@ ash_clean_display_reply(const char *s)
 	    char *q = line;
 	    while ((q = strchr(q, '<')) != NULL) {
 		char *gt;
-		if (!harness_close(q)) {
+		/* An opening reasoning marker starts a leak: cut it and every
+		 * narrative byte after it on that line. */
+		if (ash_harness_open(q)) {
+		    *q = '\0';
+		    changed = 1;
+		    tag_cut = 1;
+		    break;
+		}
+		if (!ash_harness_close(q)) {
 		    q++;
 		    continue;
 		}

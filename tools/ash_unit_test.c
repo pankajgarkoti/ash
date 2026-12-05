@@ -2883,6 +2883,162 @@ test_protocol_hardening(void)
 	  strstr(file, "reply: not a tag") != NULL,
 	  "protocol: a valid heredoc with markup in its body is not rejected");
 
+    /* The live failure: a real command, a blank line, then reasoning prose.
+     * The blank line and everything after it up to the next tag is not a
+     * command: no narrative line may reach sh or the pane as a "> " line. */
+    ash_transcript_set_session("ash-unit-proto-blank");
+    capture_n = 0;
+    capture_reply_n = 1;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: printf 'BLANK-CMD-MARK\\n'\n"
+	     "\n"
+	     "The transcript shows the user executed commands and outputs.\n"
+	     "My propose commands may have run and I should see outputs.\n"
+	     "propose: echo AFTER-BLANK-MARK\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol blank prose", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    cmd = exec_command_field(sink, "BLANK-CMD-MARK");
+    CHECK(cmd && !strcmp(cmd, "printf 'BLANK-CMD-MARK\\n'"),
+	  "protocol: a blank line after a command cuts the following prose");
+    free(cmd);
+    CHECK(sink && strstr(sink, "The transcript shows") == NULL &&
+	  strstr(sink, "I should see outputs") == NULL,
+	  "protocol: narrative prose after a blank line never enters a command");
+    CHECK(!strstr(r.reply, "> The transcript shows"),
+	  "protocol: no narrative line is shown as a command on the pane");
+    cmd = exec_command_field(sink, "AFTER-BLANK-MARK");
+    CHECK(cmd && !strcmp(cmd, "echo AFTER-BLANK-MARK"),
+	  "protocol: a clean propose after the prose still runs");
+    free(cmd);
+
+    /* A blank line inside a real multi-line command is not prose: the block
+     * closer on the next line keeps the blank line in the command bytes. */
+    ash_transcript_set_session("ash-unit-proto-blankcmd");
+    capture_n = 0;
+    capture_reply_n = 1;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: if true; then\n"
+	     "\n"
+	     "  printf 'BLANK-CMD-KEEP\\n'\n"
+	     "fi\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol blank command", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    cmd = exec_command_field(sink, "BLANK-CMD-KEEP");
+    CHECK(cmd && strstr(cmd, "if true; then\n\n  printf 'BLANK-CMD-KEEP\\n'\nfi"),
+	  "protocol: a blank line before a block closer stays byte exact");
+    free(cmd);
+
+    /* Harness reasoning markers with ids, in both spellings, never enter
+     * reply, action or command text. The narrative that follows an opening
+     * marker on the same line is part of the leak and is cut with it. */
+    {
+	char *clean;
+	clean = ash_clean_display_reply(
+	    "Plain answer<!-- think:6124c78e -->Let me see the output.");
+	CHECK(clean && !strcmp(clean, "Plain answer"),
+	      "protocol: id-tagged opening marker and narrative are cut");
+	free(clean);
+	clean = ash_clean_display_reply(
+	    "machine note<!-- think:9f10ab -->Checking the plan now.");
+	CHECK(clean && !strcmp(clean, "machine note"),
+	      "protocol: the HTML-comment spelling is cut as well");
+	free(clean);
+	clean = ash_clean_display_reply("Second answer</parameter:77aa33>");
+	CHECK(clean && !strcmp(clean, "Second answer"),
+	      "protocol: an id-tagged closing marker is cut from reply text");
+	free(clean);
+    }
+    ash_transcript_set_session("ash-unit-proto-marker");
+    capture_n = 0;
+    capture_reply_n = 1;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: Plain answer<!-- think:6124c78e -->Let me see the output.\n"
+	     "state: machine note<!-- think:9f10ab -->Checking the plan now.\n"
+	     "propose: echo MARK-BEFORE-ID</think:6124c78e>\n"
+	     "reply: Second answer</parameter:77aa33>\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol open markers", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(strstr(r.reply, "<!-- think") == NULL &&
+	  strstr(r.reply, "Let me see the output") == NULL &&
+	  strstr(r.reply, "Checking the plan") == NULL &&
+	  strstr(r.reply, "</parameter") == NULL,
+	  "protocol: leaked markers and narrative never show on the pane");
+    {
+	char *line = sink ? sink_line_with(sink, "\"kind\":\"agent_action\"") : NULL;
+	CHECK(line != NULL && strstr(line, "<!-- think") == NULL &&
+	      strstr(line, "Checking the plan") == NULL &&
+	      strstr(line, "machine note") != NULL,
+	      "protocol: harness markers never enter action text");
+	free(line);
+    }
+    cmd = exec_command_field(sink, "MARK-BEFORE-ID");
+    CHECK(cmd && !strcmp(cmd, "echo MARK-BEFORE-ID"),
+	  "protocol: an id-tagged closing marker is cut from the command bytes");
+    free(cmd);
+
+    /* A propose that contains only prose after its blank line reduces to no
+     * command. It is audited with acted false and is never executed. */
+    ash_transcript_set_session("ash-unit-proto-prose");
+    capture_n = 0;
+    capture_reply_n = 1;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose:\n"
+	     "\n"
+	     "The transcript shows the user executed commands and outputs.\n"
+	     "propose: echo AFTER-PROSE-MARK\n"
+	     "done");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol prose only", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    {
+	char *line = sink ? sink_line_with(sink,
+					   "\"kind\":\"malformed_proposal\"") : NULL;
+	CHECK(line != NULL && strstr(line, "\"acted\":false") != NULL &&
+	      strstr(line, "\"malformed\":true") != NULL,
+	      "protocol: prose-only propose is malformed with acted false");
+	free(line);
+    }
+    CHECK(sink && strstr(sink, "\"command\":\"The transcript") == NULL &&
+	  strstr(sink, "The transcript shows") == NULL,
+	  "protocol: prose-only propose is never sent to the shell");
+    cmd = exec_command_field(sink, "AFTER-PROSE-MARK");
+    CHECK(cmd && !strcmp(cmd, "echo AFTER-PROSE-MARK"),
+	  "protocol: loop continues after a prose-only propose");
+    free(cmd);
+
+    /* Blank lines inside a heredoc are document bytes, not prose boundaries.
+     * Every byte between the delimiter and its close stays exact. */
+    ash_transcript_set_session("ash-unit-proto-hdblank");
+    capture_n = 0;
+    capture_reply_n = 1;
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "propose: cat > %s <<'HDBLANK'\n"
+	     "  alpha\n"
+	     "\n"
+	     "  beta\n"
+	     "\n"
+	     "HDBLANK\n"
+	     "done", path);
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("protocol heredoc blanks", NULL, &r);
+    sink = read_file(ash_transcript_sink_path());
+    {
+	char *line = sink ? sink_line_with(sink, "HDBLANK") : NULL;
+	char *c = line ? ash_json_get(line, "command") : NULL;
+	CHECK(c && strstr(c, "  alpha\n\n  beta\n\nHDBLANK") != NULL,
+	      "protocol: blank lines in a heredoc stay byte exact");
+	free(c); free(line);
+    }
+    file = read_file(path);
+    CHECK(file && !strcmp(file, "  alpha\n\n  beta\n\n"),
+	  "protocol: the heredoc file keeps its blank lines verbatim");
+
     unlink(path);
     for (i = 0; i < 4; i++)
 	capture_replies[i][0] = '\0';

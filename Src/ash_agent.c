@@ -325,6 +325,12 @@ truncate_inline_close(char *s)
 	}
 	if (*p != '<')
 	    continue;
+	/* Harness reasoning markup in any spelling is never shell bytes, even
+	 * when the line has no closing '>' for the generic markup rule. */
+	if (ash_harness_open(p) || ash_harness_close(p)) {
+	    *p = '\0';
+	    return;
+	}
 	c = (unsigned char) p[1];
 	if (c == '<' || c == '&' || c == '(' || c == '$' || c == '-')
 	    continue;
@@ -446,6 +452,78 @@ line_tag(const char *det, int open, const char **body)
     return besti;
 }
 
+/* True when a trimmed line has no visible content. Used only outside a
+ * heredoc, where a blank line can be the boundary before leaked prose. */
+static int
+blank_line(const char *det)
+{
+    return !det || !*det;
+}
+
+/* Parse shape, not command policy: natural-language prose is several words
+ * with sentence punctuation and no shell syntax. Used only to decide whether
+ * the line after a blank line ends a propose body. Shell block closers and
+ * command lines fail this test, so blank lines inside a real multi-line
+ * command stay byte-exact. */
+static int
+prose_line(const char *det)
+{
+    static const char *closers[] = {
+	"done", "fi", "esac", "then", "do", "else", "elif", "}", "end", NULL
+    };
+    const char *p = det;
+    int words = 0, spaces = 0, punct = 0, syntax = 0, i, inword = 0;
+
+    if (!det || !*det)
+	return 0;
+    for (i = 0; closers[i]; i++)
+	if (!strcmp(det, closers[i]))
+	    return 0;
+    for (; *p; p++) {
+	unsigned char c = (unsigned char) *p;
+	int alpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+	if (alpha && !inword)
+	    words++;
+	inword = alpha;
+	if (c == ' ' || c == '\t')
+	    spaces++;
+	else if (c == '.' || c == ',' || c == '?' || c == '!')
+	    punct++;
+	else if (strchr(";|&$()\"'<>=/\\{}[]#~`:", (int) c))
+	    syntax++;
+    }
+    return words >= 4 && spaces >= 3 && punct > 0 && !syntax;
+}
+
+/* Look past a blank line to the next nonblank line. Prose there means the
+ * blank line ends the propose; a tag, a command line or a shell block closer
+ * means the blank line is part of the command and is kept. Trailing blank
+ * lines also end the propose. */
+static int
+blank_ends_propose(const char *next)
+{
+    const char *q = next;
+    while (*q) {
+	const char *e = strchr(q, '\n');
+	size_t n = e ? (size_t) (e - q) : strlen(q);
+	char *det = ash_strndup(q, n);
+	int prose;
+	if (!det)
+	    return 1;
+	trim(det);
+	if (*det) {
+	    prose = prose_line(det);
+	    free(det);
+	    return prose;
+	}
+	free(det);
+	if (!e)
+	    break;
+	q = e + 1;
+    }
+    return 1;
+}
+
 /* Parse only the four accepted tags. Continuation lines keep their leading
  * whitespace verbatim, so indented heredocs survive byte-for-byte. Leaked
  * reasoning and markup are dropped at the first tag or structural delimiter
@@ -511,29 +589,39 @@ parse_protocol(const char *raw, action_t **out)
 	    }
 	} else if (cur) {
 	    int closes = in_hd && heredoc_closes(line, hd);
-	    if (!in_hd && structural_stop(det)) {
-		/* Markup or prose outside a heredoc closes the action and is
-		 * never appended to a command. */
+	    /* A blank line followed by prose is the reasoning leak seen in the
+	     * wild: a real command, then a blank line, then narrative lines.
+	     * Outside a heredoc it ends the propose; the blank line and prose
+	     * never become command bytes. Inside a heredoc blank lines stay
+	     * verbatim because they are part of the document. */
+	    if (!in_hd && !strcmp(cur->kind, "propose") && blank_line(det) &&
+		blank_ends_propose(e ? e + 1 : p + len))
 		cur = NULL;
-	    } else {
-		/* Append continuation bytes before changing heredoc state: the
-		 * closing delimiter itself is part of the byte-exact command. */
-		size_t l = strlen(cur->text ? cur->text : "");
-		size_t add = strlen(line) + 2;
-		char *nb = (char *) realloc(cur->text, l + add);
-		if (nb) {
-		    cur->text = nb;
-		    cur->text[l] = '\n';
-		    if (!strcmp(cur->kind, "propose") && !in_hd)
-			truncate_inline_close(line);
-		    memcpy(cur->text + l + 1, line, strlen(line) + 1);
-		}
-		if (closes) {
-		    in_hd = 0;
-		    hd[0] = '\0';
-		} else if (!strcmp(cur->kind, "propose") && !in_hd &&
-			   heredoc_delim(line, hd, sizeof(hd))) {
-		    in_hd = 1;
+	    if (cur) {
+		if (!in_hd && structural_stop(det)) {
+		    /* Markup or prose outside a heredoc closes the action and
+		     * is never appended to a command. */
+		    cur = NULL;
+		} else {
+		    /* Append continuation bytes before changing heredoc state:
+		     * the closing delimiter is part of the byte-exact command. */
+		    size_t l = strlen(cur->text ? cur->text : "");
+		    size_t add = strlen(line) + 2;
+		    char *nb = (char *) realloc(cur->text, l + add);
+		    if (nb) {
+			cur->text = nb;
+			cur->text[l] = '\n';
+			if (!strcmp(cur->kind, "propose") && !in_hd)
+			    truncate_inline_close(line);
+			memcpy(cur->text + l + 1, line, strlen(line) + 1);
+		    }
+		    if (closes) {
+			in_hd = 0;
+			hd[0] = '\0';
+		    } else if (!strcmp(cur->kind, "propose") && !in_hd &&
+			       heredoc_delim(line, hd, sizeof(hd))) {
+			in_hd = 1;
+		    }
 		}
 	    }
 	}

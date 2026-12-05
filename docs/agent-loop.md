@@ -83,8 +83,14 @@ commands.
    ignored until the next tag. Inline harness markup on a propose line is cut
    at the first markup-looking `<`, including closing tags with harness ids
    and a bare trailing `<`, so no fragment reaches the shell. Shell
-   redirections (`< file`, `<<EOF`, `<&1`, `<(cmd)`) are left alone. Heredoc
-   bodies are copied verbatim: no tag check, structural stop or markup cut
+   redirections (`< file`, `<<EOF`, `<&1`, `<(cmd)`) are left alone. A blank
+   line followed by natural-language prose also ends a propose: the blank
+   line and the prose never become command bytes or `> ` pane lines. A blank
+   line inside a real command (for example before `fi`) or inside a heredoc
+   stays byte-exact. Harness reasoning markers with ids, in both the
+   `<think:...>` and HTML-comment spellings, are cut from reply, action and
+   command text together with the narrative following them. Heredoc bodies
+   are copied verbatim: no tag check, structural stop or markup cut
    applies while a heredoc is open, so a valid heredoc is never rejected for
    containing `<` or a tag-like word. A propose left empty, including one
    emptied by that cut, is audited as `malformed_proposal` with `acted:false`

@@ -392,13 +392,25 @@ PY
 enter_assert ash-smoke-enter-exec exec-command
 pass 'Enter route: executed command shown, raw English not run'
 
-for spec in 'hi' 'ls' 'git status'; do
+for spec in 'ls' 'git status'; do
   sess="ash-smoke-enter-cmd-$(printf '%s' "$spec" | tr -cd 'a-zA-Z')"
   run_enter "$sess" "$spec" 'reply: SHOULD-NOT-RUN' L3
   grep -q '^\.accept-line$' "$TMP/$sess.zle" || fail "command passthrough: $spec"
   enter_assert "$sess" "command-$spec"
 done
-pass 'Enter route: hi / ls / git status pass through to zsh'
+pass 'Enter route: ls / git status pass through to zsh'
+
+run_enter ash-smoke-enter-hi 'hi' 'reply: HI-ROUTED' L3
+grep -q '^BUFFER=$' "$TMP/ash-smoke-enter-hi.report" || \
+  fail 'greeting was not consumed after its line was echoed'
+python3 - "$ASH_TRANSCRIPT_DIR/ash-smoke-enter-hi.jsonl" <<'PY' || fail 'hi routes as query'
+import json, sys
+rows = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+r = [x for x in rows if x.get("kind") == "router_decision"][0]
+assert r["text"] == "hi" and r["router"]["label"] == "query", r
+assert any(x.get("kind") == "agent_query" for x in rows), rows
+PY
+pass 'Enter route: hi routes to the agent as a query'
 
 run_enter ash-smoke-enter-bang '!ls' 'reply: SHOULD-NOT-RUN' L3
 grep -q '^\.accept-line$' "$TMP/ash-smoke-enter-bang.zle" || fail '! passthrough'

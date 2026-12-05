@@ -1,5 +1,8 @@
 # Conversational router data: authored CSVs, retrain and verification
 
+Branch: `agent/router-conversational`, commit `ac99c9bb237810593bf2589a532cf989c4fc1728`.
+Pull request: https://github.com/pankajgarkoti/ash/pull/42 (open, not merged).
+
 ## Deliverables
 
 - `data/synthetic-conv-A.csv`: 10,000 data rows plus header, split `A`, training only.

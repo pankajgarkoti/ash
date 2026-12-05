@@ -123,6 +123,7 @@ scripted_http(const char *url, const char *const *headers, const char *body,
 /* ---- tests ---- */
 static void set_agent_stub_env(int turns);
 static void clear_agent_stub_env(void);
+static char *exec_command_field(const char *sink, const char *marker);
 
 /* The redactor is gone: a long slash/hyphen path reaches the transcript,
  * the tool element in the provider messages array and the display verbatim. */
@@ -2442,6 +2443,158 @@ test_reply_display_cleanup(void)
     ash_transcript_set_session("ash-unit");
 }
 
+/* ---- model text hygiene, grounded corrective pass, reply collapse ---- */
+static void
+test_text_hygiene_and_grounding(void)
+{
+    ash_turn_result_t r;
+    char *sink, *row, *cmd, path[600];
+    int i;
+
+    /* 1. Harness closing tags and protocol-like fragments are stripped
+     * from reply and action bodies before display. The propose command,
+     * including a heredoc body that mentions tags, stays byte-exact. */
+    ash_transcript_set_session("ash-unit-hygiene-tags");
+    set_agent_stub_env(1);
+    setenv("ASH_DEBUG", "0", 1);
+    snprintf(path, sizeof(path), "%s/hyg-heredoc.txt", TMP);
+    unlink(path);
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "state: step 1 </think> reply: not-a-real-reply\n"
+	     "reply: HYG-ANSWER </think>propose: true\n"
+	     "propose: cat > %s <<'HD'\n"
+	     "</think> in heredoc\n"
+	     "reply: in heredoc\n"
+	     "HD\n"
+	     "done", path);
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: HYG-DONE\ndone");
+    capture_reply_n = 2; capture_n = 0;
+    ash_http = capture_http;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("hygiene", NULL, &r);
+    CHECK(strstr(r.reply, "HYG-ANSWER") &&
+	  !strstr(r.reply, "think") && !strstr(r.reply, "propose:"),
+	  "hygiene: reply and state leaks are absent from the pane");
+    sink = read_file(ash_transcript_sink_path());
+    row = sink ? sink_line_with(sink, "\"kind\":\"agent_action\"") : NULL;
+    CHECK(row && strstr(row, "step 1") && !strstr(row, "think") &&
+	  !strstr(row, "not-a-real-reply"),
+	  "hygiene: agent_action body is cleaned before display");
+    free(row);
+    row = sink ? sink_line_with(sink, "\"kind\":\"agent_reply\"") : NULL;
+    CHECK(row && strstr(row, "think") && strstr(row, "propose: true"),
+	  "hygiene: raw agent_reply audit row and messages are unchanged");
+    free(row);
+    CHECK(capture_n == 2 && capture_bodies[1] &&
+	  strstr(capture_bodies[1], "propose: true") &&
+	  strstr(capture_bodies[1], "think"),
+	  "hygiene: provider array keeps the raw reply bytes");
+    cmd = exec_command_field(sink, "</think> in heredoc");
+    CHECK(cmd && strstr(cmd, "reply: in heredoc") &&
+	  strstr(cmd, "</think> in heredoc"),
+	  "hygiene: byte-exact heredoc and tag-like body lines still execute");
+    free(cmd);
+    {
+	char *got = read_file(path);
+	CHECK(got && strstr(got, "reply: in heredoc"),
+	      "hygiene: heredoc content reached the file unchanged");
+    }
+
+    /* 2. A stock no-command line is not final. One bounded USER note
+     * forces a pass that runs a command and states the real result. */
+    ash_transcript_set_session("ash-unit-grounding-pass");
+    set_agent_stub_env(2);
+    setenv("ASH_DEBUG", "1", 1);
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: Understood, no command ran this turn.\ndone");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: checking swap\n"
+	     "propose: printf 'Swap: total 39Gi used 48Mi free 39Gi\\n'\n"
+	     "done");
+    snprintf(capture_replies[2], sizeof(capture_replies[2]),
+	     "reply: Swap: total 39Gi, used 48Mi, free 39Gi.\ndone");
+    capture_reply_n = 3; capture_n = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("how much swap?", NULL, &r);
+    CHECK(capture_n == 3,
+	  "grounding: a stock non-answer extends the bound by one pass");
+    CHECK(capture_bodies[1] && strstr(capture_bodies[1],
+	  "No command ran in the previous turn. Run a command and give a "
+	  "reply grounded in its output."),
+	  "grounding: a USER note asks for a grounded answer");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && count_str(sink, "\"kind\":\"grounding_pass_required\"") == 1 &&
+	  strstr(sink, "\"turn\":1") && strstr(sink, "\"granted\":true"),
+	  "grounding: the corrective pass is audited with turn and grant");
+    row = sink ? sink_line_with(sink, "\"kind\":\"agent_exec\"") : NULL;
+    CHECK(row && strstr(row, "printf 'Swap: total 39Gi"),
+	  "grounding: the corrective pass ran a real command");
+    free(row);
+    CHECK(strstr(r.reply, "39Gi") && strstr(r.reply, "48Mi") &&
+	  strstr(r.reply, "Swap: total") &&
+	  !strstr(r.reply, "no command ran") &&
+	  !strstr(r.reply, "ready for the next request") &&
+	  strstr(r.reply, "reason=done"),
+	  "grounding: final answer carries real values and no stock line");
+    row = sink ? sink_line_with(sink, "\"kind\":\"agent_done\"") : NULL;
+    CHECK(row && strstr(row, "\"reason\":\"done\""),
+	  "grounding: the loop stops on a real done after the grounded reply");
+    free(row);
+
+    /* 3. The corrective pass has a hard cap: a model that repeats the
+     * stock line stops with its own reason, not duplicate-stall. */
+    ash_transcript_set_session("ash-unit-grounding-cap");
+    set_agent_stub_env(0);
+    setenv("ASH_DEBUG", "1", 1);
+    for (i = 0; i <= ASH_GROUNDING_PASS_MAX; i++)
+	snprintf(capture_replies[i], sizeof(capture_replies[0]),
+		 "reply: Understood, no command ran this turn.\ndone");
+    capture_reply_n = ASH_GROUNDING_PASS_MAX + 1; capture_n = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("how much swap?", NULL, &r);
+    CHECK(capture_n == ASH_GROUNDING_PASS_MAX + 1,
+	  "grounding: cap stops after the bounded number of passes");
+    CHECK(strstr(r.reply, "reason=grounding-pass-limit") != NULL &&
+	  !strstr(r.reply, "no command ran"),
+	  "grounding: cap reason is shown and no stock line reaches the pane");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && count_str(sink, "\"kind\":\"grounding_pass_required\"") ==
+	  ASH_GROUNDING_PASS_MAX + 1 && strstr(sink, "\"granted\":false"),
+	  "grounding: the denied pass is audited at the cap");
+    row = sink ? sink_line_with(sink, "\"kind\":\"agent_done\"") : NULL;
+    CHECK(row && strstr(row, "\"reason\":\"grounding-pass-limit\""),
+	  "grounding: agent_done records the cap reason");
+    free(row);
+
+    /* 4. Consecutive identical replies collapse to one pane line. The
+     * collapse is an audit event, never another user-facing reply. */
+    ash_transcript_set_session("ash-unit-reply-collapse");
+    set_agent_stub_env(2);
+    snprintf(capture_replies[0], sizeof(capture_replies[0]),
+	     "reply: SAME-ANSWER\npropose: echo COLLAPSE-MARK");
+    snprintf(capture_replies[1], sizeof(capture_replies[1]),
+	     "reply: SAME-ANSWER\ndone");
+    capture_reply_n = 2; capture_n = 0;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("repeat the answer", NULL, &r);
+    CHECK(count_str(r.reply, "SAME-ANSWER") == 1,
+	  "collapse: an identical consecutive reply is shown once");
+    sink = read_file(ash_transcript_sink_path());
+    row = sink ? sink_line_with(sink, "\"kind\":\"reply_collapsed\"") : NULL;
+    CHECK(row && strstr(row, "SAME-ANSWER") &&
+	  strstr(row, "\"collapsed\":true") && strstr(row, "\"acted\":false"),
+	  "collapse: the drop is audited as a non acted event");
+    free(row);
+    CHECK(sink && count_str(sink, "\"kind\":\"agent_reply\"") == 1,
+	  "collapse: no second reply row or pane line is emitted");
+
+    ash_http = ash_http_libcurl;
+    unsetenv("ASH_DEBUG");
+    clear_agent_stub_env();
+    ash_transcript_set_session("ash-unit");
+}
+
 static char *
 exec_command_field(const char *sink, const char *marker)
 {
@@ -3678,6 +3831,7 @@ main(int argc, char **argv)
     test_streaming_no_duplicates();
     test_streaming_debug();
     test_reply_display_cleanup();
+    test_text_hygiene_and_grounding();
     test_grounding_and_no_secret();
     test_fix_and_rerun();
     test_lazy_transcript_dirs();

@@ -492,14 +492,18 @@ final is not shown twice. One copy per distinct reply text is kept. The
 audit.
 
 Protocol markup that a model leaks into its own answer is display hygiene
-only. The pane drops whole lines beginning with `reply:`, `propose:`, `state:`
-or a bare `done`, cuts XML-like closing tags including harness ids such as
-`</parameter:6124c78e>`, and cuts a trailing boolean tag such as
-`propose: true`. Prose that merely mentions propose is left alone, answer text and line
-order stay intact, and a reply that becomes empty is not shown at all while
-earlier replies with real content are still shown. The raw `agent_reply` row,
-the provider messages array and the executed command bytes are untouched, so
-this adds no policy, classification, confirmation or refusal.
+only. The same pass cleans `agent_reply` display text and `agent_action`
+bodies before they reach a display surface; `agent_action` audit rows carry
+the cleaned text. The pane drops whole lines beginning
+with `reply:`, `propose:`, `state:` or a bare `done`, cuts XML-like closing
+tags including harness ids such as `</parameter:6124c78e>`, cuts a trailing
+boolean tag such as `propose: true`, and cuts a protocol-like fragment that a
+harness-tag cut exposes. Prose that merely mentions propose is left alone,
+answer text and line order stay intact, and a reply that becomes empty is not
+shown at all while earlier replies with real content are still shown. The raw
+`agent_reply` row, the provider messages array and the executed command bytes
+are untouched, so propose commands and heredoc bodies stay byte-exact and this
+adds no policy, classification, confirmation or refusal.
 
 A run that reported a value in one turn and then ended with an unrelated
 final instruction shows both lines, with the earlier answer preserved:
@@ -557,6 +561,35 @@ forces a final-reply pass, so a read alone cannot end the task silently.
 This fixes a real failure: a model said "Finding the color-reporting skill",
 ran a `find`, emitted `done` in that same reply and ended with no final answer.
 The forced pass makes it state the result instead.
+
+#### Ungrounded no-command replies
+
+A reply that only reports that no command ran is not an answer to a query that
+needs command output. When a stock non-answer such as "Understood, no command
+ran this turn" or "ready for the next request" arrives and no command ran in
+that turn, the loop does not accept it as final, does not use it as the final
+reply and does not show it on the pane. It appends one USER note after the
+turn's own elements:
+
+```
+No command ran in the previous turn. Run a command and give a reply grounded in its output. A status line such as 'no command ran this turn' is not an answer. Emit done only after the answer is stated.
+```
+
+One `grounding_pass_required` event records the turn, a 1-based `pass` count
+and `granted`. The budget is `ASH_GROUNDING_PASS_MAX` (4, defined in
+`Src/ash_port.h`), separate from the final-reply budget. When the cap is
+reached, the denied event is audited and the loop stops with
+`reason=grounding-pass-limit` instead of spinning. A real answer in the same
+turn, or any command in that turn, clears the debt. This is loop acceptance,
+not query classification: no keyword gate, policy layer or confirmation was
+added, and an ordinary short reply to a question that needs no command is
+still accepted.
+
+Consecutive identical replies are collapsed to one pane line. The drop is
+audited as a `reply_collapsed` event with `text`, `turn`, `acted:false` and
+`collapsed:true`, never emitted as another user-facing reply. The first
+occurrence is kept at its original position; later duplicates add no display
+event and no second `agent_reply` row.
 
 ## Orch agent mode
 

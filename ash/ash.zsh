@@ -57,6 +57,28 @@ ASH_NATIVE_SESSION=$(ash-session 2>/dev/null) || ASH_NATIVE_SESSION=''
 # carries no query text.  The smoke fixture sets ASH_SMOKE_ZLE and stubs zle,
 # so it gets the static message only.
 typeset -ga ash_busy_pids
+
+# A blocking ash turn owns the keyboard.  ZLE cannot run another widget until
+# the ask builtin returns, so keystrokes sent during the turn are already in
+# ZLE's input queue when the turn ends and are then accepted as fresh input:
+# another query, a late command, an extra final reply.  Detach fd 0 from the
+# tty for the duration of the ask, so ZLE cannot read that input at all, then
+# drain the tty queue with sysread before handing control back to ZLE.  Keep a
+# busy flag too, so a re-entrant widget can never route or execute anything.
+# The standard zsh/system module is the only extra dependency.
+typeset -gi ASH_TURN_BUSY=0
+ash-discard-queued-input() {
+  emulate -L zsh
+  [[ -o zle ]] || return 0
+  zmodload -i zsh/system 2>/dev/null || return 0
+  local buf
+  local -i total=0
+  while (( total < 65536 )) && sysread -t 0 -i 0 -s 4096 buf; do
+    (( total += ${#buf} ))
+  done
+  return 0
+}
+
 ash-busy-frame() {
   # $1 spinner frame, $2 elapsed seconds.  One fixed-width busy line.
   printf '\r\033[K%s ash: working on it... %ds' "$1" "$2"
@@ -199,15 +221,28 @@ ash-call-agent() {
   # The wait is sourced, not guessed: ASH_AGENT_TIMEOUT is ash's own provider
   # budget.  When it is unset use a 60 s default that lets the paid model
   # finish.  The bridge derives its provider bound from this same value.
-  local bound="${ASH_AGENT_TIMEOUT:-60}" rc
+  local bound="${ASH_AGENT_TIMEOUT:-60}" rc detached=0
   [[ "$bound" == <1-600> ]] || bound=60
   local -x ASH_ASK_TIMEOUT=$bound
   # One owner for the busy indicator and the display block. Orch delivers
   # briefs straight here, so a silent helper left those panes showing only
   # the final reply and no "> command" lines. Callers must not print again.
+  ASH_TURN_BUSY=1
   ash-busy-on
+  if [[ -o zle && -e /dev/tty ]]; then
+    # ZLE must not consume anything typed while the turn blocks.  The tty
+    # keeps those bytes queued; we drop them below, still inside this widget.
+    exec 0</dev/null
+    detached=1
+  fi
   ash-ask "$1"
   rc=$?
+  if (( detached )); then
+    exec 0</dev/tty
+    # Still inside the ZLE widget: no queued line can reach ash-accept-line.
+    ash-discard-queued-input
+  fi
+  ASH_TURN_BUSY=0
   ash-busy-off
   if (( rc == 0 )) && [[ -n "${ASH_REPLY-}" ]]; then
     if [[ -n "${ASH_STREAMED-}" ]]; then
@@ -228,6 +263,7 @@ ash-ask-widget() {
   emulate -L zsh
   local query="${1-}" rc
 
+  (( ASH_TURN_BUSY )) && return 0
   if [[ -z "$query" ]]; then
     if [[ -o zle ]]; then
       query=''
@@ -271,6 +307,14 @@ ash-accept-line() {
   local line="$BUFFER" decision='' label='' conf=0 force='' route_agent=0 rc
   local clean msg exec_status exec_code exec_cmd exec_out exec_reason
   local route_out route_line key val router_agent=0
+
+  # Defensive: a re-entrant widget during a turn must never route, accept or
+  # execute anything. The queue drain in ash-call-agent handles ordinary
+  # keystrokes, which ZLE dispatches only after that widget returns.
+  if (( ASH_TURN_BUSY )); then
+    BUFFER=''
+    return 0
+  fi
 
   [[ -n "$line" ]] || { zle .accept-line; return; }
 

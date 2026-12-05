@@ -315,16 +315,32 @@ harness_close(const char *p)
     return colon != NULL;
 }
 
+/* One definition of a protocol-like line, shared by the first and second
+ * hygiene passes. Only a line that STARTS with a tag is dropped; prose that
+ * merely mentions a tag is left alone. */
+static int
+protocol_line(const char *det)
+{
+    static const char *tags[] = { "propose:", "state:", "reply:" };
+    int i;
+    for (i = 0; i < 3; i++)
+	if (!strncasecmp(det, tags[i], strlen(tags[i])))
+	    return 1;
+    return !strcasecmp(det, "done");
+}
+
 /* Display hygiene only. A model sometimes leaks harness markup into its own
  * answer, for example "done.</think:6124c78e>propose: true". The transcript row, the
  * provider messages array and the executed command bytes keep the raw text;
- * only the text shown in the pane is cleaned here.
+ * only the text shown in the pane is cleaned here. The same pass is used for
+ * reply and action bodies so the two surfaces cannot drift.
  *
  * Drop whole lines that begin with a protocol tag or a bare done. On other
  * lines cut harness closing tags, with or without a '>', and cut a trailing
- * boolean tag such as "propose: true". Literal XML and prose that merely
- * mentions propose are left alone. Answer text and line order are otherwise
- * preserved. */
+ * boolean tag such as "propose: true". A tag revealed by that cut is then
+ * checked again, so "Answer</think:6124c78e>reply: stock" does not show a second
+ * protocol line. Literal XML and prose that merely mentions propose are left
+ * alone. Answer text and line order are otherwise preserved. */
 char *
 ash_clean_display_reply(const char *s)
 {
@@ -339,7 +355,7 @@ ash_clean_display_reply(const char *s)
 	char *line = ash_strndup(p, n);
 	char *det = ash_strndup(p, n);
 	size_t a = 0, b = n;
-	int drop = 0, changed = 0, i;
+	int drop = 0, changed = 0, tag_cut = 0, i;
 
 	if (!line || !det) {
 	    free(line);
@@ -353,13 +369,7 @@ ash_clean_display_reply(const char *s)
 	    b--;
 	det[b] = '\0';
 	memmove(det, det + a, b - a + 1);
-	for (i = 0; i < 3; i++)
-	    if (!strncasecmp(det, tags[i], strlen(tags[i]))) {
-		drop = 1;
-		break;
-	    }
-	if (!strcasecmp(det, "done"))
-	    drop = 1;
+	drop = protocol_line(det);
 
 	if (!drop) {
 	    char *q = line;
@@ -375,6 +385,7 @@ ash_clean_display_reply(const char *s)
 		else
 		    *q = '\0';
 		changed = 1;
+		tag_cut = 1;
 	    }
 	    for (i = 0; i < 3; i++) {
 		char *t = ci_find(line, tags[i]);
@@ -393,11 +404,43 @@ ash_clean_display_reply(const char *s)
 		    }
 		}
 	    }
+	    /* A harness cut is the boundary of the model's leak: anything
+	     * after it that looks like a protocol tag is fragment, not prose.
+	     * Ordinary "you can propose: a change" has no such cut. */
+	    if (tag_cut) {
+		char *first = NULL;
+		for (i = 0; i < 3; i++) {
+		    char *t = ci_find(line, tags[i]);
+		    if (t && (!first || t < first))
+			first = t;
+		}
+		if (first) {
+		    *first = '\0';
+		    changed = 1;
+		}
+	    }
 	    if (changed) {
 		size_t k = strlen(line);
 		while (k && (line[k - 1] == ' ' || line[k - 1] == '\t' ||
 			     line[k - 1] == '\r'))
 		    line[--k] = '\0';
+	    }
+	    /* A cut can expose a protocol tag at the start of the line. */
+	    if (changed) {
+		char *d2 = ash_strdup(line);
+		if (d2) {
+		    size_t s = 0, e2 = strlen(d2);
+		    while (s < e2 && (d2[s] == ' ' || d2[s] == '\t'))
+			s++;
+		    while (e2 > s && (d2[e2 - 1] == ' ' ||
+				      d2[e2 - 1] == '\t'))
+			e2--;
+		    d2[e2] = '\0';
+		    memmove(d2, d2 + s, e2 - s + 1);
+		    if (protocol_line(d2))
+			drop = 1;
+		    free(d2);
+		}
 	    }
 	}
 	if (!drop && (*line || n == 0))
@@ -416,6 +459,41 @@ ash_clean_display_reply(const char *s)
 	    buf[0] = '\0';
     }
     return buf;
+}
+
+/* Action bodies go through exactly the same display hygiene as replies. The
+ * raw provider text and byte-exact propose commands never use this helper. */
+char *
+ash_clean_display_text(const char *s)
+{
+    return ash_clean_display_reply(s);
+}
+
+/* A stock non-answer is a line that says nothing ran or waits for a new
+ * request. Folding through the reply key makes the match case, punctuation
+ * and whitespace insensitive without inspecting the query. It does not
+ * classify the task and never blocks a real answer. */
+int
+ash_is_stock_non_answer(const char *s)
+{
+    static const char *phrases[] = {
+	"no command ran", "no commands ran", "no command was run",
+	"no command was executed", "no tool ran", "no tool call ran",
+	"ready for the next request", "waiting for your next request",
+	"awaiting your next request", NULL
+    };
+    char *key = ash_reply_key(s ? s : "");
+    int i, hit = 0;
+    if (!key)
+	return 0;
+    for (i = 0; phrases[i] && !hit; i++) {
+	char *pk = ash_reply_key(phrases[i]);
+	if (pk && strstr(key, pk))
+	    hit = 1;
+	free(pk);
+    }
+    free(key);
+    return hit;
 }
 
 char *

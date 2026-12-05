@@ -580,6 +580,24 @@ add_bool(char **buf, size_t *len, size_t *cap, const char *key, int v)
     ash_buf_add(buf, len, cap, "\"%s\":%s", key, v ? "true" : "false");
 }
 
+/* An identical consecutive reply is collapsed: the audit records the drop
+ * as its own event, never as another user-facing reply. */
+static void
+audit_reply_collapsed(const char *text, int turn)
+{
+    char *fields = NULL;
+    size_t fl = 0, fc = 0;
+    add_str(&fields, &fl, &fc, "text", text);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_int(&fields, &fl, &fc, "turn", turn);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_bool(&fields, &fl, &fc, "acted", 0);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_bool(&fields, &fl, &fc, "collapsed", 1);
+    ash_transcript_agent("reply_collapsed", fields);
+    free(fields);
+}
+
 /* --------------------------- ordered messages ---------------------------- */
 /* Hard bounds for the reconstructed prior-session window. */
 #define ASH_PRIOR_MAX_ELEMENTS 48
@@ -1498,6 +1516,38 @@ mv_require_final_pass(msgvec *v, int turn, int *passes)
     return 1;
 }
 
+/* A reply that only reports "no command ran" is not an answer. Append one
+ * USER note after the turn's own elements and require one more pass, the
+ * same way a tool call requires a final reply. The note is user data, not a
+ * system rule, a classifier or a refusal. Returns 1 when granted, 0 at the
+ * bounded cap; both outcomes are audited. */
+static int
+mv_require_grounding_pass(msgvec *v, int turn, int *passes)
+{
+    char *fields = NULL, *note = NULL;
+    size_t fl = 0, fc = 0, nl = 0, nc = 0;
+    int granted = (*passes < ASH_GROUNDING_PASS_MAX);
+
+    (*passes)++;
+    add_int(&fields, &fl, &fc, "turn", turn);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_int(&fields, &fl, &fc, "pass", *passes);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_bool(&fields, &fl, &fc, "granted", granted);
+    ash_transcript_agent("grounding_pass_required", fields);
+    free(fields);
+    if (!granted)
+	return 0;
+
+    ash_buf_add(&note, &nl, &nc,
+		"No command ran in the previous turn. Run a command and give a "
+		"reply grounded in its output. A status line such as 'no "
+		"command ran this turn' is not an answer. Emit done only after "
+		"the answer is stated.");
+    mv_add(v, "user", note);
+    return 1;
+}
+
 /* Compose a short grounded answer from the freshest successful command
  * output. No invented values: only lines that came back from a command. */
 static char *
@@ -1625,6 +1675,7 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
     char attach_err[512];
     int trigger, turn, done_flag = 0, completed = 0;
     int saw_done = 0, final_passes = 0, final_pass_pending = 0;
+    int grounding_passes = 0, grounding_pass_pending = 0;
     int shown_replies = 0, reply_after_exec = 0;
     const char *reason = "max-turns";
     char *dec_label = NULL;
@@ -1704,7 +1755,8 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
      * pending final pass also extends an explicit bound by one call, so a
      * tool call never becomes the last thing the model said. */
     for (turn = 1; !done_flag &&
-	 (cfg.turns == 0 || turn <= cfg.turns || final_pass_pending); turn++) {
+	 (cfg.turns == 0 || turn <= cfg.turns || final_pass_pending ||
+	  grounding_pass_pending); turn++) {
 	char perr[512];
 	char *raw = NULL;
 	action_t *actions = NULL;
@@ -1713,6 +1765,7 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	int turn_proposes = 0, turn_duplicates = 0;
 	int turn_new_reply = 0, turn_denied = 0;
 	int turn_reply_slot = -1;
+	int turn_stock = 0;
 	int disp_start;
 	int in_final_pass = final_pass_pending;
 
@@ -1804,10 +1857,25 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	    if (!strcmp(act->kind, "reply")) {
 		char *plain = ash_plain_text(act->text ? act->text : "");
 		char *key = ash_reply_key(plain ? plain : "");
+		int stock = ash_is_stock_non_answer(plain ? plain : "");
 		/* Position decides: a reply written after a command counts even
 		 * when the same text was already given in an earlier turn. */
 		if (have_exec)
 		    reply_after_exec = 1;
+		/* A stock "no command ran" line is not an answer. Remember its
+		 * key so a repeat collapses, but never accept it as final and
+		 * never show it on the pane. The turn owes a grounding pass
+		 * unless a real reply or a command follows. */
+		if (stock && !turn_exec) {
+		    turn_stock = 1;
+		    if (key && sl_find(&seen_replies, key) >= 0)
+			audit_reply_collapsed(plain ? plain : "", turn);
+		    else if (key)
+			sl_add(&seen_replies, key);
+		    free(key);
+		    free(plain);
+		    continue;
+		}
 		if (key && sl_find(&seen_replies, key) < 0) {
 		    sl_add(&seen_replies, key);
 		    snprintf(final_reply, sizeof(final_reply), "%s",
@@ -1845,7 +1913,11 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 			add_str(&fields, &fl, &fc, "text", plain);
 			ash_transcript_agent("agent_reply", fields);
 			free(fields);
-		    }
+		}
+		} else if (key) {
+		    /* Consecutive identical replies are one pane line. The
+		     * collapse is audited, never emitted as a new reply. */
+		    audit_reply_collapsed(plain ? plain : "", turn);
 		}
 		free(key);
 		free(plain);
@@ -1860,12 +1932,20 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	    }
 	    if (!strcmp(act->kind, "state")) {
 		char *fields = NULL;
+		char *clean = ash_clean_display_text(act->text ? act->text : "");
 		size_t fl = 0, fc = 0;
-		add_str(&fields, &fl, &fc, "text", act->text);
+		/* A state body is a machine log, not a user-facing reply. Strip
+		 * harness tags and protocol-like lines before it becomes an
+		 * agent_action body. Provider text is kept verbatim elsewhere. */
+		if (clean && *clean && ash_is_stock_non_answer(clean) &&
+		    !turn_exec)
+		    turn_stock = 1;
+		add_str(&fields, &fl, &fc, "text", clean ? clean : "");
 		ash_buf_add(&fields, &fl, &fc, ",");
 		add_bool(&fields, &fl, &fc, "acted", 0);
 		ash_transcript_agent("agent_action", fields);
 		free(fields);
+		free(clean);
 		continue;
 	    }
 	    if (act->malformed) {
@@ -1972,7 +2052,18 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 			&emit_seen_cap, disp, disp_start, n_disp);
 	completed = turn;
 
-	if ((saw_done && turn_exec > 0) ||
+	/* A stock "no command ran" line is not a final answer. Require one
+	 * bounded grounding pass instead of accepting it. A real reply or
+	 * any command in this turn clears the debt; the note is USER data
+	 * appended after this turn. */
+	if (turn_stock && !turn_exec && !turn_new_reply) {
+	    if (mv_require_grounding_pass(&mv, turn, &grounding_passes))
+		grounding_pass_pending = 1;
+	    else {
+		done_flag = 1;
+		reason = "grounding-pass-limit";
+	    }
+	} else if ((saw_done && turn_exec > 0) ||
 	    (in_final_pass && turn_exec > 0) ||
 	    (saw_done && have_exec && !reply_after_exec)) {
 	    /* done after a tool call, more tools in the final-reply turn, or
@@ -1999,7 +2090,8 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	 * new command, reply or denial means nothing is pending and the
 	 * provider is stuck, so stop instead of spinning forever. */
 	if ((turn_proposes == 0 || turn_proposes == turn_duplicates) &&
-	    !turn_exec && !turn_new_reply && !turn_denied) {
+	    !turn_exec && !turn_new_reply && !turn_denied &&
+	    !grounding_pass_pending && !final_pass_pending) {
 	    if (++stall_streak >= 3) {
 		reason = "duplicate-stall";
 		break;

@@ -59,6 +59,8 @@ char  *ash_one_line(const char *s);           /* \r\n,\r,\n,\ -> \\n,\\ */
 char  *ash_unline(const char *s);             /* inverse for run/show     */
 char  *ash_plain_text(const char *s);         /* typographic dashes -> ,  */
 char  *ash_clean_display_reply(const char *s); /* strip leaked tags, view only */
+char  *ash_clean_display_text(const char *s); /* same hygiene for action bodies */
+int    ash_is_stock_non_answer(const char *s); /* folded no-command stock line */
 char  *ash_reply_key(const char *s);          /* folded dedupe key        */
 void   ash_buf_add(char **buf, size_t *len, size_t *cap, const char *fmt, ...);
 char  *ash_now_iso(char *out, size_t cap);    /* ISO8601 milliseconds    */
@@ -338,6 +340,11 @@ typedef struct {
 /* A turn that ran a tool and said done owes one final-reply provider turn.
  * This bounds those forced passes so a tool-emitting model cannot spin. */
 #define ASH_FINAL_PASS_MAX 8
+
+/* A turn that emitted only a stock no-command line owes one grounding pass.
+ * Separate budget: a final-reply pass and a grounding pass cannot starve each
+ * other, and neither can spin forever. */
+#define ASH_GROUNDING_PASS_MAX 4
 
 /* decision_json: router's verdict (or NULL for an explicit '?' sigil).
  * Returns 0 on a completed turn (rc in result), 2 when the gate/level

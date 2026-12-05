@@ -21,7 +21,7 @@ from scipy.sparse import csr_matrix
 from sklearn.linear_model import LogisticRegression
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from router_data import build_pool, verify  # noqa: E402
+from router_data import build_pool, load_csv, verify  # noqa: E402
 from honest_blind import honest_blind  # noqa: E402
 from honest_router import D, features, rule_decision, ROOT  # noqa: E402
 
@@ -52,6 +52,12 @@ def count_errors(recs, ys, pred):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--eval-csv", action="append", default=[],
+                    help="held-out CSV, evaluation only; never used for fitting "
+                         "or threshold selection")
+    ap.add_argument("--threshold-csv", default=None,
+                    help="training-split CSV used only to pick the decision "
+                         "threshold; never a held-out/validation file")
     args = ap.parse_args()
     t0 = time.time()
     blind, _ = honest_blind()
@@ -76,12 +82,29 @@ def main():
     model = LogisticRegression(C=0.5, class_weight="balanced", solver="liblinear",
                                max_iter=200).fit(Xt, yt)
     pv = model.decision_function(Xv)
-    best = None
-    for th in np.arange(-2, 2.01, 0.1):
-        fn, fp = count_errors(val, yv, pv >= th)
-        if best is None or len(fn) + len(fp) < best[0]:
-            best = (len(fn) + len(fp), len(fn), len(fp), float(th))
-    print("VALIDATION best=%s" % (best,), flush=True)
+    if args.threshold_csv:
+        # Threshold is chosen only from the training split A. The held-out
+        # validation split B, the honest blind set and the raw blind files are
+        # never used for fitting or threshold selection.
+        tlist = load_csv(os.path.basename(args.threshold_csv))
+        Xt2, yt2 = matrix(tlist)
+        pt = model.decision_function(Xt2)
+        best = None
+        for th in np.arange(-2, 2.01, 0.1):
+            fn, fp = count_errors(tlist, yt2, pt >= th)
+            key = (len(fn) + len(fp), len(fp), len(fn))
+            if best is None or key < best[0]:
+                best = (key, len(fn), len(fp), float(th))
+        print("THRESHOLD_FROM_TRAINING_CSV file=%s best=%s" %
+              (args.threshold_csv, best), flush=True)
+    else:
+        best = None
+        for th in np.arange(-2, 2.01, 0.1):
+            fn, fp = count_errors(val, yv, pv >= th)
+            key = (0 if not fp else 1, len(fp), len(fn))
+            if best is None or key < best[0]:
+                best = (key, len(fn), len(fp), float(th))
+        print("VALIDATION best=%s" % (best,), flush=True)
     threshold = best[3]
 
     pb = model.decision_function(Xb)
@@ -97,6 +120,26 @@ def main():
     for src, lab, txt in fp:
         print("  FP", src, lab, repr(txt[:200]), flush=True)
 
+    heldout_ok = True
+    for path in args.eval_csv:
+        recs = load_csv(os.path.basename(path))
+        Xh, yh = matrix(recs)
+        ph = model.decision_function(Xh)
+        predh = np.array([
+            x if x is not None else int(ph[i] >= threshold)
+            for i, (x, r) in enumerate(zip(map(rule_decision,
+                                               [r["text"] for r in recs]), recs))
+        ])
+        hfn, hfp = count_errors(recs, yh, predh)
+        print("HELDOUT_EVAL (evaluation only, not used for threshold) "
+              "file=%s n=%d FN=%d FP=%d" %
+              (path, len(recs), len(hfn), len(hfp)), flush=True)
+        for src, lab, txt in hfn:
+            print("  HELD_FN", src, lab, repr(txt[:200]), flush=True)
+        for src, lab, txt in hfp:
+            print("  HELD_FP", src, lab, repr(txt[:200]), flush=True)
+        heldout_ok = heldout_ok and not hfn and not hfp
+
     blob = {"D": D, "C": 0.5, "class_weight": "balanced",
             "threshold": threshold,
             "intercept": float(model.intercept_[0]),
@@ -108,7 +151,7 @@ def main():
           (args.out, os.path.getsize(args.out), threshold,
            float(model.intercept_[0])), flush=True)
     print("TOTAL_SEC %.1f" % (time.time() - t0), flush=True)
-    return 0 if not fn and not fp else 1
+    return 0 if not fn and not fp and heldout_ok else 1
 
 
 if __name__ == "__main__":

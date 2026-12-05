@@ -11,6 +11,7 @@ exactly the binary at `zsh` with its compiled-in weights.
 """
 import argparse
 import collections
+import csv
 import json
 import os
 import subprocess
@@ -44,7 +45,11 @@ def run(zsh, texts, env):
 
 
 def measure(zsh, path, out, env=None):
-    recs = [json.loads(l) for l in open(path, encoding="utf-8")]
+    if path.endswith(".csv"):
+        with open(path, newline="", encoding="utf-8") as f:
+            recs = list(csv.DictReader(f))
+    else:
+        recs = [json.loads(l) for l in open(path, encoding="utf-8")]
     recs = [r for r in recs if r.get("label") in ("command", "query")]
     decisions = run(zsh, [r["text"] for r in recs], env or os.environ.copy())
     stats = collections.Counter()
@@ -87,7 +92,7 @@ def main():
     env = os.environ.copy()
     env["ASH_TRANSCRIPT_DIR"] = os.path.join(a.outdir, "ocrouter-transcripts")
     for f in a.files:
-        label = os.path.basename(f).replace(".jsonl", "")
+        label = os.path.basename(f).replace(".jsonl", "").replace(".csv", "")
         measure(a.zsh, f, os.path.join(a.outdir, "%s-%s.json" % (a.tag, label)), env)
 
 

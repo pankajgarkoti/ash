@@ -6,6 +6,7 @@ from the remaining labelled corpora after removing every blind text and every
 blind (source, session) group, plus every gold-vetoed text. This module makes
 that split reproducible and verifies disjointness programmatically.
 """
+import csv
 import json
 import os
 
@@ -13,6 +14,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 
 BLIND_FILES = ("eval-v2.jsonl", "eval-v2-probe.jsonl")
+# Directly authored conversational rows. Only split A is training data; split
+# B is a held-out evaluation file and is deliberately absent from this list.
+CSV_POOL_FILES = ("synthetic-conv-A.csv",)
 POOL_FILES = (
     "eval-v2-train.jsonl", "public_queries.jsonl", "opencode-user-prompts.jsonl",
     "agent_commands.jsonl", "public_commands.jsonl", "system_docs.jsonl",
@@ -48,6 +52,26 @@ def blind_set():
     return recs
 
 
+def load_csv(name):
+    """Load an authored CSV and derive source/session group metadata.
+
+    The CSV columns are text,label,category,split. Source is derived from the
+    split and session from the row ordinal, so A and B can never share a group.
+    """
+    out = []
+    with open(os.path.join(DATA, name), newline="", encoding="utf-8") as f:
+        for i, row in enumerate(csv.DictReader(f), 1):
+            out.append({
+                "text": row["text"],
+                "label": row["label"],
+                "category": row["category"],
+                "source": "synthetic-" + row["split"],
+                "session": "row-%05d" % i,
+                "split": row["split"],
+            })
+    return out
+
+
 def veto_set():
     out = set()
     for name in VETO_FILES:
@@ -66,6 +90,34 @@ def build_pool():
     blind_groups = {key(r) for r in blind}
     veto = veto_set()
     labels, stats = {}, {}
+    # Authored conversational rows (split A only) are deliberately exempt from
+    # the mined-corpus veto: their labels come from the author, not from shape.
+    for name in CSV_POOL_FILES:
+        path = os.path.join(DATA, name)
+        if not os.path.isfile(path):
+            continue
+        n = dropped_text = dropped_group = dropped_label = kept = conflicts = 0
+        for r in load_csv(name):
+            n += 1
+            lab = r.get("label")
+            if lab not in ("command", "query"):
+                dropped_label += 1
+                continue
+            if r["text"] in blind_texts:
+                dropped_text += 1
+                continue
+            if key(r) in blind_groups:
+                dropped_group += 1
+                continue
+            if r["text"] in labels and labels[r["text"]] != lab:
+                conflicts += 1
+                continue
+            labels[r["text"]] = lab
+            kept += 1
+        stats[name] = dict(raw=n, kept=kept, dropped_label=dropped_label,
+                           dropped_veto=0, dropped_blind_text=dropped_text,
+                           dropped_blind_group=dropped_group, conflicting=conflicts,
+                           authored=True)
     for name in POOL_FILES:
         path = os.path.join(DATA, name)
         if not os.path.isfile(path):

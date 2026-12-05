@@ -1,0 +1,97 @@
+{
+  "columns": [
+    "text",
+    "label",
+    "category",
+    "split"
+  ],
+  "split_A": "training only",
+  "split_B": "validation only, never used for fitting or threshold selection",
+  "source_derivation": "source = synthetic-<split>; session = row ordinal in the shuffled CSV",
+  "n_rows": {
+    "A": 10000,
+    "B": 10000
+  },
+  "counts_by_category": {
+    "A": {
+      "short_greeting": 1000,
+      "acknowledgement": 1000,
+      "short_natural_request": 1000,
+      "normal_query": 1000,
+      "query_looks_like_command": 1000,
+      "normal_command": 1000,
+      "command_looks_like_query": 1000,
+      "normal_command_with_path": 1000,
+      "normal_command_with_env": 1000,
+      "normal_command_multiword": 1000
+    },
+    "B": {
+      "short_greeting": 1000,
+      "acknowledgement": 1000,
+      "short_natural_request": 1000,
+      "normal_query": 1000,
+      "query_looks_like_command": 1000,
+      "normal_command": 1000,
+      "command_looks_like_query": 1000,
+      "normal_command_with_path": 1000,
+      "normal_command_with_env": 1000,
+      "normal_command_multiword": 1000
+    }
+  },
+  "counts_by_label": {
+    "A": {
+      "query": 5000,
+      "command": 5000
+    },
+    "B": {
+      "query": 5000,
+      "command": 5000
+    }
+  },
+  "unique_texts": {
+    "A": 10000,
+    "B": 10000,
+    "A_and_B": 20000
+  },
+  "disjointness": {
+    "A_vs_B": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    },
+    "A_vs_raw_blind": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    },
+    "B_vs_raw_blind": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    },
+    "A_vs_honest_blind": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    },
+    "B_vs_honest_blind": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    },
+    "A_vs_all_blind_files": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    },
+    "B_vs_all_blind_files": {
+      "exact_text_overlap": 0,
+      "source_session_group_overlap": 0
+    }
+  },
+  "blind_files_checked": [
+    "eval-v2.jsonl",
+    "eval-v2-probe.jsonl",
+    "eval-v2-honest.jsonl",
+    "eval-v2-ruled.jsonl",
+    "gold-labels-ruled.jsonl"
+  ],
+  "files": {
+    "A": "data/synthetic-conv-A.csv",
+    "B": "data/synthetic-conv-B.csv"
+  }
+}

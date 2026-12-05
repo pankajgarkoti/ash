@@ -69,8 +69,16 @@ int    ash_env_on(const char *name);
 char  *ash_env(const char *name);             /* malloc'd getenv copy    */
 double ash_round3(double x);                  /* Python-style round(x,3) */
 int    ash_atoi_bounded(const char *s, int lo, int hi, int dflt);
-/* Run one admitted command via /bin/sh -c with a hard timeout. Returns the
- * exit code, or -1 on spawn failure / timeout. stdout+stderr land in out. */
+/* Run one admitted command in the foreground. Returns the exit code, or -1
+ * on spawn failure. stdout+stderr land in out, bounded by the caller's cap.
+ *
+ * In the zsh binary the zsh glue installs an in-process executor hook, so a
+ * proposed `cd` / `export` / alias / option changes the REAL shell the owner
+ * is sitting in. Without that hook (the standalone C unit harness) the
+ * portable /bin/sh -c fallback is used, with a hard timeout. */
+typedef int (*ash_exec_hook_fn)(const char *cmd, char *out, size_t cap,
+				int timeout_s);
+void   ash_set_exec_hook(ash_exec_hook_fn fn);
 int    ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s);
 
 /* ------------------------------------------------------------------ */

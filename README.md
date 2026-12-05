@@ -52,8 +52,10 @@ weights compiled in.
   directory. The prompt itself teaches that order, plus how to find and read
   `SKILL.md` files with the shell. Nested instructions are discovered from
   paths in commands that actually ran.
-- Commands run in the foreground until they finish. There are no background
-  jobs, shell ids, output files or later completion notifications.
+- Commands run in the foreground in the owner's own zsh process until they
+  finish. An agent `cd` or `export` changes the real prompt state and the
+  prompt redraws from it. There are no background jobs, shell ids, output
+  files or later completion notifications.
 - A turn that executes a tool call always gets one more pass, capped and
   audited, so the agent gives a final reply instead of ending on a tool call.
 - Intermediate replies stay visible, long commands display as one line, and

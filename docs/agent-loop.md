@@ -675,7 +675,9 @@ by this work.
 
 In the shipped C agent, a parsed `propose:` is executed directly:
 
-1. the exact bytes are passed to `/bin/sh -c`, preserving heredoc indentation;
+1. the exact bytes are parsed and run by zsh in the owner's own process,
+   preserving heredoc indentation, so `cd`, `export`, aliases, functions and
+   shell options persist and the prompt redraws from the new state;
 2. an `ash_exec` display line is produced;
 3. an `agent_exec` transcript row is written with `acted:true`, `exit_code`
    and real output text, with no decision or risk field;
@@ -779,9 +781,12 @@ owner-only permission checks; it never prints, logs or stores a key. The CLI
 wrapper fallback inherits whatever auth the `opencode` CLI has configured.
 
 Commands have no background path. A `propose:` runs in the foreground through
-`ash_run_command`, with `ASH_AGENT_TIMEOUT` as its only time bound. The turn
-waits for the real exit code and output and cannot end with reason
-`backgrounded`. A failed provider call is first retried on the unchanged
+`ash_run_command`. In the zsh binary this is zsh's own `execode()` in the
+owner's process with bounded temp-file output capture, not a forked child, so
+no job id or notification is created. The standalone C harness keeps the
+`/bin/sh -c` fallback with `ASH_AGENT_TIMEOUT` as its bound. The turn waits for
+the real exit code and output and cannot end with reason `backgrounded`. A
+failed provider call is first retried on the unchanged
 message array, then gets at most two bounded recovery attempts that each add a
 USER note and a `provider_recovery` event; the budget is capped at 60 seconds.
 
@@ -794,6 +799,7 @@ python3 -m unittest tests.test_ash_config -v     # .ashrc contract and debug fla
 python3 -m unittest tests.test_ash_provider -v   # direct client framing, secrets
 python3 -m unittest tests.test_ash_shell -v        # ASH_TURNS pass-through
 python3 -m unittest discover -s tests -v
+./ash/same-shell-test.sh ./Src/zsh   # real interactive pty: cwd/export persist
 python3 src/e2e_harness.py                    # offline replay, recording runner
 python3 src/ash_agent.py --session test --print-prompt
 ```

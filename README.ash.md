@@ -5,6 +5,13 @@
 > (`src/`, `ash/ash_exec_bridge.py`, `ash_sink.py`), which is kept only as a
 > reference and is NOT the runtime path. See `README.md` for the current pure-C
 > build, providers and quickstart. No Python process runs during an agent turn.
+>
+> Status 5 Dec 2026: agent proposals now run in the owner's own zsh process.
+> `Src/ash_native.c` passes the exact proposed bytes to zsh's parser and
+> `execode()`, with bounded temp-file output capture, so a `cd` or `export`
+> from the agent changes the real prompt's state. This replaced the forked
+> `/bin/sh -c` child, which could never touch the parent shell. Regression:
+> `./ash/same-shell-test.sh ./Src/zsh`.
 
 This repository (`github.com/pankajgarkoti/ash`) IS the zsh fork. The zsh
 source tree lives at the repo root and the agentic Python loop lives in

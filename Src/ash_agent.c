@@ -2,13 +2,16 @@
  *
  * No Python, no subagents, no host interpreter, no runtime model reads. The
  * provider's reply text is parsed into reply:/propose:/state:/done actions;
- * every propose runs the EXACT bytes via /bin/sh -c. state: is logged only.
- * There is no policy layer and no keyword classification: the model decides
- * what to do and when to stop via the system prompt.
+ * every propose runs the EXACT bytes in the owner's zsh process. state: is
+ * logged only. There is no policy layer and no keyword classification: the
+ * model decides what to do and when to stop via the system prompt.
  *
- * The proposed command text is passed byte-for-byte from the parser straight
- * to execlp("sh","sh","-c",text). Continuation lines of a propose: block keep
- * their leading whitespace verbatim. ash_one_line/ash_unline remain a lossless
+ * The proposed command text is passed byte-for-byte from the parser to
+ * ash_run_command(). In the zsh binary the zsh glue routes that to zsh's own
+ * parser and execode() in the same process, so a cd changes the real cwd and
+ * an export changes the real environment. The standalone C harness uses a
+ * /bin/sh -c fallback. Continuation lines of a propose: block keep their
+ * leading whitespace verbatim. ash_one_line/ash_unline remain a lossless
  * codec for transcript fields.
  *
  * Only non-keyword bounds remain: an exact command already executed is

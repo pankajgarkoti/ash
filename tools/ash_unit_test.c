@@ -1247,6 +1247,47 @@ test_unlimited_turns_past_eight(void)
 }
 
 /* Regression 4: live-command detection, hard cap and verbatim text. */
+/* The zsh binary installs an in-process executor; the standalone harness
+ * must dispatch to a hook when set and keep the /bin/sh fallback when not. */
+static int hook_calls = 0;
+static char hook_cmd[256];
+static char hook_out[64];
+
+static int
+stub_exec(const char *cmd, char *out, size_t cap, int timeout_s)
+{
+    (void) timeout_s;
+    hook_calls++;
+    snprintf(hook_cmd, sizeof(hook_cmd), "%s", cmd ? cmd : "");
+    if (out && cap)
+	snprintf(out, cap, "%s", hook_out);
+    return 7;
+}
+
+static void
+test_exec_hook(void)
+{
+    char out[128];
+    int rc;
+
+    hook_calls = 0;
+    hook_cmd[0] = '\0';
+    snprintf(hook_out, sizeof(hook_out), "HOOK-OUT");
+    ash_set_exec_hook(stub_exec);
+    rc = ash_run_command("cd /tmp && export MARK=1", out, sizeof(out), 3);
+    CHECK(rc == 7, "exec hook: hook's real exit code is returned");
+    CHECK(hook_calls == 1, "exec hook: called exactly once");
+    CHECK(!strcmp(hook_cmd, "cd /tmp && export MARK=1"),
+	  "exec hook: proposed bytes forwarded verbatim");
+    CHECK(!strcmp(out, "HOOK-OUT"), "exec hook: hook output reaches caller");
+
+    ash_set_exec_hook(NULL);
+    out[0] = '\0';
+    rc = ash_run_command("printf FALLBACK", out, sizeof(out), 3);
+    CHECK(rc == 0 && strstr(out, "FALLBACK") != NULL,
+	  "exec hook: fallback /bin/sh path still works when unset");
+}
+
 static void
 test_capture_classify_and_bounds(void)
 {
@@ -3842,6 +3883,7 @@ main(int argc, char **argv)
     test_agent_byte_stable_prefix();
     test_final_pass();
     test_unlimited_turns_past_eight();
+    test_exec_hook();
     test_capture_classify_and_bounds();
     test_wire_role_sequences();
     test_attachment_parse_and_bounds();

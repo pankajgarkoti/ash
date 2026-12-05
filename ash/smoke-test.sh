@@ -635,4 +635,15 @@ export ASH_SESSION_SHARED=1
 pass 'session isolation: same exported ASH_SESSION yields per-pid sessions'
 
 export ASH_AGENT_ENABLED=1
+
+# ---------------------------------------------------------------------------
+# 20. Same-shell execution: a real interactive pane keeps cd and export.
+# ---------------------------------------------------------------------------
+"$ROOT/ash/same-shell-test.sh" "$ZSH" >"$TMP/same-shell.out" 2>&1 || {
+  cat "$TMP/same-shell.out" >&2
+  fail 'same-shell interactive regression'
+}
+cat "$TMP/same-shell.out"
+pass 'interactive agent command changes the owner shell state'
+
 printf 'ALL_SMOKE_TESTS_PASSED sink=%s\n' "$ASH_TRANSCRIPT_DIR"

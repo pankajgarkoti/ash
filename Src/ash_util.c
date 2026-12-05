@@ -551,8 +551,19 @@ ash_atoi_bounded(const char *s, int lo, int hi, int dflt)
     return (int) v;
 }
 
-/* Bounded /bin/sh -c runner. Blocks SIGCHLD while waiting so zsh's job
- * reaper cannot consume the child's status before we do. */
+/* The zsh glue (ash_native.c) installs an in-process executor here. The
+ * standalone unit harness never does, so it keeps the portable fork path. */
+static ash_exec_hook_fn ash_exec_hook = NULL;
+
+void
+ash_set_exec_hook(ash_exec_hook_fn fn)
+{
+    ash_exec_hook = fn;
+}
+
+/* Foreground command runner. In zsh this dispatches to the in-process hook;
+ * otherwise it is the bounded /bin/sh -c fallback. Blocks SIGCHLD while
+ * waiting so zsh's job reaper cannot consume the child's status first. */
 int
 ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s)
 {
@@ -566,7 +577,11 @@ ash_run_command(const char *cmd, char *out, size_t cap, int timeout_s)
 
     if (out && cap)
 	out[0] = '\0';
-    if (!cmd || !*cmd || pipe(fds) < 0)
+    if (!cmd || !*cmd)
+	return -1;
+    if (ash_exec_hook)
+	return ash_exec_hook(cmd, out, cap, timeout_s);
+    if (pipe(fds) < 0)
 	return -1;
     fcntl(fds[0], F_SETFL, fcntl(fds[0], F_GETFL, 0) | O_NONBLOCK);
     sigemptyset(&set);

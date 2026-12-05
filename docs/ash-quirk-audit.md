@@ -2,6 +2,17 @@
 
 Scope: every numbered entry and every unnumbered open item or owner instruction in `/home/pankajgarkoti/Desktop/notes/orchestrator/ash-shell-agent-quirks.md` (132 lines). Work was done only in this worktree, at ash master `a26f51aaa`. No code or tests were changed. Statuses are evidence based: a claim of fixed needs a commit, an open PR, a file and line, a test output, or an exact instruction line.
 
+## Current state, 5 Dec 2026
+
+The entries below keep their original wording as the historical audit record. Some `orch` line numbers quoted there were correct on 3 Dec and have since moved; the current source at `/home/pankajgarkoti/Desktop/notes/orchestrator/system/bin/orch` is authoritative:
+
+- `:355-362` `ash_delivery_line` returns the text unchanged and its docstring ends with "Do not add a wrapper here."
+- `:1660-1695` `drive_tell` delivers to opencode by prompt API using the ledger SID, with `tmux send-keys` only as the last resort; the ash path at `:1669-1677` sends the plain text from `ash_delivery_line`.
+- `:1387-1433` `drive_resolve` resolves adapter and SID from the ledger first, then the resume command, so no pane is assumed to be ash.
+- `:210-212` `orch spawn` defaults to ash through `ORCH_DEFAULT_TYPE`, and `--type opencode` opts out.
+
+No ash wrapping is added by orch on any delivery path. `ash-call-agent` remains an internal ash widget call, not an orchestrator delivery wrapper.
+
 Status labels used below:
 
 - `fixed on master`: the fix is in the checked out master commit `a26f51aaa`.

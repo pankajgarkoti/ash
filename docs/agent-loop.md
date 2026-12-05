@@ -601,11 +601,11 @@ event and no second `agent_reply` row.
 
 `orch spawn NAME CWD BRIEF --type ash` creates a tmux window running a plain
 ash shell agent. The orchestrator writes a `.zshrc` that enables the agent,
-then its start-check waits for the prompt and sends
-`ash-call-agent "Read <brief> and do it."` to that pane. The brief itself adds
-the finish footer, so the agent reports with `orch done NAME "<result>"`.
-Ash is the default agent type during the trial. `ORCH_DEFAULT_TYPE` can change
-that default, and `--type opencode` opts out and keeps the opencode TUI path.
+then its start-check waits for the prompt and delivers the brief as plain
+text, with no `ash-call-agent` wrapper: the ash path types it into the pane,
+the opencode path uses the prompt API with a tmux send-keys fallback. The
+brief adds the finish footer, so the agent reports with `orch done NAME
+"<result>"`. `ORCH_DEFAULT_TYPE` sets the spawn default; `--type opencode` opts out.
 
 An ash spawned this way loads the same standing instructions as any other
 ash agent turn. Global scope loads `~/.config/opencode/AGENTS.md` when it is

@@ -34,6 +34,9 @@
 
 #include "init.pro"
 
+/* ash fork: pure-C pre-exec/exit capture release (Src/ash_util.c). */
+extern void ash_capture_release(void);
+
 #include "version.h"
 #ifdef CUSTOM_PATCHLEVEL
 #define ZSH_PATCHLEVEL CUSTOM_PATCHLEVEL
@@ -196,7 +199,11 @@ loop(int toplevel, int justonce)
 	    if (toplevel) {
 		char *ashcmd = getpermtext(prog, NULL, 0);
 
-		ash_native_cmd_start(ashcmd);
+		/* A command that unwinds via return/break/exit can skip its
+		 * end hook. Disarm any orphaned capture before the next
+		 * command: fd 1/2 must be the owner's here. */
+		ash_capture_release();
+		ash_native_cmd_start(ashcmd, 1);
 		zsfree(ashcmd);
 	    }
 	    if (toplevel &&

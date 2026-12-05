@@ -1338,9 +1338,14 @@ execstring(char *s, int dont_change_job, int exiting, char *context)
 	fflush(stderr);
     }
     if ((prog = parse_string(s, 0))) {
-	/* ash fork: cover `zsh -c` / eval, which never reach loop() hooks. */
-	ash_native_cmd_start(s);
-	/* While ash is capturing command output, keep the shell alive:
+	/* ash fork: cover `zsh -c` / eval, which never reach loop() hooks.
+	 * `exiting` marks init_misc's -c/-fc path: one string can drive a
+	 * whole loop of builtins, so do NOT engage capture there. Leaving
+	 * fd 1/2 on the owner keeps every byte verbatim and ordered. `fc -e`
+	 * (exiting == 0) replays one history command and keeps capture. */
+	ash_capture_release();
+	ash_native_cmd_start(s, !exiting);
+	/* While an inner command is capturing output, keep the shell alive:
 	 * `exiting` makes zsh exec the last external command, which would
 	 * replace the process and skip ash_native_cmd_end() entirely.  The
 	 * caller (init_misc) invokes zexit() immediately after execstring()

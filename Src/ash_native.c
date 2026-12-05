@@ -372,7 +372,7 @@ bin_ash_session(char *name, char **argv, UNUSED(Options ops), UNUSED(int func))
 
 /**/
 mod_export void
-ash_native_cmd_start(char *cmd)
+ash_native_cmd_start(char *cmd, int capture)
 {
     char *txt;
     int len;
@@ -395,10 +395,21 @@ ash_native_cmd_start(char *cmd)
     ash_transcript_cmd("command_start", txt, 0, 0, 0);
     /* Only bounded plain commands are captured. Live/streaming and
      * full-screen programs keep the owner's real tty: no memfd, no fd
-     * redirection, no screen bytes in a transcript. */
-    ash_cmd_mode = ash_capture_classify(txt);
-    if (ash_cmd_mode == ASH_CAP_PLAIN)
-	(void) ash_capture_begin(txt);
+     * redirection, no screen bytes in a transcript.
+     *
+     * `capture` is 1 for the interactive/script loop, which owns one
+     * start/end pair per top-level command. execstring() (`zsh -c` / -fc)
+     * has only one pair for the WHOLE program: that program can be a loop
+     * running hundreds of builtins. Engaging capture there would park
+     * every byte in one memfd until the end and replay only a bounded
+     * prefix, truncating normal stdout. Non-interactive top-level leaves
+     * fd 1/2 on the owner and still logs the transcript pair. */
+    ash_cmd_mode = ASH_CAP_PLAIN;
+    if (capture) {
+	ash_cmd_mode = ash_capture_classify(txt);
+	if (ash_cmd_mode == ASH_CAP_PLAIN)
+	    (void) ash_capture_begin(txt);
+    }
     zsfree(txt);
 }
 

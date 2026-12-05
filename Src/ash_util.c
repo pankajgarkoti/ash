@@ -1044,10 +1044,50 @@ ash_capture_read(int fd, size_t *len)
     return buf;
 }
 
+/* Unbounded read of an anonymous capture fd, used only for the verbatim
+ * replay to the owner. ash_capture_read() keeps its 4x cap for callers
+ * that need a bounded memory buffer; replay must never cut normal stdout
+ * mid-line at 32768 bytes. Grows on EOF pressure so even a memfd whose
+ * size is not yet visible is drained completely. */
 static char *
-cap_slurp(int fd, size_t *len)
+cap_slurp_all(int fd, size_t *len)
 {
-    return ash_capture_read(fd, len);
+    struct stat st;
+    size_t cap = 4096, off = 0;
+    char *buf, *nb;
+
+    *len = 0;
+    if (fd < 0 || lseek(fd, 0, SEEK_SET) < 0)
+	return ash_strdup("");
+    if (fstat(fd, &st) == 0 && st.st_size > 0 &&
+	(size_t) st.st_size < (size_t) -1 - 1)
+	cap = (size_t) st.st_size + 1;
+    buf = (char *) malloc(cap);
+    if (!buf)
+	return ash_strdup("");
+    for (;;) {
+	ssize_t n = read(fd, buf + off, cap - off);
+	if (n < 0) {
+	    if (errno == EINTR)
+		continue;
+	    break;
+	}
+	if (n == 0)
+	    break;
+	off += (size_t) n;
+	if (off == cap) {
+	    if (cap > (size_t) -1 / 2)
+		break;
+	    nb = (char *) realloc(buf, cap * 2);
+	    if (!nb)
+		break;
+	    buf = nb;
+	    cap *= 2;
+	}
+    }
+    buf[off] = '\0';
+    *len = off;
+    return buf;
 }
 
 static void
@@ -1091,8 +1131,8 @@ cap_restore(char **so, char **se, size_t *nl, size_t *el)
     /* Flush stdio while fd 1/2 still point at the memfds, so buffered
      * builtin output lands in them before we restore the owner's fds. */
     fflush(NULL);
-    *so = cap_slurp(cap_out_fd, nl);
-    *se = cap_slurp(cap_err_fd, el);
+    *so = cap_slurp_all(cap_out_fd, nl);
+    *se = cap_slurp_all(cap_err_fd, el);
     if (!keep_out && cap_saved_out >= 0 && dup2(cap_saved_out, 1) < 0) {
 	int tty = open("/dev/tty", O_WRONLY);
 	if (tty >= 0) { dup2(tty, 1); close(tty); }

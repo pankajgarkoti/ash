@@ -133,6 +133,13 @@ ash-unit-test:
 	  -lcurl -lsqlite3 -lm
 	/tmp/opencode/ash_unit_test
 
+# Non-interactive stdout regression: one zsh -fc process, many builtins,
+# ASH_TRANSCRIPT_DIR set, full verbatim output and owner fds asserted.
+ash-noninteractive-test:
+	$(CC) $(CFLAGS) -I$(sdir)/Src -o /tmp/opencode/ash_noninteractive_capture_test \
+	  $(sdir)/tools/ash_noninteractive_capture_test.c
+	TMPDIR=$${TMPDIR:-/home/$$(id -un)} /tmp/opencode/ash_noninteractive_capture_test ./Src/zsh
+
 # ========== DEPENDENCIES FOR CLEANUP ==========
 
 @CLEAN_MK@

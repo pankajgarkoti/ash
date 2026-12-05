@@ -30,8 +30,9 @@
 #include "zsh.mdh"
 #include "exec.pro"
 
-/* ash fork: pure-C output capture flag (Src/ash_util.c). */
+/* ash fork: pure-C output capture flag and pre-exec release (Src/ash_util.c). */
 extern int ash_capture_active(void);
+extern void ash_capture_release(void);
 
 /* Flags for last argument of addvars */
 
@@ -3813,6 +3814,11 @@ execcmd_exec(Estate state, Execcmd_params eparams,
 	    /* This is an exec (real or fake) for an external command.    *
 	     * Note that any form of exec means that the subshell is fake *
 	     * (but we may be in a subshell already).                     */
+	    /* ash fork: no end hook runs in the process image that exec
+	     * replaces, so disarm the capture here. Otherwise the new
+	     * shell inherits fd 1/2 on an orphaned capture fd
+	     * and every later command's output is swallowed. */
+	    ash_capture_release();
 	    is_exec = 1;
 	    /*
 	     * If we are in a subshell environment anyway, say we're forked,

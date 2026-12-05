@@ -120,7 +120,17 @@ char *ash_capture_bound(const char *raw, int *truncated);
 /* the raw bytes at end(). Return the ASH_CAP_* class actually used.     */
 int   ash_capture_begin(const char *cmd);
 int   ash_capture_end(char *out, size_t cap);
-/* True while a capture start hook is engaged and its end hook is owed.  */
+/* Disarm an outstanding capture before zsh replaces the process via exec,
+ * so the new process inherits fd 1/2 on the owner's terminal. */
+void  ash_capture_release(void);
+/* Display marker for an opaque class, or NULL for plain commands. */
+const char *ash_capture_marker(int mode);
+/* Bounded raw capture read from an anonymous memfd (malloc'd). */
+char  *ash_capture_read(int fd, size_t *len);
+/* Owner's saved stdout fd while a capture is installed, else -1. */
+int    ash_capture_owner_out(void);
+/* True while a plain-command capture start hook is engaged and its end
+ * hook is owed. Live/interactive commands never engage capture. */
 int   ash_capture_active(void);
 
 /* ------------------------------------------------------------------ */

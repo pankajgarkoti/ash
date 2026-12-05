@@ -646,4 +646,15 @@ export ASH_AGENT_ENABLED=1
 cat "$TMP/same-shell.out"
 pass 'interactive agent command changes the owner shell state'
 
+# ---------------------------------------------------------------------------
+# 21. In-memory capture: tty fds after every step, clear/top/TUI visible,
+# agent output in memory, and no /tmp/ash-cap-* file at all.
+# ---------------------------------------------------------------------------
+"$ROOT/ash/capture-regression-test.sh" "$ZSH" >"$TMP/capture.out" 2>&1 || {
+  cat "$TMP/capture.out" >&2
+  fail 'in-memory capture pty regression'
+}
+cat "$TMP/capture.out"
+pass 'in-memory capture keeps tty fds, TUI and agent output'
+
 printf 'ALL_SMOKE_TESTS_PASSED sink=%s\n' "$ASH_TRANSCRIPT_DIR"

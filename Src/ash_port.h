@@ -60,6 +60,8 @@ char  *ash_unline(const char *s);             /* inverse for run/show     */
 char  *ash_plain_text(const char *s);         /* typographic dashes -> ,  */
 char  *ash_clean_display_reply(const char *s); /* strip leaked tags, view only */
 char  *ash_clean_display_text(const char *s); /* same hygiene for action bodies */
+int    ash_harness_open(const char *s);       /* harness reasoning opening tag */
+int    ash_harness_close(const char *s);      /* harness reasoning closing tag */
 int    ash_is_stock_non_answer(const char *s); /* folded no-command stock line */
 char  *ash_reply_key(const char *s);          /* folded dedupe key        */
 void   ash_buf_add(char **buf, size_t *len, size_t *cap, const char *fmt, ...);

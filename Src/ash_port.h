@@ -32,6 +32,24 @@
 #define ASH_PROMPT_MAX_CHARS 12000
 #define ASH_MAX_TIMEOUT    600
 
+/* Context compaction. One deterministic check on the assembled message vector
+ * before every provider call. The threshold is configurable per model; the
+ * other constants are hard bounds, not knobs. O = 194283 chars was the measured
+ * assembled vector in the four-agent design debate; T = 3886 is 2 percent of
+ * it. The compact block target is about 1900 chars with room for one bounded
+ * 1024 byte fetch, so one call stays near 1.5 percent of O. */
+#define ASH_COMPACT_DEFAULT_CHARS   100000
+#define ASH_COMPACT_MIN_CHARS       1000
+#define ASH_COMPACT_MAX_CHARS       4000000
+#define ASH_COMPACT_KEEP_DEFAULT    2
+#define ASH_COMPACT_KEEP_MIN        1
+#define ASH_COMPACT_KEEP_MAX        8
+#define ASH_COMPACT_TARGET_CHARS    1900
+#define ASH_COMPACT_FETCH_MAX       1024
+#define ASH_COMPACT_OUTPUT_WINDOW   256   /* head and tail, each bounded */
+#define ASH_COMPACT_FOLD_MAX        120   /* one folded line, quoted */
+#define ASH_COMPACT_HISTORY_MAX     256   /* fc -ln ... | cut -c1-256 */
+
 /* Command output TEXT storage (owner 2 Dec, turns fix). Generous per-command
  * budget so a compiler error wall from `make` survives into the prompt; the
  * cap is applied to RAW bytes, exactly like ash_ni.bound(). */
@@ -168,6 +186,8 @@ typedef struct {
     int   debug;
     int   offline;            /* ASH_OFFLINE: refuse remote calls       */
     int   timeout;            /* per-call seconds                        */
+    int   compact_chars;      /* assembled-vector byte threshold        */
+    int   compact_keep_turns; /* newest turn groups kept structurally   */
     char  err[256];           /* error text, never contains a secret    */
 } ash_config_t;
 
@@ -380,5 +400,20 @@ typedef void (*ash_disp_emit_fn)(const char *block, void *emit_ctx);
 int ash_agent_turn_stream(const char *query, const char *decision_json,
 			  ash_turn_result_t *result,
 			  ash_disp_emit_fn emit, void *emit_ctx);
+
+/* ------------------------------------------------------------------ */
+/* Context compaction audit hooks (pure C, no provider call).          */
+/*                                                                      */
+/* ash_compact_measured_chars uses the same element_size() walk as the   */
+/* prior selector: content bytes plus full base64 media, no tokenizer.  */
+/* The last_* hooks report the most recent pre-call check in this        */
+/* process. ash_compact_last_block returns a borrowed static string,      */
+/* empty until a block has been emitted. Tests and local HTTP mocks can  */
+/* also read the block verbatim from the serialized messages array.      */
+/* ------------------------------------------------------------------ */
+long long ash_compact_measured_chars(const ash_msg_t *msgs, int n);
+long long ash_compact_last_chars_before(void);
+long long ash_compact_last_chars_after(void);
+const char *ash_compact_last_block(void);
 
 #endif /* ASH_PORT_H */

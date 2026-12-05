@@ -399,6 +399,54 @@ element rather than an assistant reply. Owner-typed plain commands enter the
 array as a user element framed with `Command:` and `Output:`, using the exact
 output text already stored by the transcript.
 
+#### Context compaction
+
+Before every provider call, ash measures the assembled `messages` array with
+the same `element_size()` walk the prior selector uses. Content bytes and
+full base64 media count; there is no tokenizer, no model call and no provider
+usage signal. When the measured size exceeds `ash_compact_chars`, the in-memory
+projection is reduced in one deterministic pass and one data-only USER element
+is inserted at the oldest reduced point:
+
+```
+[ash compaction gen=1]
+kept: 32 elements; reduced: 16 outputs; folded: 2 pairs
+path: /home/.../sessions/<session>.jsonl
+fetch: dd if="/home/.../sessions/<session>.jsonl" bs=1 skip=<offset> count=<bytes> status=none
+pointer: r=<session>:<line>:<offset>:<bytes>
+history: fc -ln <event> <event> | cut -c1-256
+rule: command bytes and exit codes are exact; current query is authoritative
+[/ash compaction]
+```
+
+`count` is `min(field_bytes, 1024)`, so one fetch returns at most one bounded
+slice at a time; at most one fetch is admitted per provider call. The block is
+a cache generation boundary: the prefix before it and later appends after it
+stay byte-stable until the next compaction. Two replays of the same transcript
+and config produce the same block bytes.
+
+Protected from reduction: the data-only guard, the current query with its
+attachments, instruction elements and dynamic instruction elements, exact
+command bytes and exit codes, the newest `ash_compact_keep_turns` turn groups
+(represented structurally, not dropped), and the compact block itself.
+Reduction happens only in the old region: raw prior tool output bodies are
+dropped, bounded head and tail windows survive only when they cost less than a
+pointer, and oldest query/reply pairs fold into bounded one-line entries only
+when the entry plus its `r=` id and reference is cheaper than the raw bytes.
+The keep-if-cheaper test runs at every step; an unparseable or unverifiable
+element is kept verbatim.
+
+The append-only transcripts are never rewritten, truncated or flagged. A
+pointer is derived from the absolute sink path, 1-based line, byte offset and
+field length at block build time. A failed or rotated pointer emits one
+`recovery_unavailable` event and keeps the bytes verbatim. Audit uses the
+existing agent event path: `compaction_applied` (gen, chars before and after,
+reduction counts), `compaction_floor` (measured before and after when the
+protected floor binds), and `recovery_unavailable`. A size problem is not a
+stop reason: ash holds at the floor, emits the event and calls the provider.
+The reference arithmetic is O = 194283 chars and T = 3886 (2 percent); the
+compact block targets about 1900 chars with room for one 1024 byte slice.
+
 Fork bridge path: `src/ash_shell.py:ask()` resolves `ASH_TURNS` (or an explicit
 `turns` argument) and passes it into `ash_agent.run()`. The zsh fork's
 `ash_exec_bridge.py` calls `shell.ask(...)` from the ash repo, so exporting
@@ -723,7 +771,15 @@ ash_model "opencode-go/glm-5.3#high"
 # ash_turns 2                    # optional bound 1..500; absent/0/inf/unlimited means no cap
 # ash_level L2                   # intervention level L0..L3
 # ash_debug on                   # debug mode; ASH_DEBUG=1 overrides
+# ash_compact_chars 100000        # byte threshold, 1000..4000000; 0 = off
+# ash_compact_keep_turns 2        # newest complete turns kept structurally, 1..8
 ```
+
+Compaction is on by default at 100000 chars, just under the 131072 char prior
+window, so the bounded index replaces the silent drop rather than racing it.
+`ASH_COMPACT_CHARS` and `ASH_COMPACT_KEEP_TURNS` override the rc values. The
+token threshold remains a recorded tie and is not shipped: the C loop has no
+tokenizer or provider usage signal to calibrate one against.
 
 `ash_provider "opencode"` selects the official provider: direct HTTPS calls to
 the opencode-go endpoint using the stored opencode credential. It is
@@ -762,6 +818,8 @@ export ASH_OFFLINE=1          # refuse every remote call
 # Bounded context
 export ASH_CONTEXT_TURNS=20
 export ASH_PROMPT_MAX_CHARS=12000
+# export ASH_COMPACT_CHARS=100000     # assembled-vector byte threshold; 0 off
+# export ASH_COMPACT_KEEP_TURNS=2      # newest complete turns kept structurally
 
 # Standing instructions: 1 keeps the original system element with no loaded files
 # export ASH_NO_INSTRUCTIONS=1

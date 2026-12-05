@@ -29,3 +29,18 @@ ash_level L1
 
 # Debug display: OFF by default. Override: ASH_DEBUG=1.
 # ash_debug on
+
+# Context compaction. Before every provider call ash measures the assembled
+# messages array with the existing element_size() walk (base64 counted in
+# full). When it exceeds ash_compact_chars, old prior output bodies are reduced
+# to bounded head/tail windows or one byte-range pointer and old query/reply
+# pairs fold to one-line entries only when cheaper. One data-only USER block is
+# inserted at the oldest reduced point; the transcript on disk is never
+# rewritten. Default 100000 chars, bounded 1000..4000000. An explicit 0 turns
+# compaction off and keeps today's wire bytes. Override: ASH_COMPACT_CHARS.
+ash_compact_chars 100000
+
+# Newest complete turn groups kept structurally, 1..8, default 2. Their command
+# bytes and exit codes stay exact; their output bodies are still bounded.
+# Override: ASH_COMPACT_KEEP_TURNS.
+ash_compact_keep_turns 2

@@ -27,6 +27,8 @@ typedef struct {
     char turns[32];
     char level[32];
     char debug[32];
+    char compact_chars[32];
+    char compact_keep_turns[32];
 } ash_rc_t;
 
 struct preset {
@@ -138,6 +140,10 @@ parse_rc(const char *text, ash_rc_t *out)
 	    snprintf(out->level, sizeof(out->level), "%s", val);
 	else if (!strcasecmp(key, "debug"))
 	    snprintf(out->debug, sizeof(out->debug), "%s", val);
+	else if (!strcasecmp(key, "compact_chars"))
+	    snprintf(out->compact_chars, sizeof(out->compact_chars), "%s", val);
+	else if (!strcasecmp(key, "compact_keep_turns"))
+	    snprintf(out->compact_keep_turns, sizeof(out->compact_keep_turns), "%s", val);
     }
 }
 
@@ -460,6 +466,31 @@ ash_config_load(ash_config_t *cfg)
 	    return -1;
 	}
     }
+    free(v);
+
+    /* Context compaction. Default on at a per-model byte threshold; both
+     * values are bounded by ash_atoi_bounded, so a typo clamps and never
+     * changes the wire shape or stops the loop. Env wins over rc. */
+    v = ash_env("ASH_COMPACT_CHARS");
+    if (!v || !*v) {
+	free(v);
+	v = rc.compact_chars[0] ? ash_strdup(rc.compact_chars) : NULL;
+    }
+    cfg->compact_chars = ash_atoi_bounded(v, ASH_COMPACT_MIN_CHARS,
+					  ASH_COMPACT_MAX_CHARS,
+					  ASH_COMPACT_DEFAULT_CHARS);
+    /* An explicit 0 is the documented off switch; other bad values clamp. */
+    if (v && !strcmp(v, "0"))
+	cfg->compact_chars = 0;
+    free(v);
+    v = ash_env("ASH_COMPACT_KEEP_TURNS");
+    if (!v || !*v) {
+	free(v);
+	v = rc.compact_keep_turns[0] ? ash_strdup(rc.compact_keep_turns) : NULL;
+    }
+    cfg->compact_keep_turns = ash_atoi_bounded(v, ASH_COMPACT_KEEP_MIN,
+					       ASH_COMPACT_KEEP_MAX,
+					       ASH_COMPACT_KEEP_DEFAULT);
     free(v);
 
     /* Explicit key: ASH_API_KEY / ASH_KEY env > ash_key line > api_key_env. */

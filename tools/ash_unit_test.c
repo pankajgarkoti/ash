@@ -1874,6 +1874,9 @@ test_bounded_context_with_images(void)
     size_t n;
 
     ash_transcript_set_session("ash-unit-mm-bound");
+    /* This case isolates the 48-element / 131072-char prior selector. Turn
+     * compaction off so its image budget is the only bound under test. */
+    setenv("ASH_COMPACT_CHARS", "0", 1);
     b64 = (char *) malloc(40001);
     CHECK(b64 != NULL, "bounds: base64 buffer allocated");
     if (!b64)
@@ -1929,6 +1932,7 @@ test_bounded_context_with_images(void)
     free(b64);
     unsetenv("ASH_PROVIDER"); unsetenv("ASH_BASE_URL"); unsetenv("ASH_KEY");
     unsetenv("ASH_MODEL"); unsetenv("ASH_TURNS");
+    unsetenv("ASH_COMPACT_CHARS");
 }
 
 /* ---- foreground command execution, no background jobs ---- */
@@ -4116,6 +4120,404 @@ test_dynamic_instructions(void)
     ash_http = ash_http_libcurl;
 }
 
+/* ---- context compaction: trigger, protected set, economics, floor ----
+ *
+ * All cases use the stub HTTP transport, so they also prove that compaction
+ * adds no provider call and needs no model, tokenizer or Python interpreter. */
+static char cmpt_body_copy[262144];
+static char cmpt_block_copy[4096];
+
+static void
+cmpt_reset_sink(void)
+{
+    const char *p = ash_transcript_sink_path();
+    if (p && *p)
+	unlink(p);
+}
+
+static char *
+cmpt_text_fields(const char *text)
+{
+    char *buf = NULL;
+    size_t l = 0, c = 0;
+    char *e = ash_json_escape(text ? text : "");
+    ash_buf_add(&buf, &l, &c, "\"text\":\"%s\"", e);
+    free(e);
+    return buf;
+}
+
+static char *
+cmpt_exec_fields(const char *cmd, int ec, const char *out)
+{
+    char *buf = NULL;
+    size_t l = 0, c = 0;
+    char *c1 = ash_json_escape(cmd ? cmd : "");
+    char *c2 = ash_json_escape(out ? out : "");
+    ash_buf_add(&buf, &l, &c,
+		"\"command\":\"%s\",\"text\":\"%s\",\"exit_code\":%d,"
+		"\"output\":\"%s\",\"acted\":true", c1, c1, ec, c2);
+    free(c1); free(c2);
+    return buf;
+}
+
+/* Seed the sink with complete prior turn groups. Each tool output carries a
+ * unique marker and enough repeated bytes to be cheaper to index than keep. */
+static void
+cmpt_seed_sink(int npairs, int outlen)
+{
+    char out[9500], q[128], a[128], cmd[256], *f;
+    int i, j;
+    cmpt_reset_sink();
+    for (i = 0; i < npairs; i++) {
+	snprintf(q, sizeof(q), "CMPT-Q-%d", i);
+	snprintf(a, sizeof(a), "CMPT-A-%d", i);
+	snprintf(cmd, sizeof(cmd), "echo CMPT-CMD-%d", i);
+	snprintf(out, sizeof(out), "CMPT-OUT-%d-", i);
+	for (j = (int) strlen(out); j < outlen && j + 32 < (int) sizeof(out); j++)
+	    out[j] = 'x';
+	out[j] = '\0';
+	f = cmpt_text_fields(q); ash_transcript_agent("agent_query", f); free(f);
+	f = cmpt_text_fields(a); ash_transcript_agent("agent_reply", f); free(f);
+	f = cmpt_exec_fields(cmd, i % 2, out); ash_transcript_agent("agent_exec", f); free(f);
+    }
+}
+
+static int
+cmpt_extract_block(const char *body, char *dst, size_t cap)
+{
+    const char *s = strstr(body ? body : "", "[ash compaction gen=");
+    const char *e;
+    if (!s || !dst || !cap) {
+	if (dst && cap) dst[0] = '\0';
+	return 0;
+    }
+    e = strstr(s, "[/ash compaction]\n");
+    if (!e)
+	e = strstr(s, "[/ash compaction]");
+    if (!e) { dst[0] = '\0'; return 0; }
+    e += strlen("[/ash compaction]");
+    if ((size_t) (e - s) >= cap) { dst[0] = '\0'; return 0; }
+    memcpy(dst, s, (size_t) (e - s));
+    dst[e - s] = '\0';
+    return 1;
+}
+
+static const char *
+cmpt_agent_log(void)
+{
+    static char p[600];
+    char *d = ash_env("ASH_SESSIONS_DIR");
+    snprintf(p, sizeof(p), "%s/%s/transcript.jsonl", d ? d : "",
+	     ash_transcript_session());
+    free(d);
+    return p;
+}
+
+/* The agent log carries full 4 KB prior outputs in earlier events, so the
+ * generic read_file() helper's 64 KB buffer truncates before the audit lines. */
+static char *
+cmpt_read_log(void)
+{
+    static char buf[262144];
+    FILE *f = fopen(cmpt_agent_log(), "r");
+    size_t n;
+    if (!f) return NULL;
+    n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    buf[n] = '\0';
+    return buf;
+}
+
+static void
+cmpt_stub_env(const char *chars, const char *keep)
+{
+    set_agent_stub_env(1);
+    setenv("ASH_COMPACT_CHARS", chars, 1);
+    setenv("ASH_COMPACT_KEEP_TURNS", keep, 1);
+    setenv("ASH_NO_INSTRUCTIONS", "1", 1);
+    ash_http = stub_http;
+    snprintf(stub_response, sizeof(stub_response),
+	     "{\"choices\":[{\"message\":{\"content\":\"reply: CMPT-DONE\\ndone\"}}]}");
+}
+
+static void
+cmpt_stub_cleanup(void)
+{
+    unsetenv("ASH_COMPACT_CHARS");
+    unsetenv("ASH_COMPACT_KEEP_TURNS");
+    unsetenv("ASH_NO_INSTRUCTIONS");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+}
+
+static void
+test_compaction(void)
+{
+    ash_config_t c;
+    ash_turn_result_t r;
+    char rcfile[600], *agentlog, *dd = NULL, fetched[2048];
+    int calls, i, ok;
+    static const char qsmall[] = "CMPT-QUERY-MARK";
+    char *qlong;
+
+    /* 1. Config keys: rc values, env precedence, bounds and explicit off. */
+    snprintf(rcfile, sizeof(rcfile), "%s/cmpt-ashrc", TMP);
+    write_file(rcfile,
+	       "ash_provider \"openai\"\n"
+	       "ash_base_url \"http://stub/v1\"\n"
+	       "ash_compact_chars 5000\n"
+	       "ash_compact_keep_turns 4\n"
+	       "ash_key \"CMPT-SECRET\"\n");
+    setenv("ASH_RC", rcfile, 1);
+    CHECK(ash_config_load(&c) == 0 && c.compact_chars == 5000 &&
+	  c.compact_keep_turns == 4,
+	  "compact config: both keys parse from .ashrc");
+    setenv("ASH_COMPACT_CHARS", "7000", 1);
+    setenv("ASH_COMPACT_KEEP_TURNS", "6", 1);
+    CHECK(ash_config_load(&c) == 0 && c.compact_chars == 7000 &&
+	  c.compact_keep_turns == 6,
+	  "compact config: ASH_* overrides .ashrc");
+    setenv("ASH_COMPACT_CHARS", "0", 1);
+    CHECK(ash_config_load(&c) == 0 && c.compact_chars == 0,
+	  "compact config: explicit 0 turns compaction off");
+    setenv("ASH_COMPACT_CHARS", "-5", 1);
+    CHECK(ash_config_load(&c) == 0 && c.compact_chars == ASH_COMPACT_MIN_CHARS,
+	  "compact config: out of range chars clamps low");
+    setenv("ASH_COMPACT_KEEP_TURNS", "99", 1);
+    CHECK(ash_config_load(&c) == 0 &&
+	  c.compact_keep_turns == ASH_COMPACT_KEEP_MAX,
+	  "compact config: keep turns clamps to 8");
+    CHECK(!strstr(c.err, "CMPT-SECRET"),
+	  "compact config: errors still carry no secret");
+    unsetenv("ASH_COMPACT_CHARS");
+    unsetenv("ASH_COMPACT_KEEP_TURNS");
+    unsetenv("ASH_RC");
+
+    /* 2. Trigger, protected set, economics, pointer and counts. */
+    cmpt_seed_sink(30, 4000);
+    cmpt_stub_env("3000", "2");
+    calls = stub_calls;
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn(qsmall, NULL, &r);
+    CHECK(stub_calls == calls + 1,
+	  "compact: one provider call, no estimator or fetch call added");
+    CHECK(ash_compact_last_chars_before() > 3000 &&
+	  ash_compact_last_chars_after() <= ash_compact_last_chars_before(),
+	  "compact: before/after measured with the element_size walk");
+    snprintf(cmpt_body_copy, sizeof(cmpt_body_copy), "%s", stub_body);
+    CHECK(cmpt_extract_block(cmpt_body_copy, cmpt_block_copy,
+			      sizeof(cmpt_block_copy)),
+	  "compact: one structural block reaches the provider body");
+    CHECK(strstr(stub_body, "[ash compaction gen=1]") &&
+	  strstr(stub_body, "[/ash compaction]") &&
+	  strstr(stub_body, "kept:") && strstr(stub_body, "reduced:") &&
+	  strstr(stub_body, "folded:"),
+	  "compact: block has marker, counts and closing tag");
+    CHECK(strstr(stub_body, "Shell transcript DATA") &&
+	  strstr(stub_body, qsmall) &&
+	  strstr(stub_body, "CMPT-CMD-29") && strstr(stub_body, "exit_code:"),
+	  "compact: guard, current query, command bytes and exit codes survive");
+    CHECK(strstr(stub_body, "history: fc -ln <event> <event> | cut -c1-256"),
+	  "compact: one-event shell history fallback is bounded to 256 chars");
+    /* stub_body is the serialized JSON, so quotes and newlines are escaped. */
+    CHECK(strstr(stub_body, "path: /") &&
+	  strstr(stub_body, "fetch: dd if=\\\"") &&
+	  strstr(stub_body, "bs=1 skip=") &&
+	  strstr(stub_body, "count=") &&
+	  strstr(stub_body, "status=none") &&
+	  strstr(stub_body, "pointer: r="),
+	  "compact: absolute path, bounded dd fetch and r= pointer are literal");
+    CHECK(strstr(stub_body, "current query is authoritative") &&
+	  !strstr(stub_body, "context-over-limit") &&
+	  !strstr(stub_body, "succeeded"),
+	  "compact: rule line present, no new stop reason or outcome claim");
+    /* No 4000-char raw body survives; only bounded windows or a pointer. */
+    {
+	char raw[4100], *f;
+	int j;
+	snprintf(raw, sizeof(raw), "CMPT-OUT-0-");
+	for (j = (int) strlen(raw); j < 4000; j++)
+	    raw[j] = 'x';
+	raw[4000] = '\0';
+	f = raw;
+	CHECK(!strstr(stub_body, f),
+	      "compact: raw prior output body is dropped from context");
+    }
+    agentlog = cmpt_read_log();
+    CHECK(agentlog && strstr(agentlog, "\"kind\":\"compaction_applied\"") &&
+	  strstr(agentlog, "\"chars_before\":") &&
+	  strstr(agentlog, "\"chars_after\":") &&
+	  strstr(agentlog, "\"reduced_outputs\":") &&
+	  strstr(agentlog, "\"folded_pairs\":") && strstr(agentlog, "\"gen\":1"),
+	  "compact audit: compaction_applied carries gen, before/after and counts");
+    {
+	const char *ap = agentlog ? strstr(agentlog, "\"kind\":\"compaction_applied\"") : NULL;
+	char apbuf[700];
+	if (ap) {
+	    const char *apend = strchr(ap, '\n');
+	    size_t n = apend ? (size_t) (apend - ap) : strlen(ap);
+	    if (n >= sizeof(apbuf)) n = sizeof(apbuf) - 1;
+	    memcpy(apbuf, ap, n);
+	    apbuf[n] = '\0';
+	} else
+	    apbuf[0] = '\0';
+	CHECK(ap && strlen(apbuf) < 600 && !strstr(apbuf, "CMPT-OUT-0-xxx"),
+	      "compact audit: the event carries counts, no dropped output body");
+    }
+
+    /* 3. The literal fetch line is bounded and lands inside the sink. The
+     * block copy came from JSON, so unescape quotes and newlines first. */
+    {
+	char flat[8192], line[1400];
+	const char *s = cmpt_block_copy, *p;
+	char *d = flat;
+	while (*s) {
+	    if (*s == '\\' && s[1] == '"') { *d++ = '"'; s += 2; }
+	    else if (*s == '\\' && s[1] == 'n') { *d++ = '\n'; s += 2; }
+	    else *d++ = *s++;
+	}
+	*d = '\0';
+	p = strstr(flat, "fetch: ");
+	if (p) {
+	    const char *e = strchr(p, '\n');
+	    if (!e) e = p + strlen(p);
+	    snprintf(line, sizeof(line), "%.*s", (int) (e - p - 7), p + 7);
+	    dd = ash_strdup(line);
+	} else
+	    line[0] = '\0';
+	ok = dd && ash_run_command(dd, fetched, sizeof(fetched), 5) == 0 &&
+	     strlen(fetched) > 0 && strlen(fetched) <= ASH_COMPACT_FETCH_MAX &&
+	     strstr(fetched, "CMPT-OUT");
+	CHECK(ok, "compact pointer: one dd fetch returns at most 1024 bytes");
+	{
+	    char ptr[256], *cs, *ce;
+	    long long fskip = 0, fcount = 0, poff, pbytes;
+	    const char *q = strstr(flat, "pointer: r=");
+	    if (q && dd) {
+		snprintf(ptr, sizeof(ptr), "%s", q + strlen("pointer: "));
+		if ((cs = strstr(dd, "skip=")) &&
+		    (ce = strchr(cs + 5, ' '))) {
+		    fskip = strtoll(cs + 5, NULL, 10);
+		    (void) ce;
+		}
+		if ((cs = strstr(dd, "count=")) &&
+		    (ce = strchr(cs + 6, ' '))) {
+		    fcount = strtoll(cs + 6, NULL, 10);
+		    (void) ce;
+		}
+		if (sscanf(ptr, "r=%*[^:]:%*d:%lld:%lld", &poff, &pbytes) != 2) {
+		    poff = -1; pbytes = -1;
+		}
+		CHECK(fskip == poff &&
+		      fcount == (pbytes > ASH_COMPACT_FETCH_MAX ?
+				 ASH_COMPACT_FETCH_MAX : pbytes),
+		      "compact pointer: dd skip equals pointer offset and count is min(field,1024)");
+	    } else {
+		CHECK(0, "compact pointer: dd skip equals pointer offset and count is min(field,1024)");
+	    }
+	}
+	free(dd);
+    }
+
+    /* 4. Deterministic replay: same sink and config, byte-identical block. */
+    {
+	char first[4096];
+	snprintf(first, sizeof(first), "%s", cmpt_block_copy);
+	cmpt_seed_sink(30, 4000);
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn(qsmall, NULL, &r);
+	CHECK(cmpt_extract_block(stub_body, cmpt_block_copy,
+				  sizeof(cmpt_block_copy)) &&
+	      !strcmp(first, cmpt_block_copy),
+	      "compact replay: same transcript and config give the same block bytes");
+    }
+
+    /* 5. Keep-if-cheaper and folding of old query/reply pairs. */
+    {
+	char *f;
+	cmpt_reset_sink();
+	f = cmpt_text_fields("CMPT-SMALL-Q"); ash_transcript_agent("agent_query", f); free(f);
+	f = cmpt_text_fields("CMPT-SMALL-A"); ash_transcript_agent("agent_reply", f); free(f);
+	f = cmpt_exec_fields("echo SHORT", 0, "SHORT");
+	ash_transcript_agent("agent_exec", f); free(f);
+	for (i = 0; i < 12; i++) {
+	    char q[400], a[400], cmd[160], out[2100];
+	    int j;
+	    snprintf(q, sizeof(q), "CMPT-FOLD-Q-%d-", i);
+	    for (j = (int) strlen(q); j < 300 && j < 399; j++) q[j] = 'q';
+	    q[j] = '\0';
+	    snprintf(a, sizeof(a), "CMPT-FOLD-A-%d-", i);
+	    for (j = (int) strlen(a); j < 300 && j < 399; j++) a[j] = 'a';
+	    a[j] = '\0';
+	    snprintf(cmd, sizeof(cmd), "echo CMPT-FOLD-CMD-%d", i);
+	    snprintf(out, sizeof(out), "CMPT-FOLD-OUT-%d", i);
+	    for (j = (int) strlen(out); j < 2000; j++) out[j] = 'y';
+	    out[2000] = '\0';
+	    f = cmpt_text_fields(q); ash_transcript_agent("agent_query", f); free(f);
+	    f = cmpt_text_fields(a); ash_transcript_agent("agent_reply", f); free(f);
+	    f = cmpt_exec_fields(cmd, 0, out); ash_transcript_agent("agent_exec", f); free(f);
+	}
+	cmpt_stub_env("3000", "2");
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn(qsmall, NULL, &r);
+	CHECK(strstr(stub_body, "q: CMPT-FOLD-Q-") &&
+	      strstr(stub_body, "-> a: CMPT-FOLD-A-") &&
+	      strstr(stub_body, "pointer: r="),
+	      "compact folding: old pairs fold to bounded one-line r= entries");
+	CHECK(strstr(stub_body, "SHORT") &&
+	      strstr(stub_body, "echo SHORT"),
+	      "compact keep-if-cheaper: a cheaper raw body stays verbatim");
+	cmpt_stub_cleanup();
+    }
+
+    /* 6. Floor binds: emit compaction_floor and still complete the turn. */
+    {
+	qlong = (char *) malloc(6000);
+	if (qlong) {
+	    memset(qlong, 'Q', 5000);
+	    qlong[5000] = '\0';
+	    cmpt_seed_sink(6, 2000);
+	    cmpt_stub_env("1000", "2");
+	    calls = stub_calls;
+	    memset(&r, 0, sizeof(r));
+	    ash_agent_turn(qlong, NULL, &r);
+	    agentlog = cmpt_read_log();
+	    CHECK(stub_calls == calls + 1 && r.rc == 0 &&
+		  strstr(r.reply, "CMPT-DONE"),
+		  "compact floor: turn still completes with no new stop reason");
+	    CHECK(agentlog && strstr(agentlog, "\"kind\":\"compaction_floor\"") &&
+		  strstr(agentlog, "\"chars_before\":") &&
+		  strstr(agentlog, "\"chars_after\":") &&
+		  strstr(agentlog, "\"floor\":"),
+		  "compact floor: event records measured before/after and floor");
+	    free(qlong);
+	}
+	cmpt_stub_cleanup();
+    }
+
+    /* 7. Compaction off keeps today's wire bytes byte-identical. */
+    {
+	char off_body[262144];
+	cmpt_seed_sink(12, 3000);
+	cmpt_stub_env("0", "2");
+	calls = stub_calls;
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn(qsmall, NULL, &r);
+	CHECK(stub_calls == calls + 1 && !strstr(stub_body, "[ash compaction"),
+	      "compact off: one call and no block");
+	snprintf(off_body, sizeof(off_body), "%s", stub_body);
+	cmpt_seed_sink(12, 3000);
+	cmpt_stub_env("0", "2");
+	memset(&r, 0, sizeof(r));
+	ash_agent_turn(qsmall, NULL, &r);
+	CHECK(!strcmp(off_body, stub_body),
+	      "compact off: wire body is byte-identical to today's behavior");
+	cmpt_stub_cleanup();
+    }
+
+    cmpt_stub_cleanup();
+}
+
 int
 main(int argc, char **argv)
 {
@@ -4172,6 +4574,7 @@ main(int argc, char **argv)
     test_foreground_long_command();
     test_standing_instructions();
     test_dynamic_instructions();
+    test_compaction();
 
     printf("\nASH_UNIT_TESTS checks=%d failures=%d\n", checks, failures);
     return failures ? 1 : 0;

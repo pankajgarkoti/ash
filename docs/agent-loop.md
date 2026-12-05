@@ -599,13 +599,57 @@ event and no second `agent_reply` row.
 
 ## Orch agent mode
 
-`orch spawn NAME CWD BRIEF --type ash` creates a tmux window running a plain
-ash shell agent. The orchestrator writes a `.zshrc` that enables the agent,
-then its start-check waits for the prompt and sends
-`ash-call-agent "Read <brief> and do it."` to that pane. The brief itself adds
-the finish footer, so the agent reports with `orch done NAME "<result>"`.
-Ash is the default agent type during the trial. `ORCH_DEFAULT_TYPE` can change
-that default, and `--type opencode` opts out and keeps the opencode TUI path.
+`orch spawn NAME CWD BRIEF` creates a tmux window for the named agent. There
+are two spawn paths, chosen by `--type`:
+
+- `--type ash` starts a plain ash/zsh agent in a generated `ZDOTDIR`. The start
+  check waits for the ash prompt, clears any stale input, then types the brief
+  into the pane with `tmux send-keys`. The text is sent as is: `ash_delivery_line()`
+  in `orch` returns the prompt unchanged and its docstring says "Do not add a
+  wrapper here." Never type `ash-call-agent "Read <brief> and do it."` into
+  the pane. A wrapper turns the prompt into a shell command, so the router
+  sees the wrapper instead of the real prompt and its misclassifications stay
+  hidden in the transcript. Ash's `ash-accept-line` may call the wrapper
+  internally; that is separate from what `orch` types into the pane.
+- `--type opencode` starts an opencode TUI with `opencode --auto -s <sid>`. It
+  is the path used for pinned-model agents. `orch tell` and the spawn start
+  check deliver by the prompt API to the ledger session id, confirmed against
+  server truth. `tmux send-keys` is the fallback only when the API never
+  accepted the message: an accepted but unconfirmed POST is never retyped,
+  because that would double-deliver. With no ledger session id, delivery falls
+  back to `send-keys` and logs that it did so.
+
+Both paths carry the same unwrapped plain-text prompt. Do not assume a peer
+agent is ash: check the ledger first (`orch agents --all`). `orch` recognises
+an ash pane from a ledger session id beginning with `ash_`, or from a resume
+command containing `zsh -i` and `ash-orch-` with no `ASH_ZDOTDIR`; a missing
+session id can also fall back to the pane's own `-s` flag. Raw prompt text
+must not be typed into a plain zsh pane that is not an ash agent.
+
+`ORCH_DEFAULT_TYPE` is a config detail: it exists in `orch spawn` and
+currently defaults to `ash`, so a spawn without `--type` creates an ash agent.
+`--type opencode` opts out. The default is not a reason to wrap prompts or to
+assume that any given agent is ash. The brief footer asks the agent to report
+results; a footer counts as authoritative only after the exact `orch done NAME`
+marker appears for that agent. See `docs/ash-agent-best-practices.md` and
+`docs/ash-quirk-audit.md` for the same plain-text behaviour and its history.
+
+Regression note (5 Dec 2026): current delivery adds no wrapper. This check
+prints the literal prompt back:
+
+    python3 - <<'PY'
+    from importlib.machinery import SourceFileLoader
+    m = SourceFileLoader('orchmod',
+                         '/home/pankajgarkoti/.local/bin/orch').load_module()
+    print(repr(m.ash_delivery_line('Read b.md and do it.')))
+    PY
+    'Read b.md and do it.'
+
+The only `ash-call-agent` text in `orch` is the warning comment inside
+`ash_delivery_line` (line 358); no delivery path appends it. The two installed
+copies, `/home/pankajgarkoti/.local/bin/orch` and
+`/home/pankajgarkoti/Desktop/notes/orchestrator/system/bin/orch`, are byte
+identical (`diff` clean).
 
 An ash spawned this way loads the same standing instructions as any other
 ash agent turn. Global scope loads `~/.config/opencode/AGENTS.md` when it is

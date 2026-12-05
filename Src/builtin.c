@@ -33,6 +33,9 @@
 #include "zsh.mdh"
 #include "builtin.pro"
 
+/* ash fork: pure-C capture release (Src/ash_util.c). */
+extern void ash_capture_release(void);
+
 #include <math.h>
 
 /* Builtins in the main executable */
@@ -6019,6 +6022,10 @@ zexit(int val, enum zexit_t from_where)
      * is irrelevant.  Ensure trap can run.
      */
     errflag = intrap = 0;
+    /* ash fork: a command can unwind to zexit without its end hook.
+     * Restore the owner's fd 1/2 and replay any captured bytes before
+     * exit traps write anything. */
+    ash_capture_release();
     if (sigtrapped[SIGEXIT])
 	dotrap(SIGEXIT);
     callhookfunc("zshexit", NULL, 1, NULL);

@@ -1398,6 +1398,58 @@ test_capture_memfd_and_nesting(void)
     CHECK(ash_capture_active() == 0, "memfd capture: release disengages");
 }
 
+/* Replay to the owner must carry every raw byte, not just the first 4x
+ * ASH_CMD_OUTPUT_CAP that ash_capture_read() returns to bounded callers. */
+static void
+test_capture_replay_full(void)
+{
+    int p[2], saved = dup(1), r, brc;
+    size_t total = 40000, n = 0, off = 0;
+    char *big, *got, out[ASH_CMD_OUTPUT_BUF];
+
+    if (saved < 0 || pipe(p) < 0) {
+	CHECK(0, "capture replay: pipe and saved stdout available");
+	return;
+    }
+    big = (char *) malloc(total + 1);
+    got = (char *) malloc(total + 1024);
+    if (!big || !got) {
+	free(big); free(got);
+	close(p[0]); close(p[1]); close(saved);
+	CHECK(0, "capture replay: buffers allocated");
+	return;
+    }
+    memset(big, 'R', total);
+    big[total] = '\0';
+    /* Flush test-harness output before redirecting, or fflush(NULL) in
+     * the end hook would sweep those bytes into the capture memfd. */
+    fflush(stdout);
+    fflush(stderr);
+    dup2(p[1], 1);
+    close(p[1]);
+    brc = ash_capture_begin("printf BIG");
+    while (off < total) {
+	r = (int) write(1, big + off, total - off);
+	if (r <= 0) break;
+	off += (size_t) r;
+    }
+    (void) ash_capture_end(out, sizeof(out));
+    dup2(saved, 1);
+    close(saved);
+    CHECK(brc == ASH_CAP_PLAIN,
+	  "capture replay: large plain command engages capture");
+    while ((r = (int) read(p[0], got + n, total + 1024 - n)) > 0)
+	n += (size_t) r;
+    close(p[0]);
+    CHECK(n == total,
+	  "capture replay: full 40000 bytes reach the owner, no 32768 cap");
+    CHECK(n > 32768,
+	  "capture replay: output beyond the bounded read cap is not cut");
+    CHECK(strlen(out) <= ASH_CMD_OUTPUT_CAP,
+	  "capture replay: transcript text still bounded separately");
+    free(big); free(got);
+}
+
 /* Regression 5: valid role sequences on BOTH wires, command output present. */
 static void
 test_wire_role_sequences(void)
@@ -4107,6 +4159,7 @@ main(int argc, char **argv)
     test_exec_hook();
     test_capture_classify_and_bounds();
     test_capture_memfd_and_nesting();
+    test_capture_replay_full();
     test_wire_role_sequences();
     test_attachment_parse_and_bounds();
     test_agent_attachment_integration();

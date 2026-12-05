@@ -18,10 +18,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/time.h>
 #include <time.h>
+#include <unistd.h>
 
 #define ASH_MAX_TEXT 4096
 #define ASH_MAX_QUERY 2000
@@ -82,13 +85,182 @@ ash_znow_ms(void)
     return ((long long) tv.tv_sec * 1000) + (tv.tv_usec / 1000);
 }
 
+/* ------------------------------------------------------------------ *
+ * In-process execution of an agent proposal.
+ *
+ * The old path forked a /bin/sh -c child with /dev/null on stdin. That
+ * child can never change the owner's cwd, parameters, aliases, functions
+ * or options, so "the shell is the agent" was false. Here the exact
+ * proposed bytes go to zsh's own parser and execode() in THIS process.
+ * A bounded temp-file capture surrounds exactly one command so its output
+ * still reaches the transcript and the provider; there is no fork, no
+ * background job, no job id and no notification.
+ * ------------------------------------------------------------------ */
+
+static void
+ash_exec_tmp_path(char *buf, size_t cap, const char *suffix)
+{
+    static int seq = 0;
+    const char *dir = getenv("TMPDIR");
+    if (!dir || !*dir)
+	dir = "/tmp";
+    snprintf(buf, cap, "%s/ash-agent-%d-%lld-%d.%s", dir, (int) getpid(),
+	     ash_znow_ms(), seq++, suffix);
+}
+
+/* Read a bounded amount of raw output from one capture file. */
+static char *
+ash_exec_slurp(const char *path, size_t *len)
+{
+    FILE *f;
+    char *buf;
+    long n;
+    size_t limit = (size_t) ASH_CMD_OUTPUT_CAP * 4;
+
+    *len = 0;
+    if (!path || !*path)
+	return ash_strdup("");
+    f = fopen(path, "rb");
+    if (!f)
+	return ash_strdup("");
+    if (fseek(f, 0, SEEK_END) != 0) {
+	fclose(f);
+	return ash_strdup("");
+    }
+    n = ftell(f);
+    rewind(f);
+    if (n <= 0) {
+	fclose(f);
+	return ash_strdup("");
+    }
+    if ((size_t) n > limit)
+	n = (long) limit;
+    buf = (char *) malloc((size_t) n + 1);
+    if (!buf) {
+	fclose(f);
+	return ash_strdup("");
+    }
+    *len = fread(buf, 1, (size_t) n, f);
+    buf[*len] = '\0';
+    fclose(f);
+    return buf;
+}
+
+static int
+ash_zsh_exec(const char *cmd, char *out, size_t cap, int timeout_s)
+{
+    Eprog prog;
+    char opath[512], epath[512];
+    int ofd = -1, efd = -1, saved_out = -1, saved_err = -1;
+    int mode, rc = -1, captured = 0;
+    char *so, *se, *both, *bounded;
+    size_t n1 = 0, n2 = 0;
+
+    (void) timeout_s;   /* foreground in-process: no timer, no killable child */
+    opath[0] = epath[0] = '\0';
+    if (out && cap)
+	out[0] = '\0';
+    if (!cmd || !*cmd)
+	return -1;
+
+    mode = ash_capture_classify(cmd);
+    if (mode != ASH_CAP_PLAIN && out && cap)
+	snprintf(out, cap, "%s", mode == ASH_CAP_LIVE
+		 ? "[ash: live/streaming command, output not captured]"
+		 : "[ash: interactive program, screen bytes not captured]");
+
+    /* parse_string() takes the raw bytes verbatim, so heredocs and every
+     * continuation line survive exactly as the model proposed them. */
+    pushheap();
+    prog = parse_string((char *) cmd, 0);
+    if (!prog) {
+	popheap();
+	if (mode == ASH_CAP_PLAIN && out && cap)
+	    snprintf(out, cap, "ash: could not parse proposed command");
+	return 1;
+    }
+
+    if (mode == ASH_CAP_PLAIN) {
+	ash_exec_tmp_path(opath, sizeof(opath), "out");
+	ash_exec_tmp_path(epath, sizeof(epath), "err");
+	ofd = open(opath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	efd = open(epath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+	if (ofd >= 0 && efd >= 0) {
+	    fflush(NULL);
+	    saved_out = dup(1);
+	    saved_err = dup(2);
+	    if (saved_out >= 0 && saved_err >= 0 && dup2(ofd, 1) >= 0) {
+		if (dup2(efd, 2) >= 0) {
+		    captured = 1;
+		    execode(prog, 1, 0, "ash-agent");
+		    rc = lastval;
+		    fflush(NULL);
+		    dup2(saved_out, 1);
+		    dup2(saved_err, 2);
+		} else {
+		    /* fd 1 was redirected already: put it back. */
+		    dup2(saved_out, 1);
+		}
+	    }
+	}
+	if (saved_out >= 0)
+	    close(saved_out);
+	if (saved_err >= 0)
+	    close(saved_err);
+	if (ofd >= 0)
+	    close(ofd);
+	if (efd >= 0)
+	    close(efd);
+    }
+    if (!captured) {
+	/* No capture could be set up: still run in-process, never fork. */
+	execode(prog, 1, 0, "ash-agent");
+	rc = lastval;
+    }
+    /* errexit must not abort the outer builtin because a proposal failed. */
+    errflag &= ~ERRFLAG_ERROR;
+    popheap();
+
+    if (captured && out && cap) {
+	so = ash_exec_slurp(opath, &n1);
+	se = ash_exec_slurp(epath, &n2);
+	both = (char *) malloc(n1 + n2 + 1);
+	if (both) {
+	    if (n1)
+		memcpy(both, so, n1);
+	    if (n2)
+		memcpy(both + n1, se, n2);
+	    both[n1 + n2] = '\0';
+	    bounded = ash_capture_bound(both, NULL);
+	    if (bounded) {
+		snprintf(out, cap, "%s", bounded);
+		free(bounded);
+	    }
+	    free(both);
+	}
+	free(so);
+	free(se);
+    }
+    if (*opath)
+	unlink(opath);
+    if (*epath)
+	unlink(epath);
+    return rc;
+}
+
 /**/
 mod_export void
 ash_native_init(void)
 {
-    char *s = ash_zenv("ASH_SESSION");
-    char *shared = ash_zenv("ASH_SESSION_SHARED");
+    char *s, *shared;
     char buf[256];
+
+    /* Every proposed command runs in this zsh process. Set before any builtin
+     * can call ash_run_command(). */
+    ash_set_exec_hook(ash_zsh_exec);
+
+    s = ash_zenv("ASH_SESSION");
+    shared = ash_zenv("ASH_SESSION_SHARED");
 
     if (s && *s) {
 	if (shared && (!strcmp(shared, "1") ||

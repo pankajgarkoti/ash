@@ -17,12 +17,16 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/ioctl.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -33,6 +37,7 @@ static char *ash_session;
 static char *ash_last_cmd;
 static char *ash_started_ms;
 static int  ash_pending;
+static int  ash_cmd_mode = ASH_CAP_PLAIN;
 
 static char *
 ash_zenv(const char *name)
@@ -86,88 +91,151 @@ ash_znow_ms(void)
 }
 
 /* ------------------------------------------------------------------ *
- * In-process execution of an agent proposal.
+ * Execution of an agent proposal, with no filesystem capture at all.
  *
- * The old path forked a /bin/sh -c child with /dev/null on stdin. That
- * child can never change the owner's cwd, parameters, aliases, functions
- * or options, so "the shell is the agent" was false. Here the exact
- * proposed bytes go to zsh's own parser and execode() in THIS process.
- * A bounded temp-file capture surrounds exactly one command so its output
- * still reaches the transcript and the provider; there is no fork, no
- * background job, no job id and no notification.
+ * Plain commands: parse_string() takes the exact bytes verbatim (heredocs
+ * and continuations survive), execode() runs in THIS zsh process so cwd,
+ * exports, aliases and functions persist, and two anonymous memfds receive
+ * fd 1/2. The bytes are read straight back into a bounded memory buffer.
+ *
+ * Live/full-screen programs: a foreground child on its own pty. The shell
+ * owns the master, relays every byte to the owner's real terminal AND into
+ * a bounded in-memory buffer for the agent loop. No /tmp file, no screen
+ * bytes in a disk transcript, and nvim/top keep a real tty.
  * ------------------------------------------------------------------ */
 
-static void
-ash_exec_tmp_path(char *buf, size_t cap, const char *suffix)
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001U
+#endif
+
+static int
+ash_exec_memfd(void)
 {
-    static int seq = 0;
-    const char *dir = getenv("TMPDIR");
-    if (!dir || !*dir)
-	dir = "/tmp";
-    snprintf(buf, cap, "%s/ash-agent-%d-%lld-%d.%s", dir, (int) getpid(),
-	     ash_znow_ms(), seq++, suffix);
+#ifdef SYS_memfd_create
+    return (int) syscall(SYS_memfd_create, "ash-agent", MFD_CLOEXEC);
+#else
+    return -1;
+#endif
 }
 
-/* Read a bounded amount of raw output from one capture file. */
-static char *
-ash_exec_slurp(const char *path, size_t *len)
+/* Relay one chunk to the owner's terminal and into the bounded buffer. */
+static void
+ash_relay_chunk(char *out, size_t cap, size_t *len,
+		int ttyfd, const char *buf, size_t n)
 {
-    FILE *f;
-    char *buf;
-    long n;
-    size_t limit = (size_t) ASH_CMD_OUTPUT_CAP * 4;
+    size_t off = 0, keep = n, room;
 
-    *len = 0;
-    if (!path || !*path)
-	return ash_strdup("");
-    f = fopen(path, "rb");
-    if (!f)
-	return ash_strdup("");
-    if (fseek(f, 0, SEEK_END) != 0) {
-	fclose(f);
-	return ash_strdup("");
+    room = (out && cap > *len + 1) ? cap - *len - 1 : 0;
+    if (keep > room)
+	keep = room;
+    if (keep) {
+	memcpy(out + *len, buf, keep);
+	*len += keep;
+	out[*len] = '\0';
     }
-    n = ftell(f);
-    rewind(f);
-    if (n <= 0) {
-	fclose(f);
-	return ash_strdup("");
+    while (ttyfd >= 0 && off < n) {
+	ssize_t w = write(ttyfd, buf + off, n - off);
+	if (w <= 0)
+	    break;
+	off += (size_t) w;
     }
-    if ((size_t) n > limit)
-	n = (long) limit;
-    buf = (char *) malloc((size_t) n + 1);
-    if (!buf) {
-	fclose(f);
-	return ash_strdup("");
+}
+
+static int
+ash_pty_relay(const char *cmd, char *out, size_t cap, int timeout_s)
+{
+    int master, slave, ttyfd, tty_owned = 0, status = 0, reaped = 0;
+    pid_t pid;
+    char buf[4096];
+    size_t len = 0;
+    time_t deadline = time(NULL) + (timeout_s > 0 ? timeout_s : 20);
+
+    master = posix_openpt(O_RDWR | O_NOCTTY);
+    if (master < 0)
+	return -1;
+    if (grantpt(master) < 0 || unlockpt(master) < 0) {
+	close(master);
+	return -1;
     }
-    *len = fread(buf, 1, (size_t) n, f);
-    buf[*len] = '\0';
-    fclose(f);
-    return buf;
+    slave = open(ptsname(master), O_RDWR | O_NOCTTY);
+    if (slave < 0) { close(master); return -1; }
+    pid = fork();
+    if (pid < 0) { close(slave); close(master); return -1; }
+    if (pid == 0) {
+	setsid();
+	ioctl(slave, TIOCSCTTY, 0);
+	dup2(slave, 0);
+	dup2(slave, 1);
+	dup2(slave, 2);
+	close(master);
+	if (slave > 2)
+	    close(slave);
+	execlp("sh", "sh", "-c", cmd, (char *) NULL);
+	_exit(127);
+    }
+    close(slave);
+    ttyfd = ash_capture_owner_out();
+    if (ttyfd < 0) { ttyfd = open("/dev/tty", O_WRONLY); tty_owned = 1; }
+    if (ttyfd < 0) { ttyfd = 1; tty_owned = 0; }
+
+    for (;;) {
+	struct pollfd pfd;
+	ssize_t r;
+	pfd.fd = master;
+	pfd.events = POLLIN;
+	pfd.revents = 0;
+	if (poll(&pfd, 1, 100) > 0) {
+	    r = read(master, buf, sizeof(buf));
+	    if (r > 0) {
+		ash_relay_chunk(out, cap, &len, ttyfd, buf, (size_t) r);
+		continue;
+	    }
+	    if (r == 0 || (r < 0 && errno != EINTR))
+		break;
+	}
+	if (waitpid(pid, &status, WNOHANG) == pid) {
+	    reaped = 1;
+	    /* Drain whatever the child wrote before it exited. */
+	    for (;;) {
+		r = read(master, buf, sizeof(buf));
+		if (r <= 0)
+		    break;
+		ash_relay_chunk(out, cap, &len, ttyfd, buf, (size_t) r);
+	    }
+	    break;
+	}
+	if (time(NULL) >= deadline) {
+	    kill(pid, SIGKILL);
+	    waitpid(pid, &status, 0);
+	    reaped = 1;
+	    break;
+	}
+    }
+    if (!reaped)
+	waitpid(pid, &status, 0);
+    close(master);
+    if (tty_owned && ttyfd >= 0)
+	close(ttyfd);
+    return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
 static int
 ash_zsh_exec(const char *cmd, char *out, size_t cap, int timeout_s)
 {
     Eprog prog;
-    char opath[512], epath[512];
     int ofd = -1, efd = -1, saved_out = -1, saved_err = -1;
     int mode, rc = -1, captured = 0;
     char *so, *se, *both, *bounded;
     size_t n1 = 0, n2 = 0;
 
-    (void) timeout_s;   /* foreground in-process: no timer, no killable child */
-    opath[0] = epath[0] = '\0';
     if (out && cap)
 	out[0] = '\0';
     if (!cmd || !*cmd)
 	return -1;
 
     mode = ash_capture_classify(cmd);
-    if (mode != ASH_CAP_PLAIN && out && cap)
-	snprintf(out, cap, "%s", mode == ASH_CAP_LIVE
-		 ? "[ash: live/streaming command, output not captured]"
-		 : "[ash: interactive program, screen bytes not captured]");
+    if (mode != ASH_CAP_PLAIN)
+	return ash_pty_relay(cmd, out, cap, timeout_s);
 
     /* parse_string() takes the raw bytes verbatim, so heredocs and every
      * continuation line survive exactly as the model proposed them. */
@@ -175,55 +243,50 @@ ash_zsh_exec(const char *cmd, char *out, size_t cap, int timeout_s)
     prog = parse_string((char *) cmd, 0);
     if (!prog) {
 	popheap();
-	if (mode == ASH_CAP_PLAIN && out && cap)
+	if (out && cap)
 	    snprintf(out, cap, "ash: could not parse proposed command");
 	return 1;
     }
 
-    if (mode == ASH_CAP_PLAIN) {
-	ash_exec_tmp_path(opath, sizeof(opath), "out");
-	ash_exec_tmp_path(epath, sizeof(epath), "err");
-	ofd = open(opath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-	efd = open(epath, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-	if (ofd >= 0 && efd >= 0) {
+    ofd = ash_exec_memfd();
+    efd = ash_exec_memfd();
+    if (ofd >= 0 && efd >= 0) {
+	fflush(NULL);
+	saved_out = dup(1);
+	saved_err = dup(2);
+	if (saved_out >= 0 && saved_err >= 0 &&
+	    dup2(ofd, 1) >= 0 && dup2(efd, 2) >= 0) {
+	    captured = 1;
+	    execode(prog, 1, 0, "ash-agent");
+	    rc = lastval;
 	    fflush(NULL);
-	    saved_out = dup(1);
-	    saved_err = dup(2);
-	    if (saved_out >= 0 && saved_err >= 0 && dup2(ofd, 1) >= 0) {
-		if (dup2(efd, 2) >= 0) {
-		    captured = 1;
-		    execode(prog, 1, 0, "ash-agent");
-		    rc = lastval;
-		    fflush(NULL);
-		    dup2(saved_out, 1);
-		    dup2(saved_err, 2);
-		} else {
-		    /* fd 1 was redirected already: put it back. */
-		    dup2(saved_out, 1);
-		}
+	    if (dup2(saved_out, 1) < 0) {
+		int tty = open("/dev/tty", O_WRONLY);
+		if (tty >= 0) { dup2(tty, 1); close(tty); }
 	    }
+	    if (dup2(saved_err, 2) < 0) {
+		int tty = open("/dev/tty", O_WRONLY);
+		if (tty >= 0) { dup2(tty, 2); close(tty); }
+	    }
+	} else if (saved_out >= 0 && dup2(saved_out, 1) < 0) {
+	    int tty = open("/dev/tty", O_WRONLY);
+	    if (tty >= 0) { dup2(tty, 1); close(tty); }
 	}
-	if (saved_out >= 0)
-	    close(saved_out);
-	if (saved_err >= 0)
-	    close(saved_err);
-	if (ofd >= 0)
-	    close(ofd);
-	if (efd >= 0)
-	    close(efd);
     }
     if (!captured) {
-	/* No capture could be set up: still run in-process, never fork. */
+	/* No memfd could be set up: still run in-process, never fork. */
 	execode(prog, 1, 0, "ash-agent");
 	rc = lastval;
     }
     /* errexit must not abort the outer builtin because a proposal failed. */
     errflag &= ~ERRFLAG_ERROR;
     popheap();
+    if (saved_out >= 0) close(saved_out);
+    if (saved_err >= 0) close(saved_err);
 
     if (captured && out && cap) {
-	so = ash_exec_slurp(opath, &n1);
-	se = ash_exec_slurp(epath, &n2);
+	so = ash_capture_read(ofd, &n1);
+	se = ash_capture_read(efd, &n2);
 	both = (char *) malloc(n1 + n2 + 1);
 	if (both) {
 	    if (n1)
@@ -241,10 +304,8 @@ ash_zsh_exec(const char *cmd, char *out, size_t cap, int timeout_s)
 	free(so);
 	free(se);
     }
-    if (*opath)
-	unlink(opath);
-    if (*epath)
-	unlink(epath);
+    if (ofd >= 0) close(ofd);
+    if (efd >= 0) close(efd);
     return rc;
 }
 
@@ -332,12 +393,12 @@ ash_native_cmd_start(char *cmd)
     ash_started_ms = ztrdup(buf);
     ash_pending = 1;
     ash_transcript_cmd("command_start", txt, 0, 0, 0);
-    /* Capture the plain command's stdout/stderr TEXT for command_end.  The
-     * exec.c / init.c hooks are the seam: this runs immediately before
-     * execode(), ash_native_cmd_end() immediately after.  Live/streaming
-     * and interactive/TUI programs are deliberately opaque here: no
-     * redirection, no screen bytes, just a short marker in the transcript. */
-    (void) ash_capture_begin(txt);
+    /* Only bounded plain commands are captured. Live/streaming and
+     * full-screen programs keep the owner's real tty: no memfd, no fd
+     * redirection, no screen bytes in a transcript. */
+    ash_cmd_mode = ash_capture_classify(txt);
+    if (ash_cmd_mode == ASH_CAP_PLAIN)
+	(void) ash_capture_begin(txt);
     zsfree(txt);
 }
 
@@ -353,9 +414,22 @@ ash_native_cmd_end(int status)
     if (ash_started_ms)
 	started = strtoll(ash_started_ms, NULL, 10);
     out[0] = '\0';
-    /* Restores fd 1/2, replays the RAW bytes to the owner, and returns the
-     * bounded captured text (or an explicit live/interactive marker). */
+    if (ash_cmd_mode != ASH_CAP_PLAIN) {
+	/* No capture was engaged for a screen program: fd 1/2 stayed on the
+	 * owner's tty the whole time. Only the short opaque marker is logged. */
+	const char *mark = ash_capture_marker(ash_cmd_mode);
+	if (mark)
+	    snprintf(out, sizeof(out), "%s", mark);
+	ash_cmd_mode = ASH_CAP_PLAIN;
+	ash_transcript_cmd_output("command_end",
+				  ash_last_cmd ? ash_last_cmd : "",
+				  1, status, started, out);
+	return;
+    }
+    /* Restores fd 1/2 from the memfds, replays the RAW bytes to the owner,
+     * and returns the bounded captured text for the transcript. */
     (void) ash_capture_end(out, sizeof(out));
+    ash_cmd_mode = ASH_CAP_PLAIN;
     if (out[0])
 	ash_transcript_cmd_output("command_end",
 				  ash_last_cmd ? ash_last_cmd : "",

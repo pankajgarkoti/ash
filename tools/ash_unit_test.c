@@ -1333,6 +1333,71 @@ test_capture_classify_and_bounds(void)
     free(b);
 }
 
+/* Capture is anonymous RAM: no path on fd 1/2, nested begin/end cannot
+ * consume the outer capture, and every path restores the owner's fd. */
+static void
+test_capture_memfd_and_nesting(void)
+{
+    char before[512], during[512], after[512], out[256], marker[256];
+    ssize_t n;
+
+    n = readlink("/proc/self/fd/1", before, sizeof(before) - 1);
+    CHECK(n > 0, "memfd capture: owner fd 1 is resolvable");
+    if (n <= 0) return;
+    before[n] = '\0';
+
+    CHECK(ash_capture_begin("printf OUTER") == ASH_CAP_PLAIN,
+	  "memfd capture: plain command engages capture");
+    n = readlink("/proc/self/fd/1", during, sizeof(during) - 1);
+    if (n > 0) during[n] = '\0';
+    CHECK(n > 0 && strstr(during, "/tmp/") == NULL &&
+	  strstr(during, "memfd:") != NULL,
+	  "memfd capture: fd 1 is anonymous RAM, no disk path");
+    CHECK(ash_capture_active() == 1, "memfd capture: capture is active");
+    write(1, "OUTER-BYTES\n", 12);
+
+    CHECK(ash_capture_begin("nvim --clean") == ASH_CAP_INTERACTIVE,
+	  "memfd capture: nested TUI begin is classified, not redirected");
+    out[0] = marker[0] = '\0';
+    CHECK(ash_capture_end(marker, sizeof(marker)) == ASH_CAP_PLAIN &&
+	  marker[0] == '\0',
+	  "memfd capture: nested end does not consume outer capture");
+    n = readlink("/proc/self/fd/1", during, sizeof(during) - 1);
+    if (n > 0) during[n] = '\0';
+    CHECK(n > 0 && strstr(during, "/tmp/") == NULL,
+	  "memfd capture: outer fd stays anonymous after nested end");
+
+    CHECK(ash_capture_end(out, sizeof(out)) == ASH_CAP_PLAIN,
+	  "memfd capture: outer end returns plain mode");
+    CHECK(strstr(out, "OUTER-BYTES") != NULL,
+	  "memfd capture: raw bytes handed back in memory");
+    n = readlink("/proc/self/fd/1", after, sizeof(after) - 1);
+    if (n > 0) after[n] = '\0';
+    CHECK(n > 0 && !strcmp(after, before),
+	  "memfd capture: fd 1 restored to the owner after end");
+    CHECK(ash_capture_active() == 0, "memfd capture: disengaged after end");
+
+    CHECK(ash_capture_begin("nvim --clean") == ASH_CAP_INTERACTIVE,
+	  "memfd capture: TUI begin engages no redirection");
+    n = readlink("/proc/self/fd/1", during, sizeof(during) - 1);
+    if (n > 0) during[n] = '\0';
+    CHECK(n > 0 && !strcmp(during, before),
+	  "memfd capture: TUI keeps the owner's fd 1");
+    CHECK(ash_capture_end(out, sizeof(out)) == ASH_CAP_INTERACTIVE &&
+	  strstr(out, "interactive program") != NULL,
+	  "memfd capture: TUI contributes only the opaque marker");
+
+    CHECK(ash_capture_begin("printf RELEASE") == ASH_CAP_PLAIN,
+	  "memfd capture: pre-exec release starts a plain capture");
+    write(1, "REL-BYTES\n", 10);
+    ash_capture_release();
+    n = readlink("/proc/self/fd/1", after, sizeof(after) - 1);
+    if (n > 0) after[n] = '\0';
+    CHECK(n > 0 && !strcmp(after, before),
+	  "memfd capture: release restores fd 1 before exec");
+    CHECK(ash_capture_active() == 0, "memfd capture: release disengages");
+}
+
 /* Regression 5: valid role sequences on BOTH wires, command output present. */
 static void
 test_wire_role_sequences(void)
@@ -4041,6 +4106,7 @@ main(int argc, char **argv)
     test_unlimited_turns_past_eight();
     test_exec_hook();
     test_capture_classify_and_bounds();
+    test_capture_memfd_and_nesting();
     test_wire_role_sequences();
     test_attachment_parse_and_bounds();
     test_agent_attachment_integration();

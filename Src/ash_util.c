@@ -14,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/time.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -753,7 +755,7 @@ ash_messages_free(ash_messages_t *m)
 /*                                                                      */
 /* Pure libc, no zsh headers: the same code compiles into Src/zsh and    */
 /* the standalone unit harness. A plain command's fd 1 and fd 2 are      */
-/* redirected to two bounded temp files for exactly one command, then    */
+/* redirected to two anonymous memfds for exactly one command, then      */
 /* restored and the RAW bytes replayed to the owner. Only the bounded   */
 /* text reaches the transcript and the provider array, with real bytes.  */
 /*                                                                      */
@@ -768,15 +770,32 @@ ash_messages_free(ash_messages_t *m)
 #define ASH_INTERACTIVE_MARK "[ash: interactive program, screen bytes not captured]"
 
 static int   cap_mode = ASH_CAP_PLAIN;
-static int   cap_active = 0;
-static int   cap_engaged = 0;   /* start hook entered, end hook still owed  */
+static int   cap_active = 0;    /* fd 1/2 are redirected to the memfds     */
+static int   cap_engaged = 0;   /* outermost begin still owes its end      */
+static int   cap_depth = 0;     /* outstanding begin/end pairs             */
 static int   cap_saved_out = -1, cap_saved_err = -1;
 static int   cap_out_fd = -1, cap_err_fd = -1;
-static char  cap_out_path[256], cap_err_path[256];
 
-/* True between ash_capture_begin() and ash_capture_end().  The exec.c
- * command-string seam uses this to keep zsh from exec'ing the last
- * external command, which would skip the end hook entirely. */
+/* Anonymous RAM-backed capture: no path, no disk I/O, nothing to unlink.
+ * MFD_CLOEXEC keeps the buffer out of forked children; zsh's own exec path
+ * clears FD_CLOEXEC when it intentionally passes a redirection on. */
+#ifndef MFD_CLOEXEC
+#define MFD_CLOEXEC 0x0001U
+#endif
+static int
+cap_memfd(void)
+{
+#ifdef SYS_memfd_create
+    return (int) syscall(SYS_memfd_create, "ash-capture", MFD_CLOEXEC);
+#else
+    return -1;
+#endif
+}
+
+/* True between the outermost ash_capture_begin() and its matching end.
+ * The exec.c command-string seam uses this to keep zsh from exec'ing the
+ * last external command, which would skip the end hook entirely.  A nested
+ * begin leaves this set until the outer end actually restores fd 1/2. */
 int
 ash_capture_active(void)
 {
@@ -870,17 +889,19 @@ ash_capture_classify(const char *cmd)
 	"sar", NULL
     };
     static const char *const interactive[] = {
-	"vim", "vi", "nvim", "nano", "emacs", "emacsclient", "man",
-	"more", "less", "ssh", "telnet", "tmux", "screen", "script",
-	"python", "python3", "node", "irb", "ruby", "php", "lua",
-	"sqlite3", "mysql", "psql", "ftp", "sftp", "gdb", "lldb",
-	"bc", NULL
+	"vim", "vi", "nvim", "nano", "micro", "hx", "helix", "kak",
+	"emacs", "emacsclient", "man", "more", "less", "ssh", "telnet",
+	"tmux", "screen", "script", "python", "python3", "node", "irb",
+	"ruby", "php", "lua", "sqlite3", "mysql", "psql", "ftp", "sftp",
+	"gdb", "lldb", "bc", "fzf", "ranger", "lazygit", "mutt",
+	"neomutt", "irssi", "weechat", "cmus", "ncmpcpp", "links", "w3m",
+	NULL
     };
     static const char *const follow_progs[] = {
 	"tail", "journalctl", "dmesg", "less", "ping", "inotifywait", NULL
     };
     /* The same live substrings ash_transcript.c uses for its 1 KB cap, so
-     * a streaming command is never redirected into an unbounded temp file. */
+     * a streaming command is never redirected into an unbounded buffer. */
     static const char *const live_substrings[] = {
 	"tail -f", "tailf ", "journalctl -f", "journalctl --follow",
 	"dmesg -w", "dmesg --follow", "docker logs -f", "kubectl logs -f",
@@ -957,24 +978,25 @@ cap_close_fds(void)
 int
 ash_capture_begin(const char *cmd)
 {
-    long long stamp;
-    if (cap_active)                 /* nested hook: keep the outer capture */
-	return ASH_CAP_PLAIN;
-    cap_engaged = 1;               /* the end hook is now owed */
-    cap_mode = ash_capture_classify(cmd);
-    if (cap_mode != ASH_CAP_PLAIN)
+    int mode = ash_capture_classify(cmd);
+
+    /* Every begin owes exactly one end. A nested begin (an agent proposal
+     * running while the owner's command is already captured) must leave the
+     * outer saved fds and depth alone: only the outermost pair touches fd 1/2. */
+    if (cap_engaged) {
+	cap_depth++;
+	return mode;
+    }
+    cap_engaged = 1;               /* the outermost end hook is now owed */
+    cap_depth = 1;
+    cap_mode = mode;
+    if (mode != ASH_CAP_PLAIN)
 	return cap_mode;              /* opaque: no redirection at all */
 
-    stamp = ash_now_ms();
-    snprintf(cap_out_path, sizeof(cap_out_path),
-	     "/tmp/ash-cap-%d-%lld.out", (int) getpid(), stamp);
-    snprintf(cap_err_path, sizeof(cap_err_path),
-	     "/tmp/ash-cap-%d-%lld.err", (int) getpid(), stamp);
-    cap_out_fd = open(cap_out_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
-    cap_err_fd = open(cap_err_path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    cap_out_fd = cap_memfd();
+    cap_err_fd = cap_memfd();
     if (cap_out_fd < 0 || cap_err_fd < 0) {
 	cap_close_fds();
-	unlink(cap_out_path); unlink(cap_err_path);
 	cap_mode = ASH_CAP_PLAIN;
 	return ASH_CAP_PLAIN;
     }
@@ -985,7 +1007,6 @@ ash_capture_begin(const char *cmd)
 	if (cap_saved_out >= 0) dup2(cap_saved_out, 1);
 	if (cap_saved_err >= 0) dup2(cap_saved_err, 2);
 	cap_close_fds();
-	unlink(cap_out_path); unlink(cap_err_path);
 	cap_mode = ASH_CAP_PLAIN;
 	return ASH_CAP_PLAIN;
     }
@@ -993,28 +1014,40 @@ ash_capture_begin(const char *cmd)
     return ASH_CAP_PLAIN;
 }
 
-/* Read one temp file into a malloc'd, NUL-terminated buffer (raw bytes). */
-static char *
-cap_slurp(const char *path, size_t *len)
+/* Read a bounded amount of raw bytes from an anonymous capture fd into a
+ * malloc'd, NUL-terminated buffer. Shared with the in-process executor so
+ * no capture layer ever goes through the filesystem. */
+char *
+ash_capture_read(int fd, size_t *len)
 {
-    FILE *f = fopen(path, "rb");
+    struct stat st;
+    size_t cap, off = 0;
     char *buf;
-    long n;
+
     *len = 0;
-    if (!f)
+    if (fd < 0 || lseek(fd, 0, SEEK_SET) < 0)
 	return ash_strdup("");
-    fseek(f, 0, SEEK_END);
-    n = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (n < 0)
-	n = 0;
-    buf = (char *) malloc((size_t) n + 1);
-    if (!buf) { fclose(f); return ash_strdup(""); }
-    if (n > 0)
-	*len = fread(buf, 1, (size_t) n, f);
-    buf[*len] = '\0';
-    fclose(f);
+    cap = (size_t) ASH_CMD_OUTPUT_CAP * 4;
+    if (fstat(fd, &st) == 0 && st.st_size > 0 && (size_t) st.st_size < cap)
+	cap = (size_t) st.st_size;
+    buf = (char *) malloc(cap + 1);
+    if (!buf)
+	return ash_strdup("");
+    while (off < cap) {
+	ssize_t n = read(fd, buf + off, cap - off);
+	if (n <= 0)
+	    break;
+	off += (size_t) n;
+    }
+    buf[off] = '\0';
+    *len = off;
     return buf;
+}
+
+static char *
+cap_slurp(int fd, size_t *len)
+{
+    return ash_capture_read(fd, len);
 }
 
 static void
@@ -1029,6 +1062,93 @@ cap_replay(int fd, const char *data, size_t len)
     }
 }
 
+/* True when fd still refers to one of our capture files. If the owner's
+ * command redirected fd 1/2 itself (`exec >/dev/tty`), the fd no longer
+ * matches and the end hook must leave that new destination alone. */
+static int
+fd_is_capture(int fd)
+{
+    struct stat a, b;
+    if (fstat(fd, &a) < 0)
+	return 0;
+    if (cap_out_fd >= 0 && fstat(cap_out_fd, &b) == 0 &&
+	a.st_dev == b.st_dev && a.st_ino == b.st_ino)
+	return 1;
+    if (cap_err_fd >= 0 && fstat(cap_err_fd, &b) == 0 &&
+	a.st_dev == b.st_dev && a.st_ino == b.st_ino)
+	return 1;
+    return 0;
+}
+
+/* Collect the raw bytes from the memfds, put fd 1/2 back on the owner's
+ * fds and replay the bytes there. Shared by the normal end hook and the
+ * pre-exec release so both paths restore the terminal exactly once. */
+static void
+cap_restore(char **so, char **se, size_t *nl, size_t *el)
+{
+    int keep_out = !fd_is_capture(1), keep_err = !fd_is_capture(2);
+
+    /* Flush stdio while fd 1/2 still point at the memfds, so buffered
+     * builtin output lands in them before we restore the owner's fds. */
+    fflush(NULL);
+    *so = cap_slurp(cap_out_fd, nl);
+    *se = cap_slurp(cap_err_fd, el);
+    if (!keep_out && cap_saved_out >= 0 && dup2(cap_saved_out, 1) < 0) {
+	int tty = open("/dev/tty", O_WRONLY);
+	if (tty >= 0) { dup2(tty, 1); close(tty); }
+    }
+    if (!keep_err && cap_saved_err >= 0 && dup2(cap_saved_err, 2) < 0) {
+	int tty = open("/dev/tty", O_WRONLY);
+	if (tty >= 0) { dup2(tty, 2); close(tty); }
+    }
+    cap_close_fds();
+    /* Replay the RAW bytes to the owner, verbatim, on the right fds. */
+    cap_replay(1, *so, *nl);
+    cap_replay(2, *se, *el);
+    cap_active = 0;
+}
+
+/* zsh is about to replace this process with an external command (the `exec`
+ * builtin, or a last-command exec). No end hook will run in the new process,
+ * so disarm the capture NOW: the new shell must inherit fd 1/2 on the
+ * owner's terminal, not on an orphaned capture fd. */
+void
+ash_capture_release(void)
+{
+    char *so, *se;
+    size_t nl, el;
+
+    if (!cap_engaged && !cap_active)
+	return;
+    if (cap_active) {
+	cap_restore(&so, &se, &nl, &el);
+	free(so);
+	free(se);
+    }
+    cap_engaged = 0;
+    cap_depth = 0;
+    cap_mode = ASH_CAP_PLAIN;
+}
+
+const char *
+ash_capture_marker(int mode)
+{
+    if (mode == ASH_CAP_LIVE)
+	return ASH_LIVE_MARK;
+    if (mode == ASH_CAP_INTERACTIVE)
+	return ASH_INTERACTIVE_MARK;
+    return NULL;
+}
+
+/* The owner's terminal fd saved at the outermost capture begin. The pty
+ * relay for screen programs uses it to hand bytes back before returning
+ * them to the agent loop in memory. */
+int
+ash_capture_owner_out(void)
+{
+    return cap_saved_out >= 0 ? cap_saved_out : -1;
+}
+
 int
 ash_capture_end(char *out, size_t cap)
 {
@@ -1038,7 +1158,14 @@ ash_capture_end(char *out, size_t cap)
 
     if (out && cap)
 	out[0] = '\0';
-    cap_engaged = 0;               /* end hook has been honoured */
+    if (cap_depth > 1) {
+	/* A nested begin/end pair. The outer capture stays installed and its
+	 * saved fds stay intact; only the outermost end restores fd 1/2. */
+	cap_depth--;
+	return mode;
+    }
+    cap_depth = 0;
+    cap_engaged = 0;               /* the outermost end hook is honoured */
     if (!cap_active) {
 	if (mode == ASH_CAP_LIVE)
 	    snprintf(out ? out : (char[1]){0}, out ? cap : 1, "%s",
@@ -1048,21 +1175,7 @@ ash_capture_end(char *out, size_t cap)
 		     ASH_INTERACTIVE_MARK);
 	return mode;
     }
-    cap_active = 0;
-    /* Flush stdio while fd 1/2 still point at the temp files, so buffered
-     * builtin output lands in them before we restore the owner's fds. */
-    fflush(NULL);
-    if (cap_saved_out >= 0)
-	dup2(cap_saved_out, 1);
-    if (cap_saved_err >= 0)
-	dup2(cap_saved_err, 2);
-    cap_close_fds();
-
-    stdout_raw = cap_slurp(cap_out_path, &nl);
-    stderr_raw = cap_slurp(cap_err_path, &el);
-    /* Replay the RAW bytes to the owner, verbatim, on the right fds. */
-    cap_replay(1, stdout_raw, nl);
-    cap_replay(2, stderr_raw, el);
+    cap_restore(&stdout_raw, &stderr_raw, &nl, &el);
 
     combined = (char *) malloc(nl + el + 2);
     if (combined) {
@@ -1077,6 +1190,5 @@ ash_capture_end(char *out, size_t cap)
 	free(combined);
     }
     free(stdout_raw); free(stderr_raw);
-    unlink(cap_out_path); unlink(cap_err_path);
     return mode;
 }

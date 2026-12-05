@@ -143,22 +143,59 @@ typedef struct {
     int   malformed;     /* propose with no command after structural cleanup */
 } action_t;
 
+/* Provenance for one element reconstructed from an append-only sink line.
+ * A pointer is derived from (path, line, offset, bytes) at block build time
+ * and never recomputed. Zero for elements that were never in the sink. */
+enum {
+    ASH_CMPT_NONE = 0,
+    ASH_CMPT_OWNER_CMD = 1,
+    ASH_CMPT_ATTACH = 2,
+    ASH_CMPT_QUERY = 3,
+    ASH_CMPT_REPLY = 4,
+    ASH_CMPT_TOOL = 5,
+    ASH_CMPT_BLOCK = 6
+};
+
+typedef struct {
+    int line;             /* 1-based sink line, 0 when not from the sink */
+    long long offset;     /* byte offset of the field value in the file */
+    long long bytes;      /* field bytes in the file, including JSON escapes */
+    unsigned char kind;   /* ASH_CMPT_* */
+} ash_cmpt_prov_t;
+
 /* Ordered session history sent to the provider as a `messages` array.  The
  * elements are appended, never rewritten, so the serialized prefix is
- * byte-identical across turns and provider input caching can hit. */
+ * byte-identical across turns and provider input caching can hit. Compaction
+ * is the one deliberate generation boundary: it rebuilds the old region but
+ * keeps the system/guard prefix and the current query byte-stable. */
 typedef struct {
     ash_msg_t *items;
+    ash_cmpt_prov_t *prov;   /* parallel to items */
     int n, cap;
+    int query_idx;          /* current query element, -1 before assembly */
+    int block_idx;          /* compact block element, -1 when none */
 } msgvec;
 
 static void
 mv_add(msgvec *v, const char *role, char *owned_content)
 {
     if (v->n == v->cap) {
-	v->cap = v->cap ? v->cap * 2 : 8;
-	v->items = (ash_msg_t *) realloc(v->items, (size_t) v->cap * sizeof(ash_msg_t));
+	ash_msg_t *ni;
+	ash_cmpt_prov_t *np;
+	int ncap = v->cap ? v->cap * 2 : 8;
+	ni = (ash_msg_t *) realloc(v->items, (size_t) ncap * sizeof(ash_msg_t));
+	np = (ash_cmpt_prov_t *) realloc(v->prov,
+					 (size_t) ncap * sizeof(ash_cmpt_prov_t));
+	if (!ni || !np) {
+	    free(ni); free(np);
+	    return;  /* bounded failure: keep the vector as it was */
+	}
+	v->items = ni;
+	v->prov = np;
+	v->cap = ncap;
     }
     ash_msg_init(&v->items[v->n]);
+    memset(&v->prov[v->n], 0, sizeof(v->prov[v->n]));
     snprintf(v->items[v->n].role, sizeof(v->items[v->n].role), "%s", role);
     v->items[v->n].content = owned_content;
     v->n++;
@@ -189,8 +226,12 @@ mv_free(msgvec *v)
 	ash_msg_media_free(&v->items[i]);
     }
     free(v->items);
+    free(v->prov);
     v->items = NULL;
+    v->prov = NULL;
     v->n = v->cap = 0;
+    v->query_idx = -1;
+    v->block_idx = -1;
 }
 
 /* Bounded command output text, real bytes.  Live/streaming commands are
@@ -817,6 +858,547 @@ element_size(const ash_msg_t *m)
     return n;
 }
 
+/* ---- context compaction: deterministic, no model call, no tokenizer ----
+ *
+ * The transcript on disk is never rewritten. Compaction rebuilds only the
+ * in-memory projection: the system/guard prefix, the current query with its
+ * attachments, instruction elements, command bytes, exit codes and the newest
+ * kept turns survive; old output bodies become bounded windows or one bounded
+ * pointer, and old query/reply pairs fold to one-line entries only when the
+ * entry plus its id and reference is cheaper than the raw bytes.
+ *
+ * One USER element is inserted at the oldest reduced point. It is a cache
+ * generation boundary: the prefix before it and the appends after it stay
+ * byte-stable until the next compaction. Determinism is structural: the same
+ * transcript, config and generation produce the same block bytes.
+ */
+static long long g_compact_before = 0;
+static long long g_compact_after = 0;
+static char g_compact_block[ASH_COMPACT_TARGET_CHARS + 1024];
+static int g_compact_gen = 0;
+static int g_compact_last_under = 0;
+
+long long
+ash_compact_measured_chars(const ash_msg_t *msgs, int n)
+{
+    long long total = 0;
+    int i;
+    for (i = 0; i < n; i++)
+	total += (long long) element_size(&msgs[i]);
+    return total;
+}
+
+long long
+ash_compact_last_chars_before(void) { return g_compact_before; }
+
+long long
+ash_compact_last_chars_after(void) { return g_compact_after; }
+
+const char *
+ash_compact_last_block(void) { return g_compact_block; }
+
+/* Read one JSON string field's value span from a raw sink line. The offset is
+ * from the start of the line and the length counts escaped bytes, exactly what
+ * a bounded dd over the append-only file returns. */
+static int
+cmpt_field_span(const char *line, const char *key, size_t *off, size_t *len)
+{
+    char needle[128];
+    const char *p, *q, *start;
+    if (!line || !key)
+	return 0;
+    snprintf(needle, sizeof(needle), "\"%s\":\"", key);
+    p = strstr(line, needle);
+    if (!p)
+	return 0;
+    start = p + strlen(needle);
+    *off = (size_t) (start - line);
+    for (q = start; *q; ) {
+	if (*q == '\\' && q[1]) { q += 2; continue; }
+	if (*q == '"')
+	    break;
+	q++;
+    }
+    if (*q != '"')
+	return 0;
+    *len = (size_t) (q - start);
+    return 1;
+}
+
+/* Absolute path of the append-only sink at block build time. realpath()
+ * normalises it when the file exists; a not-yet-created sink gets cwd + path. */
+static const char *
+cmpt_abs_path(const char *path)
+{
+    static char out[1200];
+    char tmp[1200], cwd[1024];
+    if (!path || !*path)
+	return "";
+    if (realpath(path, tmp)) {
+	snprintf(out, sizeof(out), "%s", tmp);
+	return out;
+    }
+    if (path[0] == '/') {
+	snprintf(out, sizeof(out), "%s", path);
+	return out;
+    }
+    if (getcwd(cwd, sizeof(cwd)))
+	snprintf(out, sizeof(out), "%s/%s", cwd, path);
+    else
+	snprintf(out, sizeof(out), "%s", path);
+    return out;
+}
+
+static void
+cmpt_audit_applied(int gen, long long before, long long after,
+		   int reduced, int folded, int kept)
+{
+    char *f = NULL;
+    size_t fl = 0, fc = 0;
+    add_int(&f, &fl, &fc, "gen", gen);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "chars_before", before);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "chars_after", after);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "reduced_outputs", reduced);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "folded_pairs", folded);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "kept", kept);
+    ash_transcript_agent("compaction_applied", f);
+    free(f);
+}
+
+static void
+cmpt_audit_floor(int gen, long long before, long long after,
+		 int reduced, int folded, long long floor)
+{
+    char *f = NULL;
+    size_t fl = 0, fc = 0;
+    add_int(&f, &fl, &fc, "gen", gen);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "chars_before", before);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "chars_after", after);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "reduced_outputs", reduced);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "folded_pairs", folded);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "floor", floor);
+    ash_transcript_agent("compaction_floor", f);
+    free(f);
+}
+
+static void
+cmpt_audit_unavailable(const char *path, int line, long long offset,
+		       const char *reason)
+{
+    char *f = NULL;
+    size_t fl = 0, fc = 0;
+    add_str(&f, &fl, &fc, "path", path ? path : "");
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "line", line);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_int(&f, &fl, &fc, "offset", offset);
+    ash_buf_add(&f, &fl, &fc, ",");
+    add_str(&f, &fl, &fc, "reason", reason);
+    ash_transcript_agent("recovery_unavailable", f);
+    free(f);
+}
+
+/* A pointer is usable only when its absolute file exists and the offset lands
+ * inside it. On failure the caller keeps the raw bytes and records one
+ * recovery_unavailable event; no partial pointer is ever emitted. */
+static int
+cmpt_pointer_ok(const char *path, const ash_cmpt_prov_t *prov)
+{
+    struct stat st;
+    if (!prov || prov->line <= 0 || prov->offset <= 0 || prov->bytes <= 0)
+	return 0;
+    if (!path || !*path || stat(path, &st) != 0) {
+	cmpt_audit_unavailable(path, prov->line, prov->offset, "unreadable");
+	return 0;
+    }
+    if (prov->offset >= st.st_size) {
+	cmpt_audit_unavailable(path, prov->line, prov->offset, "offset-past-eof");
+	return 0;
+    }
+    return 1;
+}
+
+/* Protocol micro-card. The SYSTEM_PROMPT prose becomes a small card, but the
+ * quoted instruction bodies are protected: they are carried through verbatim,
+ * not paraphrased into paths. The loader already bounds their count and bytes,
+ * so this cannot grow without limit. No new rule is invented. */
+static char *
+cmpt_micro_card(const char *sys)
+{
+    char *buf = NULL;
+    size_t len = 0, cap = 0;
+    const char *p = sys ? sys : "";
+    const char *ins = strstr(p, "Instructions from: ");
+    ash_buf_add(&buf, &len, &cap,
+		"You are ash, the agent inside the owner's zsh. Reply only with "
+		"reply:, propose:, state: or done. propose: runs byte-for-byte "
+		"in the shell. The shell is the source of truth; ground every "
+		"value in fresh command output. Never guess a number, filename "
+		"or file contents. Prior context is past state; the current "
+		"query is authoritative. Use commas, not em dashes. Verify "
+		"before done.");
+    if (ins)
+	ash_buf_add(&buf, &len, &cap, "\n%s", ins);
+    return buf;
+}
+
+/* One bounded one-line entry for an old query/reply pair. The r= id is stable
+ * from the append-only line number; the same string is the reference. */
+static char *
+cmpt_fold_line(const char *session, int line, const char *q, const char *a)
+{
+    char *qo = ash_one_line(q ? q : ""), *ao = ash_one_line(a ? a : "");
+    char *buf = NULL;
+    size_t len = 0, cap = 0, nq, na;
+    int qcut, acut;
+    nq = strlen(qo); na = strlen(ao);
+    qcut = nq > ASH_COMPACT_FOLD_MAX;
+    acut = na > ASH_COMPACT_FOLD_MAX;
+    if (nq > ASH_COMPACT_FOLD_MAX) nq = ASH_COMPACT_FOLD_MAX;
+    if (na > ASH_COMPACT_FOLD_MAX) na = ASH_COMPACT_FOLD_MAX;
+    while (nq && qo[nq - 1] == '\\') nq--;
+    while (na && ao[na - 1] == '\\') na--;
+    qo[nq] = '\0'; ao[na] = '\0';
+    ash_buf_add(&buf, &len, &cap, "r=%s:%d | q: %s%s -> a: %s%s\n",
+		session ? session : "", line, qo, qcut ? "..." : "",
+		ao, acut ? "..." : "");
+    free(qo); free(ao);
+    return buf;
+}
+
+/* Reduce one tool element. command: and exit_code: are copied byte-for-byte;
+ * only the output body is bounded. Head and tail windows survive only when
+ * they cost less than the pointer line and less than the raw bytes. If neither
+ * is cheaper, the raw body stays. Unparseable elements are kept verbatim. */
+static char *
+cmpt_reduce_tool(const char *content, const ash_cmpt_prov_t *prov,
+		 const char *session, const char *path, int *reduced,
+		 long long *ptr_off, long long *ptr_bytes, char *ptr_ref,
+		 size_t refcap)
+{
+    static const char cmdmark[] = "command: ";
+    static const char ecmark[] = "\nexit_code: ";
+    static const char outmark[] = "\noutput:\n";
+    const char *ec, *out, *body;
+    char *buf = NULL;
+    char ref[256];
+    size_t len = 0, cap = 0, cmdlen, eclen, rawlen, hlen, tlen, ptrcost, wincost;
+    int ok;
+
+    *reduced = 0;
+    if (!content || strncmp(content, cmdmark, sizeof(cmdmark) - 1) != 0)
+	return ash_strdup(content ? content : "");
+    ec = strstr(content, ecmark);
+    out = ec ? strstr(ec, ecmark) : NULL;
+    if (!ec || !out)
+	return ash_strdup(content);
+    out = strstr(content, outmark);
+    if (!out || out < ec)
+	return ash_strdup(content);
+    cmdlen = (size_t) (ec - (content + sizeof(cmdmark) - 1));
+    eclen = (size_t) (out - (ec + sizeof(ecmark) - 1));
+    body = out + sizeof(outmark) - 1;
+    rawlen = strlen(body);
+
+    ok = cmpt_pointer_ok(path, prov);
+    snprintf(ref, sizeof(ref), "r=%s:%d:%lld:%lld",
+	     session ? session : "", prov ? prov->line : 0,
+	     prov ? prov->offset : 0, prov ? prov->bytes : 0);
+    /* Fail closed. An unverifiable pointer never replaces real bytes. */
+    if (!ok || !prov)
+	return ash_strdup(content);
+
+    ptrcost = strlen(ref) + 32;
+    if (rawlen <= ptrcost)
+	return ash_strdup(content);
+
+    ash_buf_add(&buf, &len, &cap, "%.*s\nexit_code: %.*s\n",
+		(int) cmdlen, content + sizeof(cmdmark) - 1,
+		(int) eclen, ec + sizeof(ecmark) - 1);
+
+    hlen = rawlen < ASH_COMPACT_OUTPUT_WINDOW ? rawlen : ASH_COMPACT_OUTPUT_WINDOW;
+    tlen = rawlen - hlen;
+    if (tlen > ASH_COMPACT_OUTPUT_WINDOW)
+	tlen = ASH_COMPACT_OUTPUT_WINDOW;
+    wincost = hlen + tlen + strlen(ref) + strlen("[ash:  bytes omitted]\n") + 48;
+    if (wincost < rawlen && wincost < ptrcost) {
+	ash_buf_add(&buf, &len, &cap, "output:\n%.*s\n[ash: %zu bytes omitted]\n%.*s\n%s\n",
+		    (int) hlen, body, rawlen - hlen - tlen,
+		    (int) tlen, body + rawlen - tlen, ref);
+    } else {
+	ash_buf_add(&buf, &len, &cap, "output: reduced; see %s\n", ref);
+    }
+    *reduced = 1;
+    /* The block's fetch line and pointer line describe THIS element, so their
+     * offset and byte count must be published together, never from different
+     * elements. count = min(field_bytes, 1024) at block build time. */
+    if (*ptr_off == 0) {
+	snprintf(ptr_ref, refcap, "%s", ref);
+	*ptr_off = prov->offset;
+	*ptr_bytes = prov->bytes;
+    }
+    return buf;
+}
+
+/* Move one element (including media and provenance) into dst without copying
+ * its text a second time. The source element is left empty for mv_free. */
+static void
+cmpt_move(msgvec *dst, msgvec *src, int idx)
+{
+    ash_msg_t *s = &src->items[idx];
+    mv_add_ex(dst, s->role, s->content, s->media, s->n_media);
+    if (dst->n > 0)
+	dst->prov[dst->n - 1] = src->prov[idx];
+    s->content = NULL;
+    ash_msg_media_free(s);
+}
+
+static int
+cmpt_is_dynamic(const char *c)
+{
+    return c && !strncmp(c, "Instructions from: ", strlen("Instructions from: "));
+}
+
+/* One deterministic pre-call pass. Returns 1 when a block was applied. */
+static int
+ash_compact_apply(const ash_config_t *cfg, msgvec *v)
+{
+    long long before = ash_compact_measured_chars(v->items, v->n);
+    long long threshold = cfg ? cfg->compact_chars : ASH_COMPACT_DEFAULT_CHARS;
+    long long target = ASH_COMPACT_TARGET_CHARS;
+    int keep = cfg ? cfg->compact_keep_turns : ASH_COMPACT_KEEP_DEFAULT;
+    const char *path = cmpt_abs_path(ash_transcript_sink_path());
+    const char *session = ash_transcript_session();
+    msgvec out = { 0, 0, 0, 0, -1, -1 };
+    msgvec final = { 0, 0, 0, 0, -1, -1 };
+    int *map = NULL;
+    char *lines = NULL, *block = NULL;
+    size_t ll = 0, lc = 0, bl = 0, bc = 0;
+    long long ptr_off = 0, ptr_bytes = ASH_COMPACT_FETCH_MAX;
+    char ptr_ref[256];
+    int gen, i, reduced = 0, folded = 0, kept = 0, insert_out = -1;
+    int protect_from = v->n, groups = 0, sys_reduced = 0;
+    long long after, floor = 0;
+    int applied = 0;
+
+    g_compact_before = before;
+    if (threshold <= 0 || v->n < 3 || before <= threshold) {
+	g_compact_after = before;
+	return 0;
+    }
+    ptr_ref[0] = '\0';
+
+    /* Newest keep_turns groups are protected from folding. A group starts at
+     * the current query or at a prior agent_query element. */
+    for (i = v->n - 1; i > 1; i--) {
+	unsigned char k = v->prov ? v->prov[i].kind : 0;
+	int start = (i == v->query_idx) || k == ASH_CMPT_QUERY ||
+		    (!strcmp(v->items[i].role, "assistant") && !k);
+	if (!start)
+	    continue;
+	if (++groups >= keep) {
+	    protect_from = i;
+	    break;
+	}
+    }
+
+    gen = g_compact_gen ? (g_compact_last_under ? g_compact_gen + 1
+						: g_compact_gen) : 1;
+    map = (int *) calloc((size_t) v->n, sizeof(int));
+    if (!map) {
+	g_compact_after = before;
+	return 0;
+    }
+    for (i = 0; i < v->n; i++)
+	map[i] = -1;
+
+    for (i = 0; i < v->n; i++) {
+	ash_msg_t *m = &v->items[i];
+	unsigned char k = v->prov ? v->prov[i].kind : 0;
+	const char *c = m->content ? m->content : "";
+
+	if (k == ASH_CMPT_BLOCK)
+	    continue;  /* replace the previous generation, never append a second */
+
+	if (i == 0) {
+	    char *card = cmpt_micro_card(c);
+	    if (card && strlen(card) + 64 < strlen(c)) {
+		map[i] = out.n;
+		mv_add(&out, m->role, card);
+		out.prov[out.n - 1] = v->prov[i];
+		sys_reduced = 1;
+	    } else {
+		free(card);
+		map[i] = out.n;
+		cmpt_move(&out, v, i);
+	    }
+	    continue;
+	}
+	if (i == 1 || i == v->query_idx || cmpt_is_dynamic(c)) {
+	    map[i] = out.n;
+	    cmpt_move(&out, v, i);   /* guard, current query, instructions */
+	    continue;
+	}
+	if (k == ASH_CMPT_QUERY && i < protect_from && i + 1 < v->n &&
+	    v->prov[i + 1].kind == ASH_CMPT_REPLY) {
+	    char *fold = cmpt_fold_line(session, v->prov[i].line,
+					c, v->items[i + 1].content);
+	    size_t rawsize = (size_t) element_size(m) +
+			     (size_t) element_size(&v->items[i + 1]);
+	    if (fold && strlen(fold) < rawsize) {
+		ash_buf_add(&lines, &ll, &lc, "%s", fold);
+		free(fold);
+		folded++;
+		i++;  /* both elements are represented by the one line */
+		continue;
+	    }
+	    free(fold);
+	}
+	if (k == ASH_CMPT_ATTACH && m->n_media > 0) {
+	    map[i] = out.n;
+	    mv_add(&out, m->role, ash_strdup(c));
+	    out.prov[out.n - 1] = v->prov[i];
+	    reduced++;
+	    if (insert_out < 0 || out.n - 1 < insert_out)
+		insert_out = out.n - 1;
+	    continue;
+	}
+	if (k == ASH_CMPT_TOOL || !strcmp(m->role, "tool")) {
+	    int did = 0;
+	    char *capped = cmpt_reduce_tool(c, &v->prov[i], session, path, &did,
+					    &ptr_off, &ptr_bytes,
+					    ptr_ref, sizeof(ptr_ref));
+	    map[i] = out.n;
+	    mv_add(&out, m->role, capped);
+	    out.prov[out.n - 1] = v->prov[i];
+	    out.prov[out.n - 1].kind = ASH_CMPT_TOOL;
+	    if (did) {
+		reduced++;
+		if (insert_out < 0 || out.n - 1 < insert_out)
+		    insert_out = out.n - 1;
+	    }
+	    continue;
+	}
+	map[i] = out.n;
+	cmpt_move(&out, v, i);
+	kept++;
+    }
+
+    /* Fold lines belong in the block at the oldest reduced point. */
+    if (sys_reduced && insert_out < 0)
+	insert_out = 2;
+    if (insert_out < 2)
+	insert_out = 2;
+    if (insert_out > out.n)
+	insert_out = out.n;
+
+    /* A block is inserted whenever anything was reduced, even when no pair
+     * was cheap enough to fold (lines is then NULL). Fold lines are optional
+     * content, not a condition for emitting the block. */
+    applied = (reduced || folded || sys_reduced);
+    if (!applied) {
+	/* Nothing cheaper was found. The scratch pass already moved elements
+	 * out of v and NULLed their content pointers, so give v its own bytes
+	 * back before dropping the scratch vector. Dropping out here with
+	 * mv_free() would leave every protected element empty. */
+	msgvec restore = { 0, 0, 0, 0, -1, -1 };
+	for (i = 0; i < v->n; i++) {
+	    if (map[i] >= 0 && map[i] < out.n)
+		cmpt_move(&restore, &out, map[i]);
+	    else if (v->items[i].content)
+		cmpt_move(&restore, v, i);
+	}
+	restore.query_idx = v->query_idx;
+	restore.block_idx = v->block_idx;
+	mv_free(&out);
+	mv_free(v);
+	*v = restore;
+	/* A size problem is not a stop reason: report the floor and proceed. */
+	cmpt_audit_floor(gen, before, before, 0, 0, before);
+	g_compact_after = before;
+	free(lines);
+	free(map);
+	return 0;
+    }
+
+    ash_buf_add(&block, &bl, &bc, "[ash compaction gen=%d]\n", gen);
+    ash_buf_add(&block, &bl, &bc,
+		"kept: %d elements; reduced: %d outputs; folded: %d pairs\n",
+		kept, reduced, folded);
+    ash_buf_add(&block, &bl, &bc, "path: %s\n", path);
+    ash_buf_add(&block, &bl, &bc,
+		"fetch: dd if=\"%s\" bs=1 skip=%lld count=%lld status=none\n",
+		path, ptr_off,
+		ptr_bytes > ASH_COMPACT_FETCH_MAX ? ASH_COMPACT_FETCH_MAX : ptr_bytes);
+    ash_buf_add(&block, &bl, &bc, "pointer: %s\n", ptr_ref);
+    ash_buf_add(&block, &bl, &bc,
+		"history: fc -ln <event> <event> | cut -c1-256\n");
+    ash_buf_add(&block, &bl, &bc,
+		"rule: command bytes and exit codes are exact; "
+		"current query is authoritative\n");
+    ash_buf_add(&block, &bl, &bc, "%s", lines ? lines : "");
+    ash_buf_add(&block, &bl, &bc, "[/ash compaction]\n");
+
+    for (i = 0; i < out.n; i++) {
+	if (i == insert_out) {
+	    mv_add(&final, "user", block ? block : ash_strdup(""));
+	    final.prov[final.n - 1].kind = ASH_CMPT_BLOCK;
+	    final.block_idx = final.n - 1;
+	    block = NULL;
+	}
+	cmpt_move(&final, &out, i);
+    }
+    if (insert_out >= out.n && final.block_idx < 0) {
+	mv_add(&final, "user", block ? block : ash_strdup(""));
+	final.prov[final.n - 1].kind = ASH_CMPT_BLOCK;
+	final.block_idx = final.n - 1;
+	block = NULL;
+    }
+    if (v->query_idx >= 0 && map[v->query_idx] >= 0) {
+	int qi = map[v->query_idx];
+	final.query_idx = qi + (qi >= insert_out ? 1 : 0);
+    }
+    free(block);
+    free(lines);
+    free(map);
+    mv_free(&out);
+    mv_free(v);
+    *v = final;
+
+    after = ash_compact_measured_chars(v->items, v->n);
+    g_compact_after = after;
+    g_compact_gen = gen;
+    g_compact_last_under = (after <= target);
+    snprintf(g_compact_block, sizeof(g_compact_block), "%s",
+	     (v->block_idx >= 0 && v->items[v->block_idx].content) ?
+	     v->items[v->block_idx].content : "");
+    cmpt_audit_applied(gen, before, after, reduced, folded, kept);
+
+    if (after > target) {
+	/* The protected floor binds. Report the measured after size and the
+	 * floor, then proceed on this exact vector. */
+	int j;
+	for (j = 0; j < v->n; j++) {
+	    unsigned char k = v->prov[j].kind;
+	    if (j == 1 || j == v->query_idx || k == ASH_CMPT_BLOCK ||
+		cmpt_is_dynamic(v->items[j].content))
+		floor += (long long) element_size(&v->items[j]);
+	}
+	cmpt_audit_floor(gen, before, after, reduced, folded, floor);
+    }
+    return 1;
+}
+
 /* ---- standing instructions quoted into the system element ---- */
 typedef struct {
     char  *path;     /* canonical path, owned */
@@ -1369,15 +1951,22 @@ system_with_instructions(void)
 static msgvec
 build_initial_messages(const char *query, const ash_attach_list_t *atts)
 {
-    msgvec v = { 0, 0, 0 };
-    msgvec prior = { 0, 0, 0 };
+    msgvec v = { 0, 0, 0, 0, -1, -1 };
+    msgvec prior = { 0, 0, 0, 0, -1, -1 };
     char cwd[1024];
     char *cwdr, *qr, *guard = NULL;
     const char *path = ash_transcript_sink_path();
     FILE *f = path ? fopen(path, "r") : NULL;
     char *line, *pending_cmd = NULL;
     size_t gl = 0, gc = 0;
-    int i;
+    long long line_off = 0;
+    int line_no = 0, i;
+
+    /* A generation is scoped to one query invocation. Two replays of the same
+     * transcript and config therefore build byte-identical blocks. */
+    g_compact_gen = 0;
+    g_compact_last_under = 0;
+    g_compact_block[0] = '\0';
 
     if (getcwd(cwd, sizeof(cwd)) == NULL)
 	snprintf(cwd, sizeof(cwd), ".");
@@ -1400,7 +1989,10 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 	while ((line = read_sink_line(f)) != NULL) {
 	    char *kind = ash_json_get(line, "kind");
 	    char *text = NULL, *out = NULL, *ec = NULL, *cmd = NULL;
-	    int cmd_owned = 0;
+	    unsigned char pkind = ASH_CMPT_NONE;
+	    size_t foff = 0, flen = 0;
+	    int before = prior.n, cmd_owned = 0;
+	    line_no++;
 	    if (!kind) { free(line); continue; }
 	    if (!strcmp(kind, "command_start")) {
 		text = ash_json_get(line, "text");
@@ -1414,6 +2006,7 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 		    : (pending_cmd ? pending_cmd : "");
 		/* Owner-typed command: USER element with Command:/Output:. */
 		mv_add(&prior, "user", owner_command_element(cmd, out));
+		pkind = ASH_CMPT_OWNER_CMD;
 		free(pending_cmd); pending_cmd = NULL;
 		cmd = NULL;
 	    } else if (!strcmp(kind, "attachment")) {
@@ -1421,12 +2014,15 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 		mv_add_ex(&prior, "user", a.content, a.media, a.n_media);
 		a.content = NULL;
 		ash_msg_media_free(&a);
+		pkind = ASH_CMPT_ATTACH;
 	    } else if (!strcmp(kind, "agent_query")) {
 		text = ash_json_get(line, "text");
 		mv_add(&prior, "user", ash_strdup(text ? text : ""));
+		pkind = ASH_CMPT_QUERY;
 	    } else if (!strcmp(kind, "agent_reply")) {
 		text = ash_json_get(line, "text");
 		mv_add(&prior, "assistant", ash_strdup(text ? text : ""));
+		pkind = ASH_CMPT_REPLY;
 	    } else if (!strcmp(kind, "agent_exec")) {
 		cmd = ash_json_get(line, "command");
 		if (!cmd)
@@ -1436,7 +2032,19 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 		ec = ash_json_get(line, "exit_code");
 		mv_add(&prior, "tool",
 		       tool_element(cmd ? cmd : "", ec, out));
+		pkind = ASH_CMPT_TOOL;
 	    }
+	    if (prior.n > before) {
+		const char *field = (pkind == ASH_CMPT_QUERY ||
+				     pkind == ASH_CMPT_REPLY) ? "text" : "output";
+		if (!cmpt_field_span(line, field, &foff, &flen))
+		    cmpt_field_span(line, "text", &foff, &flen);
+		prior.prov[prior.n - 1].line = line_no;
+		prior.prov[prior.n - 1].offset = (long long) (line_off + (long long) foff);
+		prior.prov[prior.n - 1].bytes = (long long) flen;
+		prior.prov[prior.n - 1].kind = pkind;
+	    }
+	    line_off += (long long) strlen(line);
 	    free(kind); free(text); free(out); free(ec);
 	    if (cmd_owned)
 		free(cmd);
@@ -1485,6 +2093,8 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 	for (i = 0; i < nc; i++) {
 	    ash_msg_t *src = &prior.items[chosen[i]];
 	    mv_add_ex(&v, src->role, src->content, src->media, src->n_media);
+	    if (v.n > 0)
+		v.prov[v.n - 1] = prior.prov[chosen[i]];
 	    src->content = NULL;
 	    ash_msg_media_free(src);
 	}
@@ -1505,6 +2115,8 @@ build_initial_messages(const char *query, const ash_attach_list_t *atts)
 		ash_transcript_attachment(&atts->items[i]);
 	}
     }
+    v.query_idx = v.n - 1;   /* current query, attachments ride on it */
+    v.block_idx = -1;
     return v;
 }
 
@@ -1778,7 +2390,7 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
     char last_output[ASH_MAX_OUTPUT], last_command[ASH_MAX_TEXT];
     char final_reply[ASH_MAX_OUTPUT];
     int have_final_reply = 0;
-    msgvec mv = { 0, 0, 0 };
+    msgvec mv = { 0, 0, 0, 0, -1, -1 };
     int have_exec = 0;
     char first_exec_cmd[ASH_MAX_TEXT], first_exec_out[ASH_MAX_OUTPUT];
     int first_exec_code = 0;
@@ -1869,6 +2481,12 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	    for (attempt = 0; attempt <= ASH_PROVIDER_RETRIES && !raw;
 		 attempt++) {
 		perr[0] = '\0';
+		/* Measure the assembled vector with element_size (base64 in
+		 * full) and compact once before each call. Retries reuse the
+		 * same projection: a second check is a no-op when the vector
+		 * is already under the threshold. No model call, no tokenizer,
+		 * no new stop reason. */
+		ash_compact_apply(&cfg, &mv);
 		raw = ash_provider_call_messages(&cfg, mv.items, mv.n,
 						perr, sizeof(perr));
 	    }
@@ -1913,6 +2531,7 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 		    if (rcfg.timeout <= 0 || rcfg.timeout > tmo)
 			rcfg.timeout = tmo;
 		    perr[0] = '\0';
+		    ash_compact_apply(&rcfg, &mv);
 		    raw = ash_provider_call_messages(&rcfg, mv.items, mv.n,
 						    perr, sizeof(perr));
 		}

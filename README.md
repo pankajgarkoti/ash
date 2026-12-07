@@ -84,7 +84,10 @@ latest GitHub release and checks its published `.sha256` file. If that release
 has no binary for your platform, it checks for a C compiler, make, and the
 curl, sqlite3 and OpenSSL development headers, then builds from source. The
 v0.1.1-beta tag predates the C fork, so the build falls back to `master` with a
-printed note when the tag source has no `configure` or `Src/zsh.mdd`. Before
+printed note when the tag source has no `configure` or `Src/zsh.mdd`. The
+`Release assets` GitHub Actions workflow builds and uploads all four binaries
+plus `.sha256` files on each published release, using the tag when it contains
+a buildable fork and `master` otherwise. Before
 installing it checks that the binary reports a zsh version and supports basic
 zsh syntax (arrays and `print -r`), so it cannot install busybox ash by
 mistake. It never changes your login shell, `/etc/shells` or any shell config

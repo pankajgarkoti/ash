@@ -1,0 +1,90 @@
+name: Release assets
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to attach the assets to
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.asset }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            asset: linux-x86_64
+          - runner: ubuntu-24.04-arm
+            asset: linux-aarch64
+          - runner: macos-15-intel
+            asset: darwin-x86_64
+          - runner: macos-15
+            asset: darwin-arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve release tag and build ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG='${{ github.event.release.tag_name || inputs.tag }}'
+          [ -n "$TAG" ] || { echo "no release tag" >&2; exit 1; }
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+          git fetch --tags --force origin
+          if git cat-file -e "refs/tags/$TAG^{commit}" 2>/dev/null \
+            && git cat-file -e "refs/tags/$TAG:configure" 2>/dev/null \
+            && git cat-file -e "refs/tags/$TAG:Src/zsh.mdd" 2>/dev/null; then
+            git checkout --detach "refs/tags/$TAG"
+            echo "BUILD_REF=$TAG" >> "$GITHUB_ENV"
+          else
+            echo "Release tag $TAG has no buildable zsh fork; using master"
+            git checkout --detach origin/master
+            echo "BUILD_REF=master" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libcurl4-openssl-dev libsqlite3-dev libssl-dev
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew update
+          brew install curl sqlite3 openssl@3 pkg-config
+          echo "CPPFLAGS=-I$(brew --prefix)/include" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-L$(brew --prefix)/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$(brew --prefix)/lib/pkgconfig:$(brew --prefix curl)/lib/pkgconfig:$(brew --prefix openssl@3)/lib/pkgconfig" >> "$GITHUB_ENV"
+
+      - name: Build ${{ matrix.asset }} and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tools/build-release-asset.sh "$PWD/dist"
+          ls -l dist
+          cat dist/*.sha256
+
+      - name: Upload assets to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" dist/ash-* --clobber
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'

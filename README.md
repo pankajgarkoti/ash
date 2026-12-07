@@ -71,6 +71,37 @@ weights compiled in.
   Python unit tests. Every major change was also driven in the playground with
   real provider turns.
 
+## Install in one line
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/pankajgarkoti/ash/master/install.sh | bash
+```
+
+Prefix the `bash` with `sudo` (`| sudo bash`) to install into a writable system
+bin directory. The installer never calls sudo itself. It detects Linux or macOS
+on x86_64 or arm64, fetches the matching `ash-<os>-<arch>` binary from the
+latest GitHub release and checks its published `.sha256` file. If that release
+has no binary for your platform, it checks for a C compiler, make, and the
+curl, sqlite3 and OpenSSL development headers, then builds from source. The
+v0.1.1-beta tag predates the C fork, so the build falls back to `master` with a
+printed note when the tag source has no `configure` or `Src/zsh.mdd`. Before
+installing it checks that the binary reports a zsh version and supports basic
+zsh syntax (arrays and `print -r`), so it cannot install busybox ash by
+mistake. It never changes your login shell, `/etc/shells` or any shell config
+file, and it never overwrites an existing zsh binary. A non-zsh `ash` already
+at the target path, such as busybox ash, is replaced. The first writable system
+bin dir is preferred; otherwise the binary goes to `~/.local/bin/ash`, then
+`~/.local/lib/ash/bin/ash`. Every skip and replacement is printed. Re-running
+with the same binary is a no-op. If the chosen directory is not on `PATH`, the
+installer prints the line to add yourself.
+
+```sh
+ash --version
+```
+
+The agent stays off until you opt in with `ASH_AGENT_ENABLED=1` in your own
+shell config.
+
 ## Quickstart
 
 ```sh

@@ -1020,6 +1020,40 @@ clear_agent_stub_env(void)
     unsetenv("ASH_MODEL"); unsetenv("ASH_LEVEL"); unsetenv("ASH_TURNS");
 }
 
+/* A provider that answers in untagged prose used to spend three turns and
+ * end with an empty ASH_REPLY. The pane then said "provider returned no
+ * text" even though the provider sent text. */
+static void
+test_untagged_provider_text(void)
+{
+    ash_turn_result_t r;
+    char *sink;
+    int i;
+
+    ash_transcript_set_session("ash-unit-untagged");
+    set_agent_stub_env(0);
+    ash_http = scripted_http;
+    scripted_n = 3; scripted_i = 0;
+    for (i = 0; i < 3; i++)
+	snprintf(scripted[i], sizeof(scripted[i]),
+		 "The inference endpoint is the configured opencode-go endpoint.");
+    memset(&r, 0, sizeof(r));
+    ash_agent_turn("no i mean the one that opencode calls by default for inference",
+		   NULL, &r);
+    CHECK(scripted_i == 3,
+	  "untagged: three provider turns were spent before the stall");
+    CHECK(strstr(r.reply, "The inference endpoint is the configured") != NULL,
+	  "untagged: provider text is the final reply, not a bare no-reply");
+    sink = read_file(ash_transcript_sink_path());
+    CHECK(sink && strstr(sink, "\"kind\":\"agent_done\"") &&
+	  strstr(sink, "\"reason\":\"duplicate-stall\""),
+	  "untagged: honest duplicate-stall audit is kept");
+    CHECK(sink && strstr(sink, "\"kind\":\"protocol_no_action\""),
+	  "untagged: empty protocol parse is audited, not silent");
+    ash_http = ash_http_libcurl;
+    clear_agent_stub_env();
+}
+
 /* Regression 1: an owner-typed plain `make` going red, then a query. The
  * sink command_end must carry output and the REAL provider request body
  * must carry the red compiler text in a tool element, in chronological
@@ -4568,6 +4602,7 @@ main(int argc, char **argv)
     test_multimodal_wire_shapes();
     test_provider_retry();
     test_protocol_hardening();
+    test_untagged_provider_text();
     test_provider_recovery_success();
     test_provider_recovery_exhausted();
     test_bounded_context_with_images();

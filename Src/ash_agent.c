@@ -730,6 +730,22 @@ audit_reply_collapsed(const char *text, int turn)
     free(fields);
 }
 
+/* A provider turn with no accepted tag is audited instead of vanishing.
+ * It is data: no shell, no policy decision, no user-facing reply yet. */
+static void
+audit_protocol_no_action(const char *text, int turn)
+{
+    char *fields = NULL;
+    size_t fl = 0, fc = 0;
+    add_str(&fields, &fl, &fc, "text", text);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_int(&fields, &fl, &fc, "turn", turn);
+    ash_buf_add(&fields, &fl, &fc, ",");
+    add_bool(&fields, &fl, &fc, "acted", 0);
+    ash_transcript_agent("protocol_no_action", fields);
+    free(fields);
+}
+
 /* --------------------------- ordered messages ---------------------------- */
 /* Hard bounds for the reconstructed prior-session window. */
 #define ASH_PRIOR_MAX_ELEMENTS 48
@@ -2389,6 +2405,7 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
     int stall_streak = 0;
     char last_output[ASH_MAX_OUTPUT], last_command[ASH_MAX_TEXT];
     char final_reply[ASH_MAX_OUTPUT];
+    char untagged_reply[ASH_MAX_OUTPUT];
     int have_final_reply = 0;
     msgvec mv = { 0, 0, 0, 0, -1, -1 };
     int have_exec = 0;
@@ -2402,7 +2419,7 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
     memset(result, 0, sizeof(*result));
     memset(disp, 0, sizeof(disp));
     last_output[0] = '\0'; last_command[0] = '\0';
-    final_reply[0] = '\0';
+    final_reply[0] = '\0'; untagged_reply[0] = '\0';
     first_exec_cmd[0] = '\0'; first_exec_out[0] = '\0';
     deny_reason[0] = '\0';
 
@@ -2551,6 +2568,18 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	    break;
 	}
 	na = parse_protocol(raw, &actions);
+	/* Untagged provider text used to vanish with no audit row and no final
+	 * reply. Keep a bounded, display-clean copy and audit the empty parse,
+	 * so a duplicate-stall still reports what the provider actually said. */
+	if (na == 0 && raw && *raw) {
+	    char *plain = ash_plain_text(raw);
+	    char *clean = ash_clean_display_reply(plain ? plain : raw);
+	    if (clean && *clean)
+		snprintf(untagged_reply, sizeof(untagged_reply), "%s", clean);
+	    audit_protocol_no_action(clean ? clean : "", turn);
+	    free(clean);
+	    free(plain);
+	}
 	/* Keep the exact assistant text for the ordered messages array. */
 	{
 	    char *keep = ash_strdup(raw ? raw : "");
@@ -2821,6 +2850,18 @@ ash_agent_turn_stream(const char *query, const char *decision_json,
 	    answer = ash_strdup(final_reply);
 	if (!answer)
 	    answer = ground_answer(last_output);
+	if (!answer && *untagged_reply)
+	    answer = ash_strdup(untagged_reply);
+	/* A stop with no accepted tag and no command output must never leave
+	 * ASH_REPLY empty: the widget would print "provider returned no text"
+	 * even though the provider answered. */
+	if (!answer && n_disp == 0) {
+	    char diag[256];
+	    snprintf(diag, sizeof(diag),
+		     "ash: no answer (stop=%s, turns=%d; provider text had no accepted tags)",
+		     reason, completed);
+	    answer = ash_strdup(diag);
+	}
 	if (answer && *answer)
 	    shown = ash_clean_display_reply(answer);
 	/* Compare and emit the cleaned text: an intermediate event already
